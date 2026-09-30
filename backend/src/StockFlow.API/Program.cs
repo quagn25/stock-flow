@@ -1,34 +1,48 @@
-using Microsoft.EntityFrameworkCore;
-using StockFlow.Infrastructure.Persistence;
+using Serilog;
+using StockFlow.API.Extensions;
+using StockFlow.Application;
+using StockFlow.Infrastructure;
 
-var builder = WebApplication.CreateBuilder(args);
+// 1. Serilog khởi tạo sớm — bootstrap logger
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
 
-// Add services to the container.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (string.IsNullOrEmpty(connectionString))
+try
 {
-    throw new InvalidOperationException("Không tìm thấy DefaultConnection. Hãy kiểm tra lại User Secrets hoặc appsettings!");
+    Log.Information("Starting StockFlow API...");
+
+    var builder = WebApplication.CreateBuilder(args);
+
+    // 2. Serilog chính thức — đọc từ appsettings.json
+    builder.Host.UseSerilog((context, services, loggerConfig) =>
+        loggerConfig
+            .ReadFrom.Configuration(context.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext());
+
+    // 3. Composition Root: đăng ký services theo từng layer (Facade)
+    builder.Services
+        .AddApplication()                                    // Application layer
+        .AddInfrastructure(builder.Configuration)            // Infrastructure layer
+        .AddApiServices(builder.Configuration);              // API layer
+
+    var app = builder.Build();
+
+    // 4. Middleware pipeline (Chain of Responsibility)
+    if (app.Environment.IsDevelopment())
+        app.UseSwaggerWithUI();
+
+    app.UseApiMiddleware();
+    app.MapControllers();
+
+    app.Run();
 }
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString))
-        .UseSnakeCaseNamingConvention());
-    
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+catch (Exception ex)
 {
-    app.MapOpenApi();
+    Log.Fatal(ex, "Application terminated unexpectedly.");
 }
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+finally
+{
+    Log.CloseAndFlush();
+}

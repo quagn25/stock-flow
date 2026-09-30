@@ -1,0 +1,69 @@
+// Facade Pattern: Ẩn toàn bộ sự phức tạp của Infrastructure wiring.
+// Program.cs chỉ cần gọi một dòng: services.AddInfrastructure(configuration)
+
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using StockFlow.Application.Abstractions.Identity;
+using StockFlow.Application.Abstractions.Persistence;
+using StockFlow.Infrastructure.Identity;
+using StockFlow.Infrastructure.Persistence;
+
+namespace StockFlow.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        AddDatabase(services, configuration);
+        AddIdentity(services);
+        AddServices(services);
+
+        return services;
+    }
+
+    private static void AddDatabase(IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("'DefaultConnection' not found in configuration.");
+
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseMySql(
+                    connectionString,
+                    ServerVersion.AutoDetect(connectionString))
+                .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IUnitOfWork>(sp =>
+            sp.GetRequiredService<AppDbContext>());
+    }
+
+    private static void AddIdentity(IServiceCollection services)
+    {
+        services.AddIdentityCore<User>(options =>
+        {
+            // Password policy
+            options.Password.RequireDigit = true;
+            options.Password.RequiredLength = 8;
+            options.Password.RequireUppercase = false;
+            options.Password.RequireNonAlphanumeric = false;
+
+            // Email phải unique
+            options.User.RequireUniqueEmail = true;
+
+            // Lockout sau 5 lần sai
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        })
+        .AddRoles<Role>()
+        .AddEntityFrameworkStores<AppDbContext>()
+        .AddDefaultTokenProviders();
+    }
+
+    private static void AddServices(IServiceCollection services)
+    {
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+    }
+}

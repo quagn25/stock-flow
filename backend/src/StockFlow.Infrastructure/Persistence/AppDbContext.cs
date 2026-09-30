@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Domain.Entities;
 using StockFlow.Infrastructure.Identity;
 
@@ -8,7 +9,8 @@ namespace StockFlow.Infrastructure.Persistence
 {
     public class AppDbContext : IdentityDbContext<User, Role, Guid, 
         IdentityUserClaim<Guid>, UserRole, IdentityUserLogin<Guid>, 
-        IdentityRoleClaim<Guid>, IdentityUserToken<Guid>>
+        IdentityRoleClaim<Guid>, IdentityUserToken<Guid>>,
+        IUnitOfWork
     {
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
@@ -31,13 +33,28 @@ namespace StockFlow.Infrastructure.Persistence
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
-            // BẮT BUỘC ĐỂ Ở ĐẦU: Gọi base để nó setup các bảng Identity (Users, Roles...)
             base.OnModelCreating(builder);
-
-            // TỰ ĐỘNG HÓA TỪ CLEAN ARCHITECTURE:
-            // Hàm này sẽ tự động quét thư mục Configurations của bạn và apply toàn bộ 16 file.
-            // Bạn không cần phải khai báo tay từng file một!
             builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        }
+
+        // Unit of Work Pattern
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            foreach (var entry in ChangeTracker.Entries<BaseEntity<int>>()
+                .Where(e => e.State == EntityState.Modified))
+            {
+                entry.Property(e => e.UpdatedAt).CurrentValue = DateTime.UtcNow;
+            }
+
+            // Entities dùng Guid làm Id (nếu sau này có)
+            foreach (var entry in ChangeTracker.Entries<BaseEntity<Guid>>()
+                .Where(e => e.State == EntityState.Modified))
+            {
+                entry.Property(e => e.UpdatedAt).CurrentValue = DateTime.UtcNow;
+            }
+
+            // Gọi SaveChanges thật sự của EF Core
+            return await base.SaveChangesAsync(cancellationToken);
         }
     }
 }

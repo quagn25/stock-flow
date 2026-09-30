@@ -1,7 +1,9 @@
+
 namespace StockFlow.Domain.Exceptions
 {
-    public class DomainException
+   // BASE: tất cả lỗi domain kế thừa từ đây
+    public abstract class DomainException : Exception
     {
-        
+        protected DomainException(string message) : base(message) { }
     }
 }
