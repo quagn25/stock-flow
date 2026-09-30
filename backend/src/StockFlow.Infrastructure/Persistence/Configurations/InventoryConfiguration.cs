@@ -1,0 +1,27 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using StockFlow.Domain.Entities;
+
+namespace StockFlow.Infrastructure.Persistence.Configurations;
+
+public class InventoryConfiguration : IEntityTypeConfiguration<Inventory>
+{
+    public void Configure(EntityTypeBuilder<Inventory> builder)
+    {
+        builder.ToTable("Inventories");
+
+        builder.HasKey(i => i.Id);
+
+        builder.Property(i => i.Quantity).IsRequired();
+        builder.Property(i => i.MinimumStock).HasDefaultValue(5);
+
+        // Unique Index: Mỗi sản phẩm chỉ có 1 bản ghi tồn kho tương ứng
+        builder.HasIndex(i => i.ProductId).IsUnique();
+
+        // Quan hệ 1-1 với Product
+        builder.HasOne(i => i.Product)
+            .WithOne(p => p.Inventory)
+            .HasForeignKey<Inventory>(i => i.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

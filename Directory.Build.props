@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- Các cấu hình chung cho mọi project -->
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Tránh cảnh báo nếu chưa dùng package management -->
+  </PropertyGroup>
+</Project>
+
