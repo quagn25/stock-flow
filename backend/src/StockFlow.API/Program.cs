@@ -29,6 +29,13 @@ try
 
     var app = builder.Build();
 
+    // Seed Data
+    using (var scope = app.Services.CreateScope())
+    {
+        var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<StockFlow.Infrastructure.Identity.Role>>();
+        await StockFlow.Infrastructure.Persistence.Seed.RoleSeeder.SeedRolesAsync(roleManager);
+    }
+
     // 4. Middleware pipeline (Chain of Responsibility)
     if (app.Environment.IsDevelopment())
         app.UseSwaggerWithUI();
@@ -46,3 +53,5 @@ finally
 {
     Log.CloseAndFlush();
 }
+
+public partial class Program { }

@@ -33,7 +33,7 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
             options.UseMySql(
                     connectionString,
-                    ServerVersion.AutoDetect(connectionString))
+                    new MySqlServerVersion(new Version(8, 0, 31)))
                 .UseSnakeCaseNamingConvention());
 
         services.AddScoped<IUnitOfWork>(sp =>
@@ -64,6 +64,8 @@ public static class DependencyInjection
 
     private static void AddServices(IServiceCollection services)
     {
+        // Scoped: mỗi request HTTP có một instance riêng
         services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
     }
 }
