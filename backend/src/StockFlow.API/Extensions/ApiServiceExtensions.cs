@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -19,6 +20,7 @@ public static class ApiServiceExtensions
         AddAuthorization(services);
         AddCors(services, configuration);
         AddSwagger(services);
+        AddRateLimiting(services);
 
         return services;
     }
@@ -74,6 +76,25 @@ public static class ApiServiceExtensions
         });
     }
 
+    private static void AddRateLimiting(IServiceCollection services)
+    {
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            
+            options.AddPolicy("AuthRateLimit", httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 50,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0
+                    }));
+        });
+    }
+
     // --- Builder Pattern: cấu hình Swagger từng bước ---
     private static void AddSwagger(IServiceCollection services)
     {
@@ -120,6 +141,7 @@ public static class ApiServiceExtensions
         app.UseMiddleware<ExceptionHandlingMiddleware>();  // 1. Bắt lỗi trước
         app.UseSerilogRequestLogging();                   // 2. Log request
         app.UseCors("DefaultCorsPolicy");                 // 3. CORS headers
+        app.UseRateLimiter();                             // 3.5. Rate Limiting
         app.UseHttpsRedirection();                        // 4. Redirect HTTP→HTTPS
         app.UseAuthentication();                          // 5. Xác thực (ai đang gọi?)
         app.UseAuthorization();                           // 6. Phân quyền (được làm gì?)
