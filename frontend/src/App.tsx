@@ -1,122 +1,89 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { useAppSelector } from './store/hooks';
+
+// Pages
+import Login from './pages/Auth/Login';
+import Register from './pages/Auth/Register';
+import ForgotPassword from './pages/Auth/ForgotPassword';
+import ResetPassword from './pages/Auth/ResetPassword';
+import Forbidden from './pages/Error/Forbidden';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import StaffDashboard from './pages/staff/StaffDashboard';
+import CustomerDashboard from './pages/customer/CustomerDashboard';
+
+// Layouts
+import AdminLayout from './layouts/AdminLayout';
+import StaffLayout from './layouts/StaffLayout';
+import CustomerLayout from './layouts/CustomerLayout';
+
+// Routes Guard
+import RoleProtectedRoute from './routes/RoleProtectedRoute';
+
+// 1. PublicRoute: Chỉ cho phép người CHƯA đăng nhập truy cập (Login, Register...)
+const PublicRoute = () => {
+  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+
+  if (isAuthenticated) {
+    if (user?.roles?.includes('Admin')) return <Navigate to="/admin" replace />;
+    if (user?.roles?.includes('Staff')) return <Navigate to="/staff" replace />;
+    return <Navigate to="/" replace />; // Đẩy về trang chủ Customer
+  }
+
+  return <Outlet />;
+};
+
+// 2. RootGuard: Xử lý trang chủ "/"
+const RootGuard = () => {
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
+
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  // Đã login thành công thì ai cũng được xem trang chủ Storefront.
+  // (Lưu ý: Ngay sau khi login, PublicRoute đã tự đẩy Admin/Staff về Dashboard của họ rồi. 
+  // Code ở đây chỉ chạy nếu họ chủ động gõ url "/" hoặc click link về Trang chủ)
+  return <CustomerLayout />;
+};
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <Routes>
+      {/* 1. Các trang Public (Chưa đăng nhập) */}
+      <Route element={<PublicRoute />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+      </Route>
 
-      <div className="ticks"></div>
+      {/* 2. Trang lỗi chung */}
+      <Route path="/403" element={<Forbidden />} />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {/* 3. Các trang dành cho Admin */}
+      <Route element={<RoleProtectedRoute allowedRoles={['Admin']} />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          {/* Thêm các route admin khác ở đây */}
+        </Route>
+      </Route>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {/* 4. Các trang dành cho Staff */}
+      <Route element={<RoleProtectedRoute allowedRoles={['Staff']} />}>
+        <Route path="/staff" element={<StaffLayout />}>
+          <Route index element={<StaffDashboard />} />
+          {/* Thêm các route staff khác ở đây */}
+        </Route>
+      </Route>
+
+      {/* 5. Trang chủ gốc "/" (Dành cho Customer, tự động điều hướng Admin/Staff) */}
+      <Route path="/" element={<RootGuard />}>
+        <Route index element={<CustomerDashboard />} />
+        {/* Thêm các route customer khác ở đây */}
+      </Route>
+
+      {/* 6. Default Route (Fallback) */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
 }
 
-export default App
+export default App;
