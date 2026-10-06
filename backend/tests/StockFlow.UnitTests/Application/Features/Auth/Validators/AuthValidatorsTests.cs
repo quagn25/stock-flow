@@ -48,6 +48,6 @@ public class AuthValidatorsTests
         var result = _changePasswordValidator.Validate(request);
         
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, e => e.PropertyName == "NewPassword" && e.ErrorMessage == "New password must be different.");
+        Assert.Contains(result.Errors, e => e.PropertyName == "NewPassword" && e.ErrorMessage == "Mật khẩu mới phải khác mật khẩu hiện tại.");
     }
 }
