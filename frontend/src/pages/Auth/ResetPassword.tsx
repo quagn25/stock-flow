@@ -13,7 +13,7 @@ export const ResetPassword: React.FC = () => {
   const token = searchParams.get('token');
   const email = searchParams.get('email');
 
-  const onFinish = async (values: any) => {
+  const onFinish = async (values: { newPassword: string; confirmPassword: string }) => {
     if (!token || !email) {
       setErrorMsg('Liên kết khôi phục không hợp lệ hoặc đã hết hạn.');
       return;
@@ -29,7 +29,8 @@ export const ResetPassword: React.FC = () => {
     try {
       setErrorMsg(null);
       await resetPassword(payload).unwrap();
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as { data?: { message?: string } };
       if (err.data && err.data.message) {
         setErrorMsg(err.data.message);
       } else {

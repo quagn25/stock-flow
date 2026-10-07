@@ -486,3 +486,5 @@ appsettings.Development.json
 
 .agents/*
 AGENTS.md
+
+.vscodecsdt/Runners/
