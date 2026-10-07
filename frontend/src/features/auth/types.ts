@@ -2,6 +2,10 @@ export interface AuthResponse {
   accessToken: string;
   refreshToken: string;
   refreshTokenExpiryTime: string;
+  userId: string;
+  email: string;
+  fullName: string;
+  roles: string[];
 }
 
 export interface LoginRequest {

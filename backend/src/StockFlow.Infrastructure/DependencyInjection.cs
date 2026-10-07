@@ -67,5 +67,7 @@ public static class DependencyInjection
         // Scoped: mỗi request HTTP có một instance riêng
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped(typeof(IRepository<,>), typeof(StockFlow.Infrastructure.Persistence.Repositories.Repository<,>));
+        services.AddScoped<Application.Features.Products.Repositories.IProductRepository, Persistence.Repositories.ProductRepository>();
     }
 }

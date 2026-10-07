@@ -5,6 +5,7 @@ using StockFlow.Application.Features.Auth.DTOs;
 
 namespace StockFlow.IntegrationTests.Auth;
 
+[Trait("Feature", "Auth")]
 public class AuthEndpointsTests : IClassFixture<CustomWebApplicationFactory>
 {
     private readonly HttpClient _client;

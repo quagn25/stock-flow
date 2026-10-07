@@ -8,8 +8,10 @@ import ForgotPassword from './pages/Auth/ForgotPassword';
 import ResetPassword from './pages/Auth/ResetPassword';
 import Forbidden from './pages/Error/Forbidden';
 import AdminDashboard from './pages/admin/AdminDashboard';
+import CategoryManagementPage from './pages/admin/CategoryManagementPage';
 import StaffDashboard from './pages/staff/StaffDashboard';
 import CustomerDashboard from './pages/customer/CustomerDashboard';
+import ProductManagementPage from './pages/admin/ProductManagementPage';
 
 // Layouts
 import AdminLayout from './layouts/AdminLayout';
@@ -62,6 +64,8 @@ function App() {
       <Route element={<RoleProtectedRoute allowedRoles={['Admin']} />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />
+          <Route path="categories" element={<CategoryManagementPage />} />
+          <Route path="products" element={<ProductManagementPage />} />
           {/* Thêm các route admin khác ở đây */}
         </Route>
       </Route>
@@ -70,6 +74,8 @@ function App() {
       <Route element={<RoleProtectedRoute allowedRoles={['Staff']} />}>
         <Route path="/staff" element={<StaffLayout />}>
           <Route index element={<StaffDashboard />} />
+          <Route path="categories" element={<CategoryManagementPage />} />
+          <Route path="products" element={<ProductManagementPage />} />
           {/* Thêm các route staff khác ở đây */}
         </Route>
       </Route>

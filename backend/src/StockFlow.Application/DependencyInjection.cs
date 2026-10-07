@@ -16,6 +16,10 @@ public static class DependencyInjection
         // FluentValidation — tự động scan toàn bộ Validator trong assembly
         services.AddValidatorsFromAssembly(assembly);
 
+        // Đăng ký Services
+        services.AddScoped<Features.Categories.Services.ICategoryService, Features.Categories.Services.CategoryService>();
+        services.AddScoped<Features.Products.Services.IProductService, Features.Products.Services.ProductService>();
+
         return services;
     }
 }

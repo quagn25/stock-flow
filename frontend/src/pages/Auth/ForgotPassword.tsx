@@ -12,7 +12,8 @@ export const ForgotPassword: React.FC = () => {
     try {
       setErrorMsg(null);
       await forgotPassword(values).unwrap();
-    } catch (err: any) {
+    } catch (error) {
+      const err = error as { data?: { description?: string, message?: string } };
       if (err.data && err.data.description) {
         setErrorMsg(err.data.description);
       } else if (err.data && err.data.message) {
