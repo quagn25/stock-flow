@@ -20,5 +20,18 @@ namespace StockFlow.Domain.Entities
             Quantity = 0; 
             MinimumStock = minimumStock;
         }
+
+        public void AddStock(int amount)
+        {
+            if (amount <= 0) throw new ArgumentException("Số lượng thêm vào kho phải lớn hơn 0.", nameof(amount));
+            Quantity += amount;
+        }
+
+        public void RemoveStock(int amount)
+        {
+            if (amount <= 0) throw new ArgumentException("Số lượng xuất kho phải lớn hơn 0.", nameof(amount));
+            if (Quantity < amount) throw new Domain.Exceptions.BusinessRuleException($"Sản phẩm có ID {ProductId} không đủ số lượng trong kho.");
+            Quantity -= amount;
+        }
     }
 }

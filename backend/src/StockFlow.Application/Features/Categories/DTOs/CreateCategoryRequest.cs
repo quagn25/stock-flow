@@ -1,6 +1,6 @@
 namespace StockFlow.Application.Features.Categories.DTOs;
 
 public record CreateCategoryRequest(
-    string Name, 
+    string Name,
     string? Description
 );

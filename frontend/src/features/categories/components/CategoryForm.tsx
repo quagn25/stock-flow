@@ -60,7 +60,7 @@ const CategoryForm: React.FC<CategoryFormProps> = ({
       form.resetFields();
       onCancel();
     } catch (error) {
-      const err = error as { data?: { code?: string, message?: string }, errorFields?: any[] };
+      const err = error as { data?: { code?: string, message?: string }, errorFields?: unknown[] };
       // Check for Conflict error returned from backend
       if (err?.data?.code === 'Conflict.Category.NameExists') {
         form.setFields([{ name: 'name', errors: ['Tên danh mục này đã tồn tại'] }]);

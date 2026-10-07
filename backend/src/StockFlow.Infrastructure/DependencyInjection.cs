@@ -69,5 +69,6 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped(typeof(IRepository<,>), typeof(StockFlow.Infrastructure.Persistence.Repositories.Repository<,>));
         services.AddScoped<Application.Features.Products.Repositories.IProductRepository, Persistence.Repositories.ProductRepository>();
+        services.AddScoped<Application.Features.PurchaseOrders.Repositories.IPurchaseOrderRepository, Persistence.Repositories.PurchaseOrderRepository>();
     }
 }

@@ -19,6 +19,8 @@ public static class DependencyInjection
         // Đăng ký Services
         services.AddScoped<Features.Categories.Services.ICategoryService, Features.Categories.Services.CategoryService>();
         services.AddScoped<Features.Products.Services.IProductService, Features.Products.Services.ProductService>();
+        services.AddScoped<Features.Suppliers.Services.ISupplierService, Features.Suppliers.Services.SupplierService>();
+        services.AddScoped<Features.PurchaseOrders.Services.IPurchaseOrderService, Features.PurchaseOrders.Services.PurchaseOrderService>();
 
         return services;
     }

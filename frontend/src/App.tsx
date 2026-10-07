@@ -13,6 +13,9 @@ import StaffDashboard from './pages/staff/StaffDashboard';
 import CustomerDashboard from './pages/customer/CustomerDashboard';
 import ProductManagementPage from './pages/admin/ProductManagementPage';
 
+import SupplierManagementPage from './pages/admin/SupplierManagementPage';
+import PurchaseOrderManagementPage from './pages/admin/PurchaseOrderManagementPage';
+
 // Layouts
 import AdminLayout from './layouts/AdminLayout';
 import StaffLayout from './layouts/StaffLayout';
@@ -66,6 +69,8 @@ function App() {
           <Route index element={<AdminDashboard />} />
           <Route path="categories" element={<CategoryManagementPage />} />
           <Route path="products" element={<ProductManagementPage />} />
+          <Route path="suppliers" element={<SupplierManagementPage />} />
+          <Route path="purchase-orders" element={<PurchaseOrderManagementPage />} />
           {/* Thêm các route admin khác ở đây */}
         </Route>
       </Route>
@@ -76,6 +81,8 @@ function App() {
           <Route index element={<StaffDashboard />} />
           <Route path="categories" element={<CategoryManagementPage />} />
           <Route path="products" element={<ProductManagementPage />} />
+          <Route path="suppliers" element={<SupplierManagementPage />} />
+          <Route path="purchase-orders" element={<PurchaseOrderManagementPage />} />
           {/* Thêm các route staff khác ở đây */}
         </Route>
       </Route>

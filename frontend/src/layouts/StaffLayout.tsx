@@ -26,6 +26,8 @@ const StaffLayout: React.FC = () => {
           <Menu.Item key="1"><Link to="/staff">Dashboard</Link></Menu.Item>
           <Menu.Item key="categories"><Link to="/staff/categories">Categories</Link></Menu.Item>
           <Menu.Item key="products"><Link to="/staff/products">Products</Link></Menu.Item>
+          <Menu.Item key="suppliers"><Link to="/staff/suppliers">Suppliers</Link></Menu.Item>
+          <Menu.Item key="purchase-orders"><Link to="/staff/purchase-orders">Purchase Orders</Link></Menu.Item>
           <Menu.Item key="2"><Link to="/staff/inventory">Inventory</Link></Menu.Item>
           <Menu.Item key="3"><Link to="/staff/orders">Orders</Link></Menu.Item>
         </Menu>

@@ -166,8 +166,8 @@ const ProductForm: React.FC<ProductFormProps> = ({
             <InputNumber 
               style={{ width: '100%' }}
               formatter={value => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-              parser={value => Number(value!.replace(/\$\s?|(,*)/g, '')) as any}
-              min={0}
+              parser={value => Number(value!.replace(/\$\s?|(,*)/g, ''))}
+              min={0 as number}
             />
           </Form.Item>
 
@@ -182,8 +182,8 @@ const ProductForm: React.FC<ProductFormProps> = ({
             <InputNumber 
               style={{ width: '100%' }}
               formatter={value => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-              parser={value => Number(value!.replace(/\$\s?|(,*)/g, '')) as any}
-              min={0}
+              parser={value => Number(value!.replace(/\$\s?|(,*)/g, ''))}
+              min={0 as number}
             />
           </Form.Item>
         </div>
