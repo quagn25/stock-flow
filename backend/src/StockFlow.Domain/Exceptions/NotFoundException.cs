@@ -1,7 +1,8 @@
-using StockFlow.Domain.Exceptions;
+namespace StockFlow.Domain.Exceptions;
 
-public sealed class NotFoundException : DomainException
+public sealed class NotFoundException(string entityName, object key)
+    : DomainException($"'{entityName}' with key ({key}) was not found.")
 {
-    public NotFoundException(string entityName, object key)
-        : base($"'{entityName}' with key ({key}) was not found.") { }
+
+
 }

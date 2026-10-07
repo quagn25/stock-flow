@@ -1,8 +1,3 @@
-namespace StockFlow.Application.DTOs.Auth;
+namespace StockFlow.Application.Features.Auth.DTOs;
 
-public class AuthResponse
-{
-    public string AccessToken { get; set; } = string.Empty;
-    public string RefreshToken { get; set; } = string.Empty;
-    public DateTime RefreshTokenExpiryTime { get; set; }
-}
+public record AuthResponse(string AccessToken, string RefreshToken, DateTime ExpiresAt, Guid UserId, string Email, string FullName, IList<string> Roles);

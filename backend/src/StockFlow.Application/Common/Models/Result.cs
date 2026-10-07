@@ -1,4 +1,4 @@
-using StockFlow.Application.DTOs.Auth;
+
 
 namespace StockFlow.Application.Common.Models;
 
@@ -41,15 +41,7 @@ public class Result<TValue> : Result
         ? _value
         : throw new InvalidOperationException("Cannot access Value of a failure Result.");
 
-    public static Result<AuthResponse> Failure(string v)
-    {
-        throw new NotImplementedException();
-    }
 
-    public static Result<AuthResponse> Failure(string v1, string v2)
-    {
-        throw new NotImplementedException();
-    }
 
     // Implicit conversion → dùng được: return product; thay vì return Result.Success(product);
     public static implicit operator Result<TValue>(TValue value) => Result.Success(value);

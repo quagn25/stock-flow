@@ -1,8 +1,4 @@
-// Vi phạm quy tắc nghiệp vụ 
-namespace StockFlow.Domain.Exceptions
-{
-    public class BusinessRuleException : DomainException
-    {
-        public BusinessRuleException(string message) : base(message){}
-    }
-}
+namespace StockFlow.Domain.Exceptions;
+
+// Vi phạm quy tắc nghiệp vụ
+public class BusinessRuleException(string message) : DomainException(message){}

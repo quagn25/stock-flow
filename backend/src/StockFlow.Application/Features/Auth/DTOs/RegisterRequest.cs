@@ -1,8 +1,3 @@
-namespace StockFlow.Application.DTOs.Auth;
+namespace StockFlow.Application.Features.Auth.DTOs;
 
-public class RegisterRequest
-{
-    public string Email { get; set; } = string.Empty;
-    public string Password { get; set; } = string.Empty;
-    public string FullName { get; set; } = string.Empty;
-}
+public record RegisterRequest(string FullName, string Email, string Password, string ConfirmPassword);
