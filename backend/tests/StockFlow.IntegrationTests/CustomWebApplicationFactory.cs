@@ -37,6 +37,15 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddSingleton<DbContextOptions>(sp => sp.GetRequiredService<DbContextOptions<AppDbContext>>());
 
+            // Add Fake Authentication
+            services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = StockFlow.IntegrationTests.Auth.FakeAuthHandler.AuthenticationScheme;
+                options.DefaultChallengeScheme = StockFlow.IntegrationTests.Auth.FakeAuthHandler.AuthenticationScheme;
+            })
+                .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, StockFlow.IntegrationTests.Auth.FakeAuthHandler>(
+                    StockFlow.IntegrationTests.Auth.FakeAuthHandler.AuthenticationScheme, options => { });
+                    
             // Ensure the database is created.
             var sp = services.BuildServiceProvider();
             using (var scope = sp.CreateScope())

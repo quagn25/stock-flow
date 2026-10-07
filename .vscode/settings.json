@@ -1,3 +1,7 @@
 {
-    "markdown.validate.enabled": false
+    "markdown.validate.enabled": false,
+    "[csharp]": {
+        "editor.defaultFormatter": "JakubKozera.csharp-dev-tools",
+        "editor.formatOnSave": true
+    }
 }
