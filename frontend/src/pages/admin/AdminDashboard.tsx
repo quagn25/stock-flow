@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Typography, Row, Col, Card, Statistic, Spin, Alert } from 'antd';
 import { 
   UserOutlined, 
@@ -7,37 +7,23 @@ import {
   ClockCircleOutlined,
   CheckCircleOutlined
 } from '@ant-design/icons';
-import { dashboardApi, DashboardMetricsDto } from '../../features/dashboard/dashboardApi';
+import { useGetMetricsQuery } from '../../features/dashboard/dashboardApi';
 
 const { Title } = Typography;
 
 const AdminDashboard: React.FC = () => {
-  const [metrics, setMetrics] = useState<DashboardMetricsDto | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: metrics, isLoading, error } = useGetMetricsQuery();
 
-  useEffect(() => {
-    const fetchMetrics = async () => {
-      try {
-        setLoading(true);
-        const data = await dashboardApi.getMetrics();
-        setMetrics(data);
-      } catch (err: any) {
-        setError(err.response?.data?.message || 'Không thể tải dữ liệu thống kê.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMetrics();
-  }, []);
-
-  if (loading) {
+  if (isLoading) {
     return <div style={{ textAlign: 'center', padding: '50px' }}><Spin size="large" /></div>;
   }
 
   if (error) {
-    return <Alert message="Lỗi" description={error} type="error" showIcon />;
+    // try to extract error message if possible
+    const errorMessage = 'data' in error && (error as any).data?.message 
+      ? (error as any).data.message 
+      : 'Không thể tải dữ liệu thống kê.';
+    return <Alert message="Lỗi" description={errorMessage} type="error" showIcon />;
   }
 
   return (

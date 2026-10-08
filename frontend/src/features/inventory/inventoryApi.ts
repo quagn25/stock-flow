@@ -1,5 +1,5 @@
 import { api } from '../../store/api';
-import { 
+import type { 
   InventoryDto, 
   InventoryDetailDto, 
   InventoryTransactionDto,
@@ -24,7 +24,7 @@ export const inventoryApi = api.injectEndpoints({
     }),
     getInventoryDetail: builder.query<InventoryDetailDto, number>({
       query: (productId) => `/inventory/${productId}`,
-      providesTags: (result, error, productId) => [{ type: 'Inventory', id: productId }],
+      providesTags: (_result, _error, productId) => [{ type: 'Inventory', id: productId }],
     }),
     getInventoryTransactions: builder.query<PagedList<InventoryTransactionDto>, InventoryTransactionQuery>({
       query: (params) => ({
@@ -46,7 +46,7 @@ export const inventoryApi = api.injectEndpoints({
         method: 'PATCH',
         body,
       }),
-      invalidatesTags: (result, error, { productId }) => [{ type: 'Inventory', id: productId }, 'Inventory'],
+      invalidatesTags: (_result, _error, { productId }) => [{ type: 'Inventory', id: productId }, 'Inventory'],
     }),
     adjustInventory: builder.mutation<void, AdjustInventoryRequest>({
       query: (body) => ({
@@ -54,7 +54,7 @@ export const inventoryApi = api.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (result, error, { productId }) => [
+      invalidatesTags: (_result, _error, { productId }) => [
         { type: 'Inventory', id: productId }, 
         'Inventory', 
         'InventoryTransaction'
@@ -66,7 +66,7 @@ export const inventoryApi = api.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (result, error, { productId }) => [
+      invalidatesTags: (_result, _error, { productId }) => [
         { type: 'Inventory', id: productId }, 
         'Inventory', 
         'InventoryTransaction'
@@ -78,7 +78,7 @@ export const inventoryApi = api.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (result, error, { productId }) => [
+      invalidatesTags: (_result, _error, { productId }) => [
         { type: 'Inventory', id: productId }, 
         'Inventory', 
         'InventoryTransaction'

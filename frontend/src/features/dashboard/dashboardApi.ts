@@ -1,4 +1,4 @@
-import api from '../../services/api';
+import { api } from '../../store/api';
 
 export interface DashboardMetricsDto {
   totalCustomers: number;
@@ -9,9 +9,12 @@ export interface DashboardMetricsDto {
   lowStockProducts: number;
 }
 
-export const dashboardApi = {
-  getMetrics: async (): Promise<DashboardMetricsDto> => {
-    const response = await api.get<DashboardMetricsDto>('/api/admin/dashboard/metrics');
-    return response.data;
-  },
-};
+export const dashboardApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getMetrics: builder.query<DashboardMetricsDto, void>({
+      query: () => '/admin/dashboard/metrics',
+    }),
+  }),
+});
+
+export const { useGetMetricsQuery } = dashboardApi;
