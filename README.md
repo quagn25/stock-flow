@@ -5,7 +5,7 @@
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Web%20API-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/aspnet/core/)
 [![Entity Framework Core](https://img.shields.io/badge/EF%20Core-10-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
-[![SQL Server](https://img.shields.io/badge/SQL%20Server-Database-CC2927?logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/sql-server)
+[![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![GitHub Actions](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](https://github.com/features/actions)
 
@@ -171,7 +171,7 @@ Planned reports include:
 | Web Framework | **ASP.NET Core Web API** |
 | API Style | **RESTful HTTP API** |
 | ORM | **Entity Framework Core** |
-| Database | **SQL Server** |
+| Database | **MySQL (Pomelo.EntityFrameworkCore.MySql)** |
 | Authentication | **ASP.NET Core Identity + JWT** |
 | Validation | **FluentValidation** |
 | Logging | **Serilog** |
@@ -225,7 +225,7 @@ The codebase is organized into four main layers:
                            │ implementations
 ┌──────────────────────────┴──────────────────────────────┐
 │                   INFRASTRUCTURE                        │
-│ EF Core • SQL Server • Identity • Payment • Email      │
+│ EF Core • MySQL • Identity • Payment • Email           │
 │ Storage • Redis • External service integrations         │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -662,8 +662,12 @@ Orders keep the recipient information used at the time of purchase. A future cha
 `Inventories` stores the current state, while `InventoryTransactions` records why that state changed.
 
 #### Soft deactivation
-
 Products and other business records can be deactivated using status/active flags rather than being physically deleted when historical references must remain valid.
+
+#### Primary Key Strategy & Naming Conventions
+- Database uses **snake_case** for tables and columns (e.g., `user_roles`, `order_items`) by leveraging `UseSnakeCaseNamingConvention()`.
+- Master data and catalog entities (e.g., `Categories`, `Products`, `Customers`) use `int` for their Primary Key to optimize indexing and storage.
+- Transactional and rapidly growing entities (e.g., `Orders`, `Payments`, `InventoryTransactions`, `PurchaseOrders`) use `long` (bigint) for their Primary Key to ensure long-term scalability.
 
 ### Entity Relationship Diagram
 
@@ -1057,49 +1061,52 @@ refactor: simplify order repository
 
 ### Phase 1 — Foundation
 
-- [ ] Solution structure
-- [ ] Clean Architecture skeleton
-- [ ] Modular boundaries
-- [ ] Domain entities
-- [ ] Database schema
-- [ ] EF Core configuration
-- [ ] Initial migrations
+- [x] Solution structure
+- [x] Clean Architecture skeleton
+- [x] Modular boundaries
+- [x] Domain entities
+- [x] Database schema
+- [x] EF Core configuration
+- [x] Initial migrations
 
 ### Phase 2 — Catalog
 
-- [ ] Categories
-- [ ] Products
-- [ ] Suppliers
-- [ ] Supplier-product relationships
-- [ ] Pagination/filtering/sorting
+- [x] Categories
+- [x] Products
+- [x] Suppliers
+- [x] Supplier-product relationships
+- [x] Pagination/filtering/sorting
 
 ### Phase 3 — Identity & Security
 
-- [ ] Registration
-- [ ] Login
-- [ ] JWT authentication
-- [ ] Refresh tokens
-- [ ] Role-based authorization
-- [ ] Password reset
+- [x] Registration
+- [x] Login
+- [x] JWT authentication
+- [x] Refresh tokens
+- [x] Role-based authorization
+- [x] Password reset
 - [ ] Email verification
 
-### Phase 4 — Sales
+### Phase 4 — Sales & Frontend
 
-- [ ] Customers
-- [ ] Addresses
-- [ ] Orders
-- [ ] Order items
-- [ ] Order status workflow
-- [ ] Cancellation rules
+- [x] Customers & Customer Profile
+- [x] Addresses
+- [x] Orders
+- [x] Order items
+- [x] Order status workflow
+- [x] Cancellation rules
+- [x] Customer Frontend Pages
+- [x] Admin Customer Management UI
 
 ### Phase 5 — Inventory & Procurement
 
-- [ ] Inventory tracking
-- [ ] Stock reservation
-- [ ] Inventory transactions
-- [ ] Purchase orders
-- [ ] Stock receiving
-- [ ] Concurrency handling
+- [x] Inventory tracking
+- [x] Stock reservation
+- [x] Inventory transactions
+- [x] Purchase orders
+- [x] Stock receiving
+- [x] Concurrency handling
+- [x] Admin Dashboard & Order Management UI
 
 ### Phase 6 — Payments & Notifications
 
@@ -1141,7 +1148,7 @@ refactor: simplify order repository
 Install:
 
 - .NET 10 SDK
-- SQL
+- MySQL (or MariaDB)
 - Git
 - Visual Studio / VS Code / JetBrains Rider
 - Docker Desktop *(optional at the beginning)*

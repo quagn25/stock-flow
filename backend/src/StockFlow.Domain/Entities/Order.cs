@@ -2,7 +2,7 @@ using StockFlow.Domain.Enums;
 
 namespace StockFlow.Domain.Entities
 {
-    public class Order : BaseEntity<int>
+    public class Order : BaseEntity<long>
     {
         public string OrderCode { get; private set; } = string.Empty;
         public int CustomerId { get; private set; }
@@ -43,6 +43,51 @@ namespace StockFlow.Domain.Entities
             ShippingFee = 0;
             DiscountAmount = 0;
             TotalAmount = 0;
+        }
+
+        public void AddItem(int productId, int quantity, decimal unitPrice)
+        {
+            var item = new OrderItem(Id, productId, quantity, unitPrice);
+            OrderItems.Add(item);
+        }
+
+        public void CalculateTotal(decimal shippingFee = 0, decimal discountAmount = 0)
+        {
+            SubTotal = OrderItems.Sum(x => x.SubTotal);
+            ShippingFee = shippingFee;
+            DiscountAmount = discountAmount;
+            TotalAmount = SubTotal + ShippingFee - DiscountAmount;
+            if (TotalAmount < 0) TotalAmount = 0;
+        }
+
+        public void Confirm()
+        {
+            if (Status != OrderStatus.Pending) throw new InvalidOperationException("Can only confirm pending orders");
+            Status = OrderStatus.Confirmed;
+        }
+
+        public void StartProcessing()
+        {
+            if (Status != OrderStatus.Confirmed) throw new InvalidOperationException("Can only process confirmed orders");
+            Status = OrderStatus.Processing;
+        }
+
+        public void Ship()
+        {
+            if (Status != OrderStatus.Processing) throw new InvalidOperationException("Can only ship processing orders");
+            Status = OrderStatus.Shipped;
+        }
+
+        public void Complete()
+        {
+            if (Status != OrderStatus.Shipped) throw new InvalidOperationException("Can only complete shipped orders");
+            Status = OrderStatus.Completed;
+        }
+
+        public void Cancel()
+        {
+            if (Status == OrderStatus.Completed) throw new InvalidOperationException("Cannot cancel completed orders");
+            Status = OrderStatus.Cancelled;
         }
     }
 }

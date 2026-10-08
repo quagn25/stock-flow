@@ -7,9 +7,9 @@ using StockFlow.Infrastructure.Persistence;
 namespace StockFlow.Infrastructure.Persistence.Repositories;
 
 public class PurchaseOrderRepository(AppDbContext dbContext) 
-    : Repository<PurchaseOrder, int>(dbContext), IPurchaseOrderRepository
+    : Repository<PurchaseOrder, long>(dbContext), IPurchaseOrderRepository
 {
-    public async Task<PurchaseOrder?> GetPurchaseOrderWithDetailsAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<PurchaseOrder?> GetPurchaseOrderWithDetailsAsync(long id, CancellationToken cancellationToken = default)
     {
         return await _dbSet
             .Include(x => x.Supplier)

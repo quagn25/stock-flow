@@ -37,7 +37,7 @@ public class PurchaseOrdersControllerTests
     {
         // Arrange
         var request = new CreatePurchaseOrderDraftRequest { SupplierId = 1 };
-        var createdPo = new PurchaseOrderDto { Id = 1, POCode = "PO-123" };
+        var createdPo = new PurchaseOrderDto { Id = 1L, POCode = "PO-123" };
         _mockService.Setup(s => s.CreateDraftAsync(request, It.IsAny<Guid>(), default)).ReturnsAsync(Result.Success(createdPo));
 
         // Act
@@ -46,7 +46,7 @@ public class PurchaseOrdersControllerTests
         // Assert
         var createdAtActionResult = Assert.IsType<CreatedAtActionResult>(result);
         Assert.Equal(nameof(_controller.GetPurchaseOrderById), createdAtActionResult.ActionName);
-        Assert.Equal(1, createdAtActionResult.RouteValues?["id"]);
+        Assert.Equal(1L, createdAtActionResult.RouteValues?["id"]);
     }
 
     [Fact]
@@ -68,10 +68,10 @@ public class PurchaseOrdersControllerTests
     public async Task Confirm_WhenValid_ReturnsNoContent()
     {
         // Arrange
-        _mockService.Setup(s => s.ConfirmAsync(1, default)).ReturnsAsync(Result.Success());
+        _mockService.Setup(s => s.ConfirmAsync(1L, default)).ReturnsAsync(Result.Success());
 
         // Act
-        var result = await _controller.Confirm(1, default);
+        var result = await _controller.Confirm(1L, default);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
@@ -81,10 +81,10 @@ public class PurchaseOrdersControllerTests
     public async Task Confirm_WhenFails_ReturnsBadRequest()
     {
         // Arrange
-        _mockService.Setup(s => s.ConfirmAsync(1, default)).ReturnsAsync(Error.Validation("PurchaseOrder.Empty", "Empty items"));
+        _mockService.Setup(s => s.ConfirmAsync(1L, default)).ReturnsAsync(Error.Validation("PurchaseOrder.Empty", "Empty items"));
 
         // Act
-        var result = await _controller.Confirm(1, default);
+        var result = await _controller.Confirm(1L, default);
 
         // Assert
         var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
@@ -96,10 +96,10 @@ public class PurchaseOrdersControllerTests
     public async Task Receive_WhenValid_ReturnsNoContent()
     {
         // Arrange
-        _mockService.Setup(s => s.ReceiveAsync(1, It.IsAny<Guid>(), default)).ReturnsAsync(Result.Success());
+        _mockService.Setup(s => s.ReceiveAsync(1L, It.IsAny<Guid>(), default)).ReturnsAsync(Result.Success());
 
         // Act
-        var result = await _controller.Receive(1, default);
+        var result = await _controller.Receive(1L, default);
 
         // Assert
         Assert.IsType<NoContentResult>(result);

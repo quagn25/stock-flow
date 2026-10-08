@@ -1,0 +1,66 @@
+using Microsoft.EntityFrameworkCore;
+
+using StockFlow.Application.Features.Customers.DTOs;
+using StockFlow.Application.Features.Customers.Repositories;
+using StockFlow.Domain.Entities;
+using StockFlow.Infrastructure.Persistence;
+
+namespace StockFlow.Infrastructure.Persistence.Repositories;
+
+public class CustomerRepository : Repository<Customer, int>, ICustomerRepository
+{
+    public CustomerRepository(AppDbContext context) : base(context)
+    {
+    }
+
+    public async Task<bool> ExistsByUserIdAsync(Guid userId)
+    {
+        return await _dbSet.AnyAsync(x => x.UserId == userId);
+    }
+
+    public async Task<Customer?> GetByUserIdAsync(Guid userId)
+    {
+        return await _dbSet.FirstOrDefaultAsync(x => x.UserId == userId);
+    }
+
+    public async Task<Customer?> GetByUserIdWithAddressesAndOrdersAsync(Guid userId)
+    {
+        return await _dbSet
+            .Include(x => x.CustomerAddresses)
+            .Include(x => x.Orders)
+            .FirstOrDefaultAsync(x => x.UserId == userId);
+    }
+
+    public async Task<Customer?> GetByUserIdWithAddressesAsync(Guid userId)
+    {
+        return await _dbSet
+            .Include(x => x.CustomerAddresses)
+            .FirstOrDefaultAsync(x => x.UserId == userId);
+    }
+
+    public async Task<(IEnumerable<Customer> Items, int TotalCount)> GetPagedCustomersAsync(CustomerListQuery query)
+    {
+        var dbQuery = _dbSet.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(query.SearchTerm))
+        {
+            var search = query.SearchTerm.ToLower();
+            dbQuery = dbQuery.Where(x =>
+                x.FullName.ToLower().Contains(search) ||
+                x.Email.ToLower().Contains(search) ||
+                x.PhoneNumber.Contains(search) ||
+                x.CustomerCode.ToLower().Contains(search));
+        }
+
+        var totalCount = await dbQuery.CountAsync();
+
+        var items = await dbQuery
+            .Include(x => x.Orders)
+            .OrderByDescending(x => x.Id)
+            .Skip((query.PageNumber - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .ToListAsync();
+
+        return (items, totalCount);
+    }
+}

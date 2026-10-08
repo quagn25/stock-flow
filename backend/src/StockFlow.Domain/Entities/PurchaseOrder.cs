@@ -3,7 +3,7 @@ using StockFlow.Domain.Exceptions;
 
 namespace StockFlow.Domain.Entities
 {
-    public class PurchaseOrder : BaseEntity<int>
+    public class PurchaseOrder : BaseEntity<long>
     {
         public string POCode { get; private set; } = string.Empty;
         public int SupplierId { get; private set; }

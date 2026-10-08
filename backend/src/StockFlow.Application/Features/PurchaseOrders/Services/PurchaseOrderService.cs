@@ -11,7 +11,7 @@ public class PurchaseOrderService(
     IRepository<Supplier, int> supplierRepository,
     IRepository<Product, int> productRepository,
     IRepository<Inventory, int> inventoryRepository,
-    IRepository<InventoryTransaction, int> inventoryTransactionRepository,
+    IRepository<InventoryTransaction, long> inventoryTransactionRepository,
     IUnitOfWork unitOfWork) : IPurchaseOrderService
 {
     public async Task<Result<IEnumerable<PurchaseOrderDto>>> GetPurchaseOrdersAsync(PurchaseOrderListQuery query, CancellationToken cancellationToken = default)
@@ -21,7 +21,7 @@ public class PurchaseOrderService(
         return dtos;
     }
 
-    public async Task<Result<PurchaseOrderDto>> GetPurchaseOrderByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result<PurchaseOrderDto>> GetPurchaseOrderByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         var po = await purchaseOrderRepository.GetPurchaseOrderWithDetailsAsync(id, cancellationToken);
 
@@ -99,7 +99,7 @@ public class PurchaseOrderService(
         return dto;
     }
 
-    public async Task<Result> UpdateDraftAsync(int id, UpdatePurchaseOrderDraftRequest request, CancellationToken cancellationToken = default)
+    public async Task<Result> UpdateDraftAsync(long id, UpdatePurchaseOrderDraftRequest request, CancellationToken cancellationToken = default)
     {
         var po = await purchaseOrderRepository.GetPurchaseOrderWithDetailsAsync(id, cancellationToken);
         
@@ -141,7 +141,7 @@ public class PurchaseOrderService(
         return Result.Success();
     }
 
-    public async Task<Result> ConfirmAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result> ConfirmAsync(long id, CancellationToken cancellationToken = default)
     {
         var po = await purchaseOrderRepository.GetPurchaseOrderWithDetailsAsync(id, cancellationToken);
         if (po == null) return Error.NotFound("PurchaseOrder.NotFound", "Không tìm thấy đơn đặt hàng.");
@@ -152,7 +152,7 @@ public class PurchaseOrderService(
         return Result.Success();
     }
 
-    public async Task<Result> CancelAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result> CancelAsync(long id, CancellationToken cancellationToken = default)
     {
         var po = await purchaseOrderRepository.GetPurchaseOrderWithDetailsAsync(id, cancellationToken);
         if (po == null) return Error.NotFound("PurchaseOrder.NotFound", "Không tìm thấy đơn đặt hàng.");
@@ -163,7 +163,7 @@ public class PurchaseOrderService(
         return Result.Success();
     }
 
-    public async Task<Result> ReceiveAsync(int id, Guid currentUserId, CancellationToken cancellationToken = default)
+    public async Task<Result> ReceiveAsync(long id, Guid currentUserId, CancellationToken cancellationToken = default)
     {
         var po = await purchaseOrderRepository.GetPurchaseOrderWithDetailsAsync(id, cancellationToken);
         if (po == null) return Error.NotFound("PurchaseOrder.NotFound", "Không tìm thấy đơn đặt hàng.");

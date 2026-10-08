@@ -4,7 +4,7 @@ namespace StockFlow.Application.Features.PurchaseOrders.DTOs;
 
 public class PurchaseOrderDto
 {
-    public int Id { get; set; }
+    public long Id { get; set; }
     public string POCode { get; set; } = string.Empty;
     public int SupplierId { get; set; }
     public string SupplierName { get; set; } = string.Empty;

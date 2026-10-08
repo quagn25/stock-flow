@@ -34,6 +34,13 @@ public class Repository<TEntity, TId> : IRepository<TEntity, TId> where TEntity 
         return await _dbSet.Where(predicate).ToListAsync(cancellationToken);
     }
 
+    public async Task<int> CountAsync(System.Linq.Expressions.Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+    {
+        return predicate == null 
+            ? await _dbSet.CountAsync(cancellationToken) 
+            : await _dbSet.CountAsync(predicate, cancellationToken);
+    }
+
     public async Task<bool> AnyAsync(System.Linq.Expressions.Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
     {
         return await _dbSet.AnyAsync(predicate, cancellationToken);

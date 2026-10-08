@@ -2,9 +2,9 @@ using StockFlow.Domain.Enums;
 
 namespace StockFlow.Domain.Entities
 {
-    public class Payment : BaseEntity<int>
+    public class Payment : BaseEntity<long>
     {
-        public int OrderId { get; private set; }
+        public long OrderId { get; private set; }
         public PaymentMethod Method { get; private set; }
         public PaymentStatus Status { get; private set; }
         public decimal Amount { get; private set; }
@@ -15,9 +15,9 @@ namespace StockFlow.Domain.Entities
 
         private Payment() { }
 
-        public Payment(int orderId, PaymentMethod method, decimal amount)
+        public Payment(long orderId, PaymentMethod method, decimal amount)
         {
-            if (orderId <= 0) throw new ArgumentException("Invalid OrderId", nameof(orderId));
+            if (orderId < 0) throw new ArgumentException("Invalid OrderId", nameof(orderId));
             if (amount <= 0) throw new ArgumentException("Amount must be greater than zero", nameof(amount));
 
             OrderId = orderId;

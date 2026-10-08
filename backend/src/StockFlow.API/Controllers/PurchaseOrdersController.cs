@@ -18,9 +18,9 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
         return !result.IsSuccess ? BadRequest(result.Error) : Ok(result.Value);
     }
 
-    [HttpGet("{id:int}")]
+    [HttpGet("{id:long}")]
     [Authorize(Roles = "Admin,Staff")]
-    public async Task<IActionResult> GetPurchaseOrderById(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetPurchaseOrderById(long id, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.GetPurchaseOrderByIdAsync(id, cancellationToken);
         return !result.IsSuccess ? NotFound(result.Error) : Ok(result.Value);
@@ -42,33 +42,33 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
             : CreatedAtAction(nameof(GetPurchaseOrderById), new { id = result.Value.Id }, result.Value);
     }
 
-    [HttpPut("{id:int}")]
+    [HttpPut("{id:long}")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<IActionResult> UpdateDraft(int id, [FromBody] UpdatePurchaseOrderDraftRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateDraft(long id, [FromBody] UpdatePurchaseOrderDraftRequest request, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.UpdateDraftAsync(id, request, cancellationToken);
         return !result.IsSuccess ? BadRequest(result.Error) : NoContent();
     }
 
-    [HttpPost("{id:int}/confirm")]
+    [HttpPost("{id:long}/confirm")]
     [Authorize(Roles = "Admin,Manager,Staff")]
-    public async Task<IActionResult> Confirm(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Confirm(long id, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.ConfirmAsync(id, cancellationToken);
         return !result.IsSuccess ? BadRequest(result.Error) : NoContent();
     }
 
-    [HttpPost("{id:int}/cancel")]
+    [HttpPost("{id:long}/cancel")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Cancel(long id, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.CancelAsync(id, cancellationToken);
         return !result.IsSuccess ? BadRequest(result.Error) : NoContent();
     }
 
-    [HttpPost("{id:int}/receive")]
+    [HttpPost("{id:long}/receive")]
     [Authorize(Roles = "Admin,Manager,Staff")]
-    public async Task<IActionResult> Receive(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Receive(long id, CancellationToken cancellationToken)
     {
         var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!Guid.TryParse(userIdString, out var userId))

@@ -28,6 +28,7 @@ const AdminLayout: React.FC = () => {
           <Menu.Item key="products"><Link to="/admin/products">Products</Link></Menu.Item>
           <Menu.Item key="suppliers"><Link to="/admin/suppliers">Suppliers</Link></Menu.Item>
           <Menu.Item key="purchase-orders"><Link to="/admin/purchase-orders">Purchase Orders</Link></Menu.Item>
+          <Menu.Item key="customers"><Link to="/admin/customers">Customers</Link></Menu.Item>
           <Menu.Item key="2"><Link to="/admin/users">Users</Link></Menu.Item>
           <Menu.Item key="3"><Link to="/admin/settings">Settings</Link></Menu.Item>
         </Menu>

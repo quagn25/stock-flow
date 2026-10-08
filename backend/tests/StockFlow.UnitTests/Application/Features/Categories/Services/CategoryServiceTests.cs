@@ -55,7 +55,7 @@ public class CategoryServiceTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("Category.NameExists", result.Error.Code);
+        Assert.Equal("Conflict.Category.NameExists", result.Error.Code);
     }
 
     [Fact]

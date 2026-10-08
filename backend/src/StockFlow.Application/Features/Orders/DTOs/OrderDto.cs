@@ -1,0 +1,25 @@
+using StockFlow.Domain.Enums;
+
+namespace StockFlow.Application.Features.Orders.DTOs
+{
+    public class OrderDto
+    {
+        public long Id { get; set; }
+        public string OrderCode { get; set; } = string.Empty;
+        public int CustomerId { get; set; }
+        public string CustomerName { get; set; } = string.Empty;
+        public OrderStatus Status { get; set; }
+        
+        public decimal SubTotal { get; set; }
+        public decimal ShippingFee { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public decimal TotalAmount { get; set; }
+
+        public string RecipientName { get; set; } = string.Empty;
+        public string RecipientPhone { get; set; } = string.Empty;
+        public string ShippingAddress { get; set; } = string.Empty;
+
+        public DateTime CreatedAt { get; set; }
+        public List<OrderItemDto> Items { get; set; } = new();
+    }
+}

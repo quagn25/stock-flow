@@ -1,6 +1,13 @@
 using System.Reflection;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using StockFlow.Application.Features.Categories.Services;
+using StockFlow.Application.Features.Products.Services;
+using StockFlow.Application.Features.Suppliers.Services;
+using StockFlow.Application.Features.PurchaseOrders.Services;
+using StockFlow.Application.Features.Customers.Services;
+using StockFlow.Application.Features.Orders.Services;
+using StockFlow.Application.Features.Dashboard.Services;
 
 namespace StockFlow.Application;
 
@@ -17,10 +24,13 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
 
         // Đăng ký Services
-        services.AddScoped<Features.Categories.Services.ICategoryService, Features.Categories.Services.CategoryService>();
-        services.AddScoped<Features.Products.Services.IProductService, Features.Products.Services.ProductService>();
-        services.AddScoped<Features.Suppliers.Services.ISupplierService, Features.Suppliers.Services.SupplierService>();
-        services.AddScoped<Features.PurchaseOrders.Services.IPurchaseOrderService, Features.PurchaseOrders.Services.PurchaseOrderService>();
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IDashboardService, DashboardService>();
 
         return services;
     }

@@ -23,9 +23,11 @@ const CustomerLayout: React.FC = () => {
           StockFlow Store
         </div>
         <Menu mode="horizontal" defaultSelectedKeys={['1']} style={{ flex: 1, borderBottom: 'none' }}>
-          <Menu.Item key="1"><Link to="/customer">Home</Link></Menu.Item>
-          <Menu.Item key="2"><Link to="/customer/products">Products</Link></Menu.Item>
-          <Menu.Item key="3"><Link to="/customer/orders">My Orders</Link></Menu.Item>
+          <Menu.Item key="1"><Link to="/">Home</Link></Menu.Item>
+          <Menu.Item key="2"><Link to="/products">Products</Link></Menu.Item>
+          <Menu.Item key="3"><Link to="/orders">My Orders</Link></Menu.Item>
+          <Menu.Item key="4"><Link to="/profile">Profile</Link></Menu.Item>
+          <Menu.Item key="5"><Link to="/addresses">Address Book</Link></Menu.Item>
         </Menu>
         <div>
           <span style={{ marginRight: 16 }}>Hello, {user?.fullName}</span>

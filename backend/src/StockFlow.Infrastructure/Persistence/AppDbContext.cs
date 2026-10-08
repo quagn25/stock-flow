@@ -46,6 +46,12 @@ namespace StockFlow.Infrastructure.Persistence
                 entry.Property(e => e.UpdatedAt).CurrentValue = DateTime.UtcNow;
             }
 
+            foreach (var entry in ChangeTracker.Entries<BaseEntity<long>>()
+                .Where(e => e.State == EntityState.Modified))
+            {
+                entry.Property(e => e.UpdatedAt).CurrentValue = DateTime.UtcNow;
+            }
+
             // Entities dùng Guid làm Id (nếu sau này có)
             foreach (var entry in ChangeTracker.Entries<BaseEntity<Guid>>()
                 .Where(e => e.State == EntityState.Modified))

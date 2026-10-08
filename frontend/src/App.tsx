@@ -11,7 +11,11 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import CategoryManagementPage from './pages/admin/CategoryManagementPage';
 import StaffDashboard from './pages/staff/StaffDashboard';
 import CustomerDashboard from './pages/customer/CustomerDashboard';
+import CustomerProfilePage from './pages/customer/CustomerProfilePage';
+import CustomerAddressPage from './pages/customer/CustomerAddressPage';
 import ProductManagementPage from './pages/admin/ProductManagementPage';
+import CustomerManagementPage from './pages/admin/CustomerManagementPage';
+import CustomerDetailPage from './pages/admin/CustomerDetailPage';
 
 import SupplierManagementPage from './pages/admin/SupplierManagementPage';
 import PurchaseOrderManagementPage from './pages/admin/PurchaseOrderManagementPage';
@@ -71,6 +75,8 @@ function App() {
           <Route path="products" element={<ProductManagementPage />} />
           <Route path="suppliers" element={<SupplierManagementPage />} />
           <Route path="purchase-orders" element={<PurchaseOrderManagementPage />} />
+          <Route path="customers" element={<CustomerManagementPage />} />
+          <Route path="customers/:id" element={<CustomerDetailPage />} />
           {/* Thêm các route admin khác ở đây */}
         </Route>
       </Route>
@@ -90,6 +96,8 @@ function App() {
       {/* 5. Trang chủ gốc "/" (Dành cho Customer, tự động điều hướng Admin/Staff) */}
       <Route path="/" element={<RootGuard />}>
         <Route index element={<CustomerDashboard />} />
+        <Route path="profile" element={<CustomerProfilePage />} />
+        <Route path="addresses" element={<CustomerAddressPage />} />
         {/* Thêm các route customer khác ở đây */}
       </Route>
 

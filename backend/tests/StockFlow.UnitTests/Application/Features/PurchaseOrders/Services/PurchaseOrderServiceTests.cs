@@ -14,7 +14,7 @@ public class PurchaseOrderServiceTests
     private readonly Mock<IRepository<Supplier, int>> _mockSupplierRepo;
     private readonly Mock<IRepository<Product, int>> _mockProductRepo;
     private readonly Mock<IRepository<Inventory, int>> _mockInventoryRepo;
-    private readonly Mock<IRepository<InventoryTransaction, int>> _mockInventoryTransactionRepo;
+    private readonly Mock<IRepository<InventoryTransaction, long>> _mockInventoryTransactionRepo;
     private readonly Mock<IUnitOfWork> _mockUnitOfWork;
     private readonly PurchaseOrderService _service;
 
@@ -24,7 +24,7 @@ public class PurchaseOrderServiceTests
         _mockSupplierRepo = new Mock<IRepository<Supplier, int>>();
         _mockProductRepo = new Mock<IRepository<Product, int>>();
         _mockInventoryRepo = new Mock<IRepository<Inventory, int>>();
-        _mockInventoryTransactionRepo = new Mock<IRepository<InventoryTransaction, int>>();
+        _mockInventoryTransactionRepo = new Mock<IRepository<InventoryTransaction, long>>();
 
         _mockUnitOfWork = new Mock<IUnitOfWork>();
 

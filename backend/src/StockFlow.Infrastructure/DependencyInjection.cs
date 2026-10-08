@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
 using StockFlow.Application.Abstractions.Identity;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Infrastructure.Identity;
@@ -70,5 +71,7 @@ public static class DependencyInjection
         services.AddScoped(typeof(IRepository<,>), typeof(StockFlow.Infrastructure.Persistence.Repositories.Repository<,>));
         services.AddScoped<Application.Features.Products.Repositories.IProductRepository, Persistence.Repositories.ProductRepository>();
         services.AddScoped<Application.Features.PurchaseOrders.Repositories.IPurchaseOrderRepository, Persistence.Repositories.PurchaseOrderRepository>();
+        services.AddScoped<Application.Features.Customers.Repositories.ICustomerRepository, Persistence.Repositories.CustomerRepository>();
+        services.AddScoped<Application.Features.Orders.Repositories.IOrderRepository, Persistence.Repositories.OrderRepository>();
     }
 }

@@ -32,5 +32,20 @@ namespace StockFlow.Domain.Entities
             Province = province;
             IsDefault = isDefault;
         }
+
+        public void Update(string recipientName, string phone, string addressLine, string ward, string district, string province)
+        {
+            RecipientName = recipientName;
+            Phone = phone;
+            AddressLine = addressLine;
+            Ward = ward;
+            District = district;
+            Province = province;
+        }
+
+        public void SetDefault(bool isDefault)
+        {
+            IsDefault = isDefault;
+        }
     }
 }
