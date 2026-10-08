@@ -2,9 +2,10 @@ using Moq;
 using StockFlow.Application.Features.PurchaseOrders.DTOs;
 using StockFlow.Application.Features.PurchaseOrders.Repositories;
 using StockFlow.Application.Features.PurchaseOrders.Services;
-using StockFlow.Domain.Entities;
 using StockFlow.Application.Abstractions.Persistence;
+using StockFlow.Domain.Entities;
 using Xunit;
+using DomainInventory = StockFlow.Domain.Entities.Inventory;
 
 namespace StockFlow.UnitTests.Application.Features.PurchaseOrders.Services;
 
@@ -13,7 +14,7 @@ public class PurchaseOrderServiceTests
     private readonly Mock<IPurchaseOrderRepository> _mockPoRepo;
     private readonly Mock<IRepository<Supplier, int>> _mockSupplierRepo;
     private readonly Mock<IRepository<Product, int>> _mockProductRepo;
-    private readonly Mock<IRepository<Inventory, int>> _mockInventoryRepo;
+    private readonly Mock<IRepository<DomainInventory, int>> _mockInventoryRepo;
     private readonly Mock<IRepository<InventoryTransaction, long>> _mockInventoryTransactionRepo;
     private readonly Mock<IUnitOfWork> _mockUnitOfWork;
     private readonly PurchaseOrderService _service;
@@ -23,7 +24,7 @@ public class PurchaseOrderServiceTests
         _mockPoRepo = new Mock<IPurchaseOrderRepository>();
         _mockSupplierRepo = new Mock<IRepository<Supplier, int>>();
         _mockProductRepo = new Mock<IRepository<Product, int>>();
-        _mockInventoryRepo = new Mock<IRepository<Inventory, int>>();
+        _mockInventoryRepo = new Mock<IRepository<DomainInventory, int>>();
         _mockInventoryTransactionRepo = new Mock<IRepository<InventoryTransaction, long>>();
 
         _mockUnitOfWork = new Mock<IUnitOfWork>();
@@ -87,12 +88,12 @@ public class PurchaseOrderServiceTests
         po.ReplaceItems(new List<PurchaseOrderItem> { item });
         po.Confirm(); // Change to Ordered
 
-        var inventory = new Inventory(1);
+        var inventory = new DomainInventory(1);
         inventory.AddStock(5); // initially 5
 
         _mockPoRepo.Setup(r => r.GetPurchaseOrderWithDetailsAsync(1, default)).ReturnsAsync(po);
-        _mockInventoryRepo.Setup(r => r.GetListAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<Inventory, bool>>>(), default))
-            .ReturnsAsync(new List<Inventory> { inventory });
+        _mockInventoryRepo.Setup(r => r.GetListAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<DomainInventory, bool>>>(), default))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
 
         // Act
         var result = await _service.ReceiveAsync(1, Guid.NewGuid());

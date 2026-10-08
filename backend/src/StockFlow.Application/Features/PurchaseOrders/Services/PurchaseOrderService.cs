@@ -4,13 +4,15 @@ using StockFlow.Application.Features.PurchaseOrders.DTOs;
 using StockFlow.Application.Features.PurchaseOrders.Repositories;
 using StockFlow.Domain.Entities;
 
+using DomainInventory = StockFlow.Domain.Entities.Inventory;
+
 namespace StockFlow.Application.Features.PurchaseOrders.Services;
 
 public class PurchaseOrderService(
     IPurchaseOrderRepository purchaseOrderRepository,
     IRepository<Supplier, int> supplierRepository,
     IRepository<Product, int> productRepository,
-    IRepository<Inventory, int> inventoryRepository,
+    IRepository<DomainInventory, int> inventoryRepository,
     IRepository<InventoryTransaction, long> inventoryTransactionRepository,
     IUnitOfWork unitOfWork) : IPurchaseOrderService
 {
@@ -183,7 +185,7 @@ public class PurchaseOrderService(
             if (!inventoryMap.TryGetValue(item.ProductId, out var inventory))
             {
                 // Nếu chưa có trong bảng Inventory thì tạo mới
-                inventory = new Inventory(item.ProductId);
+                inventory = new DomainInventory(item.ProductId);
                 await inventoryRepository.AddAsync(inventory, cancellationToken);
                 inventoryMap[item.ProductId] = inventory;
             }

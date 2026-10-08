@@ -1,5 +1,8 @@
+using System.Security.Claims;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
 using StockFlow.Application.Features.Orders.DTOs;
 using StockFlow.Application.Features.Orders.Services;
 using StockFlow.Domain.Enums;
@@ -22,7 +25,7 @@ namespace StockFlow.API.Controllers
         public async Task<IActionResult> GetAllOrders([FromQuery] OrderListQuery query)
         {
             var result = await _orderService.GetAllOrdersAsync(query);
-            
+
             if (result.IsSuccess)
                 return Ok(result.Value);
             return BadRequest(result.Error);
@@ -32,7 +35,7 @@ namespace StockFlow.API.Controllers
         public async Task<IActionResult> GetOrderById(int id)
         {
             var result = await _orderService.GetOrderByIdAsync(id);
-            
+
             if (result.IsSuccess)
                 return Ok(result.Value);
             return NotFound(result.Error);
@@ -41,8 +44,9 @@ namespace StockFlow.API.Controllers
         [HttpPatch("{id}/confirm")]
         public async Task<IActionResult> ConfirmOrder(int id)
         {
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Confirmed);
-            
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Confirmed, userId);
+
             if (result.IsSuccess)
                 return NoContent();
             return BadRequest(result.Error);
@@ -51,8 +55,9 @@ namespace StockFlow.API.Controllers
         [HttpPatch("{id}/processing")]
         public async Task<IActionResult> ProcessOrder(int id)
         {
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Processing);
-            
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Processing, userId);
+
             if (result.IsSuccess)
                 return NoContent();
             return BadRequest(result.Error);
@@ -61,8 +66,9 @@ namespace StockFlow.API.Controllers
         [HttpPatch("{id}/shipped")]
         public async Task<IActionResult> ShipOrder(int id)
         {
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Shipped);
-            
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Shipped, userId);
+
             if (result.IsSuccess)
                 return NoContent();
             return BadRequest(result.Error);
@@ -71,8 +77,9 @@ namespace StockFlow.API.Controllers
         [HttpPatch("{id}/complete")]
         public async Task<IActionResult> CompleteOrder(int id)
         {
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Completed);
-            
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Completed, userId);
+
             if (result.IsSuccess)
                 return NoContent();
             return BadRequest(result.Error);
@@ -81,8 +88,9 @@ namespace StockFlow.API.Controllers
         [HttpPost("{id}/cancel")]
         public async Task<IActionResult> CancelOrder(int id)
         {
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Cancelled);
-            
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Cancelled, userId);
+
             if (result.IsSuccess)
                 return NoContent();
             return BadRequest(result.Error);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using StockFlow.Domain.Exceptions;
 
 namespace StockFlow.API.Middleware;
@@ -37,6 +38,7 @@ public sealed class ExceptionHandlingMiddleware
             NotFoundException           => (StatusCodes.Status404NotFound,            "Not Found"),
             BusinessRuleException       => (StatusCodes.Status422UnprocessableEntity, "Business Rule Violation"),
             ConflictException           => (StatusCodes.Status409Conflict,            "Conflict"),
+            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict,           "Concurrency Conflict"),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized,      "Unauthorized"),
             _                           => (StatusCodes.Status500InternalServerError, "Server Error")
         };

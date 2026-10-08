@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<StockFlow.Application.Features.Inventory.IInventoryService, StockFlow.Application.Features.Inventory.Services.InventoryService>();
 
         return services;
     }

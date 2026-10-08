@@ -335,6 +335,12 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("updated_at");
 
+                    b.Property<DateTime>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp(6)")
+                        .HasColumnName("version");
+
                     b.HasKey("Id")
                         .HasName("pk_inventories");
 
@@ -1146,6 +1152,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasOne("StockFlow.Domain.Entities.Order", "Order")
                         .WithMany()
                         .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_inventory_transactions_orders_order_id");
 
                     b.HasOne("StockFlow.Domain.Entities.Product", "Product")
@@ -1158,6 +1165,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                     b.HasOne("StockFlow.Domain.Entities.PurchaseOrder", "PurchaseOrder")
                         .WithMany()
                         .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_inventory_transactions_purchase_orders_purchase_order_id");
 
                     b.Navigation("Order");

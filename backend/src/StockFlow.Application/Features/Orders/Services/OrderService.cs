@@ -6,6 +6,7 @@ using StockFlow.Application.Features.Orders.Repositories;
 using StockFlow.Application.Features.Products.Repositories;
 using StockFlow.Domain.Entities;
 using StockFlow.Domain.Enums;
+using DomainInventory = StockFlow.Domain.Entities.Inventory;
 
 namespace StockFlow.Application.Features.Orders.Services
 {
@@ -14,17 +15,23 @@ namespace StockFlow.Application.Features.Orders.Services
         private readonly IOrderRepository _orderRepository;
         private readonly ICustomerRepository _customerRepository;
         private readonly IProductRepository _productRepository;
+        private readonly IRepository<DomainInventory, int> _inventoryRepository;
+        private readonly IRepository<InventoryTransaction, long> _inventoryTransactionRepository;
         private readonly IUnitOfWork _unitOfWork;
 
         public OrderService(
             IOrderRepository orderRepository,
             ICustomerRepository customerRepository,
             IProductRepository productRepository,
+            IRepository<DomainInventory, int> inventoryRepository,
+            IRepository<InventoryTransaction, long> inventoryTransactionRepository,
             IUnitOfWork unitOfWork)
         {
             _orderRepository = orderRepository;
             _customerRepository = customerRepository;
             _productRepository = productRepository;
+            _inventoryRepository = inventoryRepository;
+            _inventoryTransactionRepository = inventoryTransactionRepository;
             _unitOfWork = unitOfWork;
         }
 
@@ -143,7 +150,7 @@ namespace StockFlow.Application.Features.Orders.Services
             return MapToDto(order, order.Customer);
         }
 
-        public async Task<Result> UpdateOrderStatusAsync(long id, OrderStatus newStatus)
+        public async Task<Result> UpdateOrderStatusAsync(long id, OrderStatus newStatus, Guid currentUserId)
         {
             var order = await _orderRepository.GetByIdWithDetailsAsync(id);
             if (order == null)
@@ -151,10 +158,42 @@ namespace StockFlow.Application.Features.Orders.Services
 
             try
             {
+                var currentStatus = order.Status;
+
                 switch (newStatus)
                 {
                     case OrderStatus.Confirmed:
                         order.Confirm();
+                        
+                        var productIds = order.OrderItems.Select(x => x.ProductId).Distinct().ToList();
+                        var inventories = await _inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId));
+                        var inventoryMap = inventories.ToDictionary(i => i.ProductId);
+                        
+                        var groupedItems = order.OrderItems
+                            .GroupBy(x => x.ProductId)
+                            .Select(g => new { ProductId = g.Key, TotalQuantity = g.Sum(x => x.Quantity) });
+                            
+                        foreach (var item in groupedItems)
+                        {
+                            if (!inventoryMap.TryGetValue(item.ProductId, out var inventory))
+                                return Error.Validation("Inventory.InsufficientStock", $"Sản phẩm có ID {item.ProductId} không có sẵn trong kho.");
+                                
+                            if (inventory.Quantity < item.TotalQuantity)
+                                return Error.Validation("Inventory.InsufficientStock", $"Sản phẩm {inventory.Product.Name} không đủ số lượng trong kho.");
+                                
+                            inventory.RemoveStock(item.TotalQuantity);
+                            
+                            var transaction = new InventoryTransaction(
+                                productId: item.ProductId,
+                                type: TransactionType.Sale,
+                                quantityChange: -item.TotalQuantity,
+                                quantityAfter: inventory.Quantity,
+                                createdByUserId: currentUserId,
+                                orderId: order.Id,
+                                note: $"Xuất kho bán hàng cho đơn {order.OrderCode}"
+                            );
+                            await _inventoryTransactionRepository.AddAsync(transaction);
+                        }
                         break;
                     case OrderStatus.Processing:
                         order.StartProcessing();
@@ -167,6 +206,40 @@ namespace StockFlow.Application.Features.Orders.Services
                         break;
                     case OrderStatus.Cancelled:
                         order.Cancel();
+                        
+                        if (currentStatus == OrderStatus.Confirmed || currentStatus == OrderStatus.Processing || currentStatus == OrderStatus.Shipped)
+                        {
+                            var cancelProductIds = order.OrderItems.Select(x => x.ProductId).Distinct().ToList();
+                            var cancelInventories = await _inventoryRepository.GetListAsync(i => cancelProductIds.Contains(i.ProductId));
+                            var cancelInventoryMap = cancelInventories.ToDictionary(i => i.ProductId);
+                            
+                            var cancelGroupedItems = order.OrderItems
+                                .GroupBy(x => x.ProductId)
+                                .Select(g => new { ProductId = g.Key, TotalQuantity = g.Sum(x => x.Quantity) });
+                                
+                            foreach (var item in cancelGroupedItems)
+                            {
+                                if (!cancelInventoryMap.TryGetValue(item.ProductId, out var inventory))
+                                {
+                                    inventory = new DomainInventory(item.ProductId);
+                                    await _inventoryRepository.AddAsync(inventory);
+                                    cancelInventoryMap[item.ProductId] = inventory;
+                                }
+                                
+                                inventory.AddStock(item.TotalQuantity);
+                                
+                                var transaction = new InventoryTransaction(
+                                    productId: item.ProductId,
+                                    type: TransactionType.OrderCancellationRestock,
+                                    quantityChange: item.TotalQuantity,
+                                    quantityAfter: inventory.Quantity,
+                                    createdByUserId: currentUserId,
+                                    orderId: order.Id,
+                                    note: $"Hoàn tồn do hủy đơn {order.OrderCode}"
+                                );
+                                await _inventoryTransactionRepository.AddAsync(transaction);
+                            }
+                        }
                         break;
                     default:
                         return Error.Validation("Order.InvalidStatus", "Trạng thái không hợp lệ.");

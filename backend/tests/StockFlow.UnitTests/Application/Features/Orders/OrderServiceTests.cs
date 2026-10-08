@@ -7,6 +7,7 @@ using StockFlow.Application.Features.Orders.Services;
 using StockFlow.Application.Features.Products.Repositories;
 using StockFlow.Domain.Entities;
 using StockFlow.Domain.Enums;
+using DomainInventory = StockFlow.Domain.Entities.Inventory;
 using System.Linq.Expressions;
 using Xunit;
 
@@ -18,6 +19,8 @@ public class OrderServiceTests
     private readonly Mock<IOrderRepository> _orderRepoMock;
     private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IProductRepository> _productRepoMock;
+    private readonly Mock<IRepository<DomainInventory, int>> _inventoryRepoMock;
+    private readonly Mock<IRepository<InventoryTransaction, long>> _inventoryTransactionRepoMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly OrderService _orderService;
 
@@ -26,12 +29,16 @@ public class OrderServiceTests
         _orderRepoMock = new Mock<IOrderRepository>();
         _customerRepoMock = new Mock<ICustomerRepository>();
         _productRepoMock = new Mock<IProductRepository>();
+        _inventoryRepoMock = new Mock<IRepository<DomainInventory, int>>();
+        _inventoryTransactionRepoMock = new Mock<IRepository<InventoryTransaction, long>>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
 
         _orderService = new OrderService(
             _orderRepoMock.Object,
             _customerRepoMock.Object,
             _productRepoMock.Object,
+            _inventoryRepoMock.Object,
+            _inventoryTransactionRepoMock.Object,
             _unitOfWorkMock.Object);
     }
 
@@ -98,7 +105,7 @@ public class OrderServiceTests
             .ReturnsAsync(order);
 
         // Act - Cannot ship a pending order directly
-        var result = await _orderService.UpdateOrderStatusAsync(1, OrderStatus.Shipped);
+        var result = await _orderService.UpdateOrderStatusAsync(1, OrderStatus.Shipped, Guid.NewGuid());
 
         // Assert
         Assert.False(result.IsSuccess);
@@ -112,9 +119,11 @@ public class OrderServiceTests
         var order = new Order("ORD-1", 1, "R", "P", "A");
         _orderRepoMock.Setup(repo => repo.GetByIdWithDetailsAsync(1))
             .ReturnsAsync(order);
+        _inventoryRepoMock.Setup(repo => repo.GetListAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<DomainInventory, bool>>>(), default))
+            .ReturnsAsync(new List<DomainInventory>());
 
         // Act
-        var result = await _orderService.UpdateOrderStatusAsync(1, OrderStatus.Confirmed);
+        var result = await _orderService.UpdateOrderStatusAsync(1, OrderStatus.Confirmed, Guid.NewGuid());
 
         // Assert
         Assert.True(result.IsSuccess);

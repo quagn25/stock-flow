@@ -1,0 +1,99 @@
+import { api } from '../../store/api';
+import { 
+  InventoryDto, 
+  InventoryDetailDto, 
+  InventoryTransactionDto,
+  PagedList,
+  InventoryListQuery,
+  InventoryTransactionQuery,
+  LowStockQuery,
+  AdjustInventoryRequest,
+  ManualIssueRequest,
+  StocktakeRequest,
+  UpdateMinimumStockRequest
+} from './types';
+
+export const inventoryApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getInventoryList: builder.query<PagedList<InventoryDto>, InventoryListQuery>({
+      query: (params) => ({
+        url: '/inventory',
+        params,
+      }),
+      providesTags: ['Inventory'],
+    }),
+    getInventoryDetail: builder.query<InventoryDetailDto, number>({
+      query: (productId) => `/inventory/${productId}`,
+      providesTags: (result, error, productId) => [{ type: 'Inventory', id: productId }],
+    }),
+    getInventoryTransactions: builder.query<PagedList<InventoryTransactionDto>, InventoryTransactionQuery>({
+      query: (params) => ({
+        url: '/inventory/transactions',
+        params,
+      }),
+      providesTags: ['InventoryTransaction'],
+    }),
+    getLowStockAlerts: builder.query<PagedList<InventoryDto>, LowStockQuery>({
+      query: (params) => ({
+        url: '/inventory/alerts/low-stock',
+        params,
+      }),
+      providesTags: ['Inventory'],
+    }),
+    updateMinimumStock: builder.mutation<void, UpdateMinimumStockRequest>({
+      query: (body) => ({
+        url: `/inventory/${body.productId}/minimum-stock`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (result, error, { productId }) => [{ type: 'Inventory', id: productId }, 'Inventory'],
+    }),
+    adjustInventory: builder.mutation<void, AdjustInventoryRequest>({
+      query: (body) => ({
+        url: '/inventory/adjustments',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, { productId }) => [
+        { type: 'Inventory', id: productId }, 
+        'Inventory', 
+        'InventoryTransaction'
+      ],
+    }),
+    manualIssue: builder.mutation<void, ManualIssueRequest>({
+      query: (body) => ({
+        url: '/inventory/issues',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, { productId }) => [
+        { type: 'Inventory', id: productId }, 
+        'Inventory', 
+        'InventoryTransaction'
+      ],
+    }),
+    stocktake: builder.mutation<void, StocktakeRequest>({
+      query: (body) => ({
+        url: '/inventory/stocktakes',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, { productId }) => [
+        { type: 'Inventory', id: productId }, 
+        'Inventory', 
+        'InventoryTransaction'
+      ],
+    }),
+  }),
+});
+
+export const {
+  useGetInventoryListQuery,
+  useGetInventoryDetailQuery,
+  useGetInventoryTransactionsQuery,
+  useGetLowStockAlertsQuery,
+  useUpdateMinimumStockMutation,
+  useAdjustInventoryMutation,
+  useManualIssueMutation,
+  useStocktakeMutation,
+} = inventoryApi;
