@@ -19,6 +19,7 @@ import CustomerDetailPage from './pages/admin/CustomerDetailPage';
 
 import SupplierManagementPage from './pages/admin/SupplierManagementPage';
 import PurchaseOrderManagementPage from './pages/admin/PurchaseOrderManagementPage';
+import OrderManagementPage from './pages/admin/OrderManagementPage';
 import { InventoryManagementPage } from './pages/shared/InventoryManagementPage';
 
 // Layouts
@@ -78,6 +79,7 @@ function App() {
           <Route path="purchase-orders" element={<PurchaseOrderManagementPage />} />
           <Route path="customers" element={<CustomerManagementPage />} />
           <Route path="customers/:id" element={<CustomerDetailPage />} />
+          <Route path="orders" element={<OrderManagementPage />} />
           <Route path="inventory" element={<InventoryManagementPage />} />
           {/* Thêm các route admin khác ở đây */}
         </Route>

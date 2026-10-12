@@ -60,6 +60,11 @@ namespace StockFlow.Domain.Entities
             if (TotalAmount < 0) TotalAmount = 0;
         }
 
+        public void SetPayment(Payment payment)
+        {
+            Payment = payment;
+        }
+
         public void Confirm()
         {
             if (Status != OrderStatus.Pending) throw new InvalidOperationException("Can only confirm pending orders");

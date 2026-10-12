@@ -1,7 +1,11 @@
+using AutoMapper;
+using FluentValidation;
+using MediatR;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
 using StockFlow.Application.Features.Customers.Repositories;
 using StockFlow.Application.Features.Orders.DTOs;
+using StockFlow.Application.Features.Orders.Events;
 using StockFlow.Application.Features.Orders.Repositories;
 using StockFlow.Application.Features.Products.Repositories;
 using StockFlow.Domain.Entities;
@@ -16,27 +20,37 @@ namespace StockFlow.Application.Features.Orders.Services
         private readonly ICustomerRepository _customerRepository;
         private readonly IProductRepository _productRepository;
         private readonly IRepository<DomainInventory, int> _inventoryRepository;
-        private readonly IRepository<InventoryTransaction, long> _inventoryTransactionRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
+        private readonly IMediator _mediator;
+        private readonly IValidator<CreateOrderRequest> _createOrderValidator;
 
         public OrderService(
             IOrderRepository orderRepository,
             ICustomerRepository customerRepository,
             IProductRepository productRepository,
             IRepository<DomainInventory, int> inventoryRepository,
-            IRepository<InventoryTransaction, long> inventoryTransactionRepository,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            IMapper mapper,
+            IMediator mediator,
+            IValidator<CreateOrderRequest> createOrderValidator)
         {
             _orderRepository = orderRepository;
             _customerRepository = customerRepository;
             _productRepository = productRepository;
             _inventoryRepository = inventoryRepository;
-            _inventoryTransactionRepository = inventoryTransactionRepository;
             _unitOfWork = unitOfWork;
+            _mapper = mapper;
+            _mediator = mediator;
+            _createOrderValidator = createOrderValidator;
         }
 
         public async Task<Result<OrderDto>> CreateOrderAsync(Guid userId, CreateOrderRequest request)
         {
+            var validationResult = await _createOrderValidator.ValidateAsync(request);
+            if (!validationResult.IsValid)
+                return Error.Validation("Order.ValidationFailed", validationResult.Errors.First().ErrorMessage);
+
             var customer = await _customerRepository.GetByUserIdWithAddressesAsync(userId);
             if (customer == null)
                 return Error.NotFound("Customer.NotFound", "Không tìm thấy hồ sơ khách hàng.");
@@ -44,9 +58,6 @@ namespace StockFlow.Application.Features.Orders.Services
             var address = customer.CustomerAddresses.FirstOrDefault(a => a.Id == request.CustomerAddressId);
             if (address == null)
                 return Error.NotFound("Address.NotFound", "Không tìm thấy địa chỉ giao hàng.");
-
-            if (request.Items == null || !request.Items.Any())
-                return Error.Validation("Order.NoItems", "Đơn hàng phải có ít nhất 1 sản phẩm.");
 
             string fullAddress = $"{address.AddressLine}, {address.Ward}, {address.District}, {address.Province}";
             string orderCode = await _orderRepository.GenerateOrderCodeAsync();
@@ -59,8 +70,17 @@ namespace StockFlow.Application.Features.Orders.Services
                 fullAddress
             );
 
-            // Xử lý từng Item
-            foreach (var itemReq in request.Items)
+            // Gộp các item trùng ProductId
+            var groupedRequestItems = request.Items
+                .GroupBy(i => i.ProductId)
+                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(i => i.Quantity) })
+                .ToList();
+
+            var productIds = groupedRequestItems.Select(x => x.ProductId).ToList();
+            var inventories = await _inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId));
+            var inventoryMap = inventories.ToDictionary(i => i.ProductId);
+
+            foreach (var itemReq in groupedRequestItems)
             {
                 var product = await _productRepository.GetByIdAsync(itemReq.ProductId);
                 if (product == null)
@@ -69,31 +89,24 @@ namespace StockFlow.Application.Features.Orders.Services
                 if (!product.IsActive)
                     return Error.Validation("Product.Inactive", $"Sản phẩm {product.Name} đã ngừng bán.");
 
-                // Tạm thời bỏ qua validate tồn kho vì logic Inventory chưa ghép nối toàn bộ. 
-                // Có thể bổ sung check IInventoryService.GetStockAvailableAsync() ở đây.
-                
+                if (!inventoryMap.TryGetValue(itemReq.ProductId, out var inventory) || inventory.Quantity < itemReq.Quantity)
+                    return Error.Validation("Inventory.InsufficientStock", $"Sản phẩm {product.Name} không đủ số lượng trong kho.");
+
                 order.AddItem(product.Id, itemReq.Quantity, product.SellingPrice);
             }
 
-            order.CalculateTotal(); // 0 phí ship, 0 giảm giá tạm thời
+            order.CalculateTotal();
 
-            // Khởi tạo Payment
-            var payment = new Payment(0, request.PaymentMethod, order.TotalAmount);
-            // Entity Framework Core yêu cầu gán reference đúng
-            // order.Payment = payment; // private set. Phải tạo OrderId?
-            // Hoặc Payment tạo ra sau. Tạm thời mình xử lý theo repository pattern:
-            
+            var paymentToAdd = new Payment(0, request.PaymentMethod, order.TotalAmount);
+            order.SetPayment(paymentToAdd);
+
             await _orderRepository.AddAsync(order);
-            await _unitOfWork.SaveChangesAsync(); // Sau bước này Order có Id
+            await _unitOfWork.SaveChangesAsync(); // Lưu 1 lần duy nhất
 
-            // Lưu payment
-            var paymentToAdd = new Payment(order.Id, request.PaymentMethod, order.TotalAmount);
-            // Tuy nhiên cần add Payment vào DbContext... Vì EF Core sẽ cần IRepository<Payment>
-            // Tạm thời bỏ qua bước lưu bảng Payment riêng nếu ta map cấu hình HasOne. 
-            // Nếu Domain thiết kế Payment phụ thuộc Order, có thể gọi trực tiếp DbContext hoặc tách logic.
-            // Để đơn giản, ta sẽ chỉ khởi tạo Order lúc này.
-
-            return MapToDto(order, customer);
+            order = await _orderRepository.GetByIdWithDetailsAsync(order.Id);
+            var dto = _mapper.Map<OrderDto>(order);
+            dto.CustomerName = customer.FullName; // Mapping bổ sung nếu cần
+            return dto;
         }
 
         public async Task<Result<PagedList<OrderDto>>> GetMyOrdersAsync(Guid userId, OrderListQuery query)
@@ -105,7 +118,7 @@ namespace StockFlow.Application.Features.Orders.Services
             query.CustomerId = customer.Id;
             var pagedOrders = await _orderRepository.GetPagedOrdersAsync(query);
             
-            var dtos = pagedOrders.Items.Select(o => MapToDto(o, o.Customer)).ToList();
+            var dtos = _mapper.Map<List<OrderDto>>(pagedOrders.Items);
             
             return new PagedList<OrderDto>(
                 dtos,
@@ -124,14 +137,14 @@ namespace StockFlow.Application.Features.Orders.Services
             if (order == null || order.CustomerId != customer.Id)
                 return Error.NotFound("Order.NotFound", "Không tìm thấy đơn hàng.");
 
-            return MapToDto(order, order.Customer);
+            return _mapper.Map<OrderDto>(order);
         }
 
         public async Task<Result<PagedList<OrderDto>>> GetAllOrdersAsync(OrderListQuery query)
         {
             var pagedOrders = await _orderRepository.GetPagedOrdersAsync(query);
             
-            var dtos = pagedOrders.Items.Select(o => MapToDto(o, o.Customer)).ToList();
+            var dtos = _mapper.Map<List<OrderDto>>(pagedOrders.Items);
             
             return new PagedList<OrderDto>(
                 dtos,
@@ -147,10 +160,10 @@ namespace StockFlow.Application.Features.Orders.Services
             if (order == null)
                 return Error.NotFound("Order.NotFound", "Không tìm thấy đơn hàng.");
 
-            return MapToDto(order, order.Customer);
+            return _mapper.Map<OrderDto>(order);
         }
 
-        public async Task<Result> UpdateOrderStatusAsync(long id, OrderStatus newStatus, Guid currentUserId)
+        public async Task<Result<OrderDto>> UpdateOrderStatusAsync(long id, OrderStatus newStatus, Guid currentUserId)
         {
             var order = await _orderRepository.GetByIdWithDetailsAsync(id);
             if (order == null)
@@ -164,36 +177,7 @@ namespace StockFlow.Application.Features.Orders.Services
                 {
                     case OrderStatus.Confirmed:
                         order.Confirm();
-                        
-                        var productIds = order.OrderItems.Select(x => x.ProductId).Distinct().ToList();
-                        var inventories = await _inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId));
-                        var inventoryMap = inventories.ToDictionary(i => i.ProductId);
-                        
-                        var groupedItems = order.OrderItems
-                            .GroupBy(x => x.ProductId)
-                            .Select(g => new { ProductId = g.Key, TotalQuantity = g.Sum(x => x.Quantity) });
-                            
-                        foreach (var item in groupedItems)
-                        {
-                            if (!inventoryMap.TryGetValue(item.ProductId, out var inventory))
-                                return Error.Validation("Inventory.InsufficientStock", $"Sản phẩm có ID {item.ProductId} không có sẵn trong kho.");
-                                
-                            if (inventory.Quantity < item.TotalQuantity)
-                                return Error.Validation("Inventory.InsufficientStock", $"Sản phẩm {inventory.Product.Name} không đủ số lượng trong kho.");
-                                
-                            inventory.RemoveStock(item.TotalQuantity);
-                            
-                            var transaction = new InventoryTransaction(
-                                productId: item.ProductId,
-                                type: TransactionType.Sale,
-                                quantityChange: -item.TotalQuantity,
-                                quantityAfter: inventory.Quantity,
-                                createdByUserId: currentUserId,
-                                orderId: order.Id,
-                                note: $"Xuất kho bán hàng cho đơn {order.OrderCode}"
-                            );
-                            await _inventoryTransactionRepository.AddAsync(transaction);
-                        }
+                        await _mediator.Publish(new OrderConfirmedEvent(order, currentUserId));
                         break;
                     case OrderStatus.Processing:
                         order.StartProcessing();
@@ -206,39 +190,9 @@ namespace StockFlow.Application.Features.Orders.Services
                         break;
                     case OrderStatus.Cancelled:
                         order.Cancel();
-                        
                         if (currentStatus == OrderStatus.Confirmed || currentStatus == OrderStatus.Processing || currentStatus == OrderStatus.Shipped)
                         {
-                            var cancelProductIds = order.OrderItems.Select(x => x.ProductId).Distinct().ToList();
-                            var cancelInventories = await _inventoryRepository.GetListAsync(i => cancelProductIds.Contains(i.ProductId));
-                            var cancelInventoryMap = cancelInventories.ToDictionary(i => i.ProductId);
-                            
-                            var cancelGroupedItems = order.OrderItems
-                                .GroupBy(x => x.ProductId)
-                                .Select(g => new { ProductId = g.Key, TotalQuantity = g.Sum(x => x.Quantity) });
-                                
-                            foreach (var item in cancelGroupedItems)
-                            {
-                                if (!cancelInventoryMap.TryGetValue(item.ProductId, out var inventory))
-                                {
-                                    inventory = new DomainInventory(item.ProductId);
-                                    await _inventoryRepository.AddAsync(inventory);
-                                    cancelInventoryMap[item.ProductId] = inventory;
-                                }
-                                
-                                inventory.AddStock(item.TotalQuantity);
-                                
-                                var transaction = new InventoryTransaction(
-                                    productId: item.ProductId,
-                                    type: TransactionType.OrderCancellationRestock,
-                                    quantityChange: item.TotalQuantity,
-                                    quantityAfter: inventory.Quantity,
-                                    createdByUserId: currentUserId,
-                                    orderId: order.Id,
-                                    note: $"Hoàn tồn do hủy đơn {order.OrderCode}"
-                                );
-                                await _inventoryTransactionRepository.AddAsync(transaction);
-                            }
+                            await _mediator.Publish(new OrderCancelledEvent(order, currentUserId));
                         }
                         break;
                     default:
@@ -248,42 +202,20 @@ namespace StockFlow.Application.Features.Orders.Services
                 _orderRepository.Update(order);
                 await _unitOfWork.SaveChangesAsync();
                 
-                return Result.Success();
+                return _mapper.Map<OrderDto>(order);
             }
             catch (InvalidOperationException ex)
             {
                 return Error.Validation("Order.InvalidTransition", ex.Message);
             }
-        }
-
-        private OrderDto MapToDto(Order order, Customer customer)
-        {
-            return new OrderDto
+            catch (StockFlow.Domain.Exceptions.BusinessRuleException ex)
             {
-                Id = order.Id,
-                OrderCode = order.OrderCode,
-                CustomerId = order.CustomerId,
-                CustomerName = customer?.FullName ?? "",
-                Status = order.Status,
-                SubTotal = order.SubTotal,
-                ShippingFee = order.ShippingFee,
-                DiscountAmount = order.DiscountAmount,
-                TotalAmount = order.TotalAmount,
-                RecipientName = order.RecipientName,
-                RecipientPhone = order.RecipientPhone,
-                ShippingAddress = order.ShippingAddress,
-                CreatedAt = order.CreatedAt,
-                Items = order.OrderItems.Select(i => new OrderItemDto
-                {
-                    Id = i.Id,
-                    ProductId = i.ProductId,
-                    ProductName = i.Product?.Name ?? "",
-                    ProductSku = i.Product?.SKU ?? "",
-                    Quantity = i.Quantity,
-                    UnitPrice = i.UnitPrice,
-                    SubTotal = i.SubTotal
-                }).ToList()
-            };
+                return Error.Validation("BusinessRule", ex.Message);
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+            {
+                return Error.Conflict("Inventory.ConcurrencyConflict", "Dữ liệu tồn kho đã bị thay đổi bởi giao dịch khác. Vui lòng thử lại.");
+            }
         }
     }
 }

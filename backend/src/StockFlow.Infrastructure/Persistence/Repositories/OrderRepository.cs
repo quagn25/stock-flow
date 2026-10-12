@@ -16,6 +16,7 @@ namespace StockFlow.Infrastructure.Persistence.Repositories
         {
             return await _dbSet
                 .Include(o => o.Customer)
+                .Include(o => o.Payment)
                 .Include(o => o.OrderItems)
                     .ThenInclude(i => i.Product)
                 .FirstOrDefaultAsync(o => o.Id == id);
@@ -25,6 +26,9 @@ namespace StockFlow.Infrastructure.Persistence.Repositories
         {
             var q = _dbSet
                 .Include(o => o.Customer)
+                .Include(o => o.Payment)
+                .Include(o => o.OrderItems)
+                    .ThenInclude(i => i.Product)
                 .AsQueryable();
 
             if (query.CustomerId.HasValue)
@@ -32,9 +36,12 @@ namespace StockFlow.Infrastructure.Persistence.Repositories
                 q = q.Where(x => x.CustomerId == query.CustomerId.Value);
             }
 
-            if (!string.IsNullOrWhiteSpace(query.OrderCode))
+            if (!string.IsNullOrWhiteSpace(query.Search))
             {
-                q = q.Where(x => x.OrderCode.Contains(query.OrderCode));
+                var search = query.Search.Trim();
+                q = q.Where(x => x.OrderCode.Contains(search) || 
+                                 x.RecipientPhone.Contains(search) || 
+                                 (x.Customer != null && x.Customer.FullName.Contains(search)));
             }
 
             if (query.Status.HasValue)
@@ -42,7 +49,35 @@ namespace StockFlow.Infrastructure.Persistence.Repositories
                 q = q.Where(x => x.Status == query.Status.Value);
             }
 
-            q = q.OrderByDescending(x => x.CreatedAt);
+            if (query.PaymentStatus.HasValue)
+            {
+                q = q.Where(x => x.Payment != null && x.Payment.Status == query.PaymentStatus.Value);
+            }
+
+            if (query.PaymentMethod.HasValue)
+            {
+                q = q.Where(x => x.Payment != null && x.Payment.Method == query.PaymentMethod.Value);
+            }
+
+            if (query.FromDate.HasValue)
+            {
+                q = q.Where(x => x.CreatedAt >= query.FromDate.Value);
+            }
+
+            if (query.ToDate.HasValue)
+            {
+                q = q.Where(x => x.CreatedAt <= query.ToDate.Value);
+            }
+
+            bool isDescending = string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase) ? false : true;
+
+            q = query.SortBy?.ToLower() switch
+            {
+                "createdat" => isDescending ? q.OrderByDescending(x => x.CreatedAt) : q.OrderBy(x => x.CreatedAt),
+                "totalamount" => isDescending ? q.OrderByDescending(x => x.TotalAmount) : q.OrderBy(x => x.TotalAmount),
+                "status" => isDescending ? q.OrderByDescending(x => x.Status) : q.OrderBy(x => x.Status),
+                _ => q.OrderByDescending(x => x.CreatedAt)
+            };
 
             var totalCount = await q.CountAsync();
             var items = await q

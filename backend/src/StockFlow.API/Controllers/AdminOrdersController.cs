@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using StockFlow.Application.Features.Orders.DTOs;
 using StockFlow.Application.Features.Orders.Services;
+using StockFlow.Application.Common.Models;
 using StockFlow.Domain.Enums;
 
 namespace StockFlow.API.Controllers
@@ -32,68 +33,84 @@ namespace StockFlow.API.Controllers
         }
 
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetOrderById(int id)
+        public async Task<IActionResult> GetOrderById(long id)
         {
             var result = await _orderService.GetOrderByIdAsync(id);
 
             if (result.IsSuccess)
                 return Ok(result.Value);
-            return NotFound(result.Error);
+            if (result.Error.Code.Contains("NotFound"))
+                return NotFound(result.Error);
+            return BadRequest(result.Error);
+        }
+
+        private Guid GetUserId()
+        {
+            var nameIdentifier = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(nameIdentifier) || !Guid.TryParse(nameIdentifier, out var userId))
+            {
+                throw new UnauthorizedAccessException("Người dùng chưa được xác thực hoặc token không hợp lệ.");
+            }
+            return userId;
+        }
+
+        private IActionResult HandleError(Error error)
+        {
+            if (error.Code.Contains("NotFound"))
+                return NotFound(error);
+            if (error.Code.Contains("Conflict") || error.Code.Contains("Concurrency"))
+                return Conflict(error);
+            return BadRequest(error);
         }
 
         [HttpPatch("{id}/confirm")]
-        public async Task<IActionResult> ConfirmOrder(int id)
+        public async Task<IActionResult> ConfirmOrder(long id)
         {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Confirmed, userId);
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Confirmed, GetUserId());
 
             if (result.IsSuccess)
-                return NoContent();
-            return BadRequest(result.Error);
+                return Ok(result.Value);
+            return HandleError(result.Error);
         }
 
         [HttpPatch("{id}/processing")]
-        public async Task<IActionResult> ProcessOrder(int id)
+        public async Task<IActionResult> ProcessOrder(long id)
         {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Processing, userId);
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Processing, GetUserId());
 
             if (result.IsSuccess)
-                return NoContent();
-            return BadRequest(result.Error);
+                return Ok(result.Value);
+            return HandleError(result.Error);
         }
 
         [HttpPatch("{id}/shipped")]
-        public async Task<IActionResult> ShipOrder(int id)
+        public async Task<IActionResult> ShipOrder(long id)
         {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Shipped, userId);
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Shipped, GetUserId());
 
             if (result.IsSuccess)
-                return NoContent();
-            return BadRequest(result.Error);
+                return Ok(result.Value);
+            return HandleError(result.Error);
         }
 
         [HttpPatch("{id}/complete")]
-        public async Task<IActionResult> CompleteOrder(int id)
+        public async Task<IActionResult> CompleteOrder(long id)
         {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Completed, userId);
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Completed, GetUserId());
 
             if (result.IsSuccess)
-                return NoContent();
-            return BadRequest(result.Error);
+                return Ok(result.Value);
+            return HandleError(result.Error);
         }
 
         [HttpPost("{id}/cancel")]
-        public async Task<IActionResult> CancelOrder(int id)
+        public async Task<IActionResult> CancelOrder(long id)
         {
-            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Guid.Empty.ToString());
-            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Cancelled, userId);
+            var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Cancelled, GetUserId());
 
             if (result.IsSuccess)
-                return NoContent();
-            return BadRequest(result.Error);
+                return Ok(result.Value);
+            return HandleError(result.Error);
         }
     }
 }

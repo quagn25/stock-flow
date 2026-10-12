@@ -20,6 +20,9 @@ namespace StockFlow.Application.Features.Orders.DTOs
         public string ShippingAddress { get; set; } = string.Empty;
 
         public DateTime CreatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
         public List<OrderItemDto> Items { get; set; } = new();
+        public PaymentDto? Payment { get; set; }
+        public List<string> AllowedActions { get; set; } = new();
     }
 }
