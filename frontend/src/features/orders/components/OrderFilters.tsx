@@ -13,17 +13,18 @@ interface Props {
 const OrderFilters: React.FC<Props> = ({ initialValues, onFilter, onReset }) => {
   const [form] = Form.useForm();
 
-  const handleFinish = (values: any) => {
+  const handleFinish = (values: Record<string, unknown>) => {
     const filterValues: Partial<OrderListQuery> = {
-      search: values.search,
-      status: values.status,
-      paymentStatus: values.paymentStatus,
-      paymentMethod: values.paymentMethod,
+      search: values.search as string | undefined,
+      status: values.status as OrderListQuery['status'],
+      paymentStatus: values.paymentStatus as OrderListQuery['paymentStatus'],
+      paymentMethod: values.paymentMethod as OrderListQuery['paymentMethod'],
     };
 
-    if (values.dateRange && values.dateRange.length === 2) {
-      filterValues.fromDate = values.dateRange[0].toISOString();
-      filterValues.toDate = values.dateRange[1].toISOString();
+    const dateRange = values.dateRange as [{ toISOString: () => string }, { toISOString: () => string }] | undefined;
+    if (dateRange && dateRange.length === 2) {
+      filterValues.fromDate = dateRange[0]?.toISOString();
+      filterValues.toDate = dateRange[1]?.toISOString();
     }
 
     onFilter(filterValues);
@@ -65,9 +66,10 @@ const OrderFilters: React.FC<Props> = ({ initialValues, onFilter, onReset }) => 
       </Form.Item>
       <Form.Item name="paymentMethod">
         <Select placeholder="PT thanh toán" allowClear style={{ width: 150 }}>
-          <Select.Option value="COD">Thanh toán khi nhận (COD)</Select.Option>
-          <Select.Option value="Banking">Chuyển khoản</Select.Option>
-          <Select.Option value="Card">Thẻ / Ví điện tử</Select.Option>
+          <Select.Option value="COD">COD</Select.Option>
+          <Select.Option value="BankTransfer">Chuyển khoản</Select.Option>
+          <Select.Option value="VNPay">VNPay</Select.Option>
+          <Select.Option value="MoMo">Ví MoMo</Select.Option>
         </Select>
       </Form.Item>
       <Form.Item name="dateRange">

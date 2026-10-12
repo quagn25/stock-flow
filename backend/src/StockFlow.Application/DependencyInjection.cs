@@ -17,6 +17,8 @@ public static class DependencyInjection
     {
         var assembly = Assembly.GetExecutingAssembly();
 
+        services.AddOptions();
+
         // AutoMapper — Mapper Pattern
         services.AddAutoMapper(cfg => cfg.AddMaps(assembly));
 
@@ -35,6 +37,10 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<StockFlow.Application.Features.Inventory.IInventoryService, StockFlow.Application.Features.Inventory.Services.InventoryService>();
+        services.AddScoped<StockFlow.Application.Features.Payments.Services.IPaymentService, StockFlow.Application.Features.Payments.Services.PaymentService>();
+        services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentGatewayProvider, StockFlow.Application.Features.Payments.Providers.VnPayPaymentProvider>();
+        services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentGatewayProvider, StockFlow.Application.Features.Payments.Providers.MoMoPaymentProvider>();
+        services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentProviderFactory, StockFlow.Application.Features.Payments.Providers.PaymentProviderFactory>();
 
         return services;
     }

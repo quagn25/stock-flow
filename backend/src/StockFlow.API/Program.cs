@@ -23,6 +23,9 @@ try
             .Enrich.FromLogContext());
 
     // 3. Composition Root: đăng ký services theo từng layer (Facade)
+    builder.Services.Configure<StockFlow.Application.Features.Payments.Providers.PaymentGatewayOptions>(
+        builder.Configuration.GetSection("PaymentGateways"));
+
     builder.Services
         .AddApplication()                                    // Application layer
         .AddInfrastructure(builder.Configuration)            // Infrastructure layer

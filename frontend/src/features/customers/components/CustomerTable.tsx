@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState } from 'react';
 import { Table, Input, Button, Space, Tag } from 'antd';
 import { EyeOutlined } from '@ant-design/icons';
@@ -73,9 +74,9 @@ const CustomerTable: React.FC = () => {
       key: 'action',
       render: (_: any, record: CustomerSummary) => (
         <Space size="middle">
-          <Button 
-            type="primary" 
-            icon={<EyeOutlined />} 
+          <Button
+            type="primary"
+            icon={<EyeOutlined />}
             size="small"
             onClick={() => navigate(`/admin/customers/${record.id}`)}
           >
