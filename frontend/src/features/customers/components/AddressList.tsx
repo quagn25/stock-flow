@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState } from 'react';
 import { Button, Empty, message, Spin } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
-import { 
-  useGetMyAddressesQuery, 
+import {
+  useGetMyAddressesQuery,
   useDeleteAddressMutation,
   useSetDefaultAddressMutation
 } from '../customerApi';

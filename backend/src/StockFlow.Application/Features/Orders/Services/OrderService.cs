@@ -98,6 +98,18 @@ namespace StockFlow.Application.Features.Orders.Services
             order.CalculateTotal();
 
             var paymentToAdd = new Payment(0, request.PaymentMethod, order.TotalAmount);
+            var initialPaymentEvent = new PaymentEvent(
+                paymentId: 0,
+                eventType: PaymentEventType.Created,
+                previousStatus: null,
+                newStatus: PaymentStatus.Pending,
+                amount: order.TotalAmount,
+                provider: request.PaymentMethod.ToString(),
+                referenceCode: order.OrderCode,
+                performedByUserId: userId,
+                occurredAt: DateTime.UtcNow
+            );
+            paymentToAdd.Events.Add(initialPaymentEvent);
             order.SetPayment(paymentToAdd);
 
             await _orderRepository.AddAsync(order);

@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
 import { Form, Input, Modal, message, Checkbox } from 'antd';
-import { 
-  useCreateAddressMutation, 
-  useUpdateAddressMutation 
+import {
+  useCreateAddressMutation,
+  useUpdateAddressMutation
 } from '../customerApi';
 import type { CustomerAddress, CreateCustomerAddressRequest, UpdateCustomerAddressRequest } from '../types';
 
@@ -12,13 +12,13 @@ interface AddressFormProps {
   editingAddress?: CustomerAddress | null;
 }
 
-const AddressForm: React.FC<AddressFormProps> = ({ 
-  visible, 
-  onCancel, 
-  editingAddress 
+const AddressForm: React.FC<AddressFormProps> = ({
+  visible,
+  onCancel,
+  editingAddress
 }) => {
   const [form] = Form.useForm();
-  
+
   const [createAddress, { isLoading: isCreating }] = useCreateAddressMutation();
   const [updateAddress, { isLoading: isUpdating }] = useUpdateAddressMutation();
 
@@ -46,7 +46,7 @@ const AddressForm: React.FC<AddressFormProps> = ({
   const handleOk = async () => {
     try {
       const values = await form.validateFields();
-      
+
       if (isEditing && editingAddress) {
         const req: UpdateCustomerAddressRequest = {
           ...values
@@ -60,9 +60,10 @@ const AddressForm: React.FC<AddressFormProps> = ({
         await createAddress(req).unwrap();
         message.success('Thêm địa chỉ thành công');
       }
-      
+
       form.resetFields();
       onCancel();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
       if (!error?.errorFields) {
         message.error(error?.data?.message || 'Có lỗi xảy ra khi lưu địa chỉ');

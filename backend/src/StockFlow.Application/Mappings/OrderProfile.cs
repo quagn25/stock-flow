@@ -17,8 +17,6 @@ public class OrderProfile : Profile
         CreateMap<OrderItem, OrderItemDto>()
             .ForMember(dest => dest.ProductName, opt => opt.MapFrom(src => src.Product.Name))
             .ForMember(dest => dest.ProductSku, opt => opt.MapFrom(src => src.Product.SKU));
-
-        CreateMap<Payment, PaymentDto>();
     }
 
     private List<string> GetAllowedActions(OrderStatus status)

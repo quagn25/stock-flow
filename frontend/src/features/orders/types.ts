@@ -1,5 +1,5 @@
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Processing' | 'Shipped' | 'Completed' | 'Cancelled';
-export type PaymentMethod = 'COD' | 'Banking' | 'Card';
+export type PaymentMethod = 'COD' | 'VNPay' | 'MoMo' | 'BankTransfer';
 export type PaymentStatus = 'Pending' | 'Paid' | 'Failed' | 'Refunded';
 
 export interface PaymentDto {

@@ -27,18 +27,36 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.TransactionCode)
             .HasMaxLength(100);
 
+        builder.Property(p => p.FailureReason)
+            .HasMaxLength(500);
+
+        builder.Property(p => p.RefundReference)
+            .HasMaxLength(100);
+
         builder.Property(p => p.Amount)
             .HasPrecision(18, 2)
             .IsRequired();
 
         // Indexes
-        builder.HasIndex(p => p.OrderId);
-        builder.HasIndex(p => p.TransactionCode);
+        builder.HasIndex(p => p.OrderId)
+            .IsUnique();
 
-        // Quan hệ 1-N với Order
+        builder.HasIndex(p => p.TransactionCode);
+        builder.HasIndex(p => p.Status);
+        builder.HasIndex(p => p.Method);
+        builder.HasIndex(p => p.PaidAt);
+        builder.HasIndex(p => p.CreatedAt);
+
+        // Quan hệ 1-1 với Order
         builder.HasOne(p => p.Order)
             .WithOne(o => o.Payment)
             .HasForeignKey<Payment>(p => p.OrderId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Quan hệ 1-N với PaymentEvent
+        builder.HasMany(p => p.Events)
+            .WithOne(e => e.Payment)
+            .HasForeignKey(e => e.PaymentId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
