@@ -23,6 +23,9 @@ public static class DependencyInjection
         // FluentValidation — tự động scan toàn bộ Validator trong assembly
         services.AddValidatorsFromAssembly(assembly);
 
+        // MediatR — Domain Events & CQRS
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(assembly));
+
         // Đăng ký Services
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IProductService, ProductService>();

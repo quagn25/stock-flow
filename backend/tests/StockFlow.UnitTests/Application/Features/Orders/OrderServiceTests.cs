@@ -1,10 +1,16 @@
+using AutoMapper;
+using FluentValidation;
+using FluentValidation.Results;
+using MediatR;
 using Moq;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Features.Customers.Repositories;
 using StockFlow.Application.Features.Orders.DTOs;
+using StockFlow.Application.Features.Orders.Events;
 using StockFlow.Application.Features.Orders.Repositories;
 using StockFlow.Application.Features.Orders.Services;
 using StockFlow.Application.Features.Products.Repositories;
+using StockFlow.Application.Mappings;
 using StockFlow.Domain.Entities;
 using StockFlow.Domain.Enums;
 using DomainInventory = StockFlow.Domain.Entities.Inventory;
@@ -20,8 +26,10 @@ public class OrderServiceTests
     private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IProductRepository> _productRepoMock;
     private readonly Mock<IRepository<DomainInventory, int>> _inventoryRepoMock;
-    private readonly Mock<IRepository<InventoryTransaction, long>> _inventoryTransactionRepoMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
+    private readonly Mock<IMediator> _mediatorMock;
+    private readonly Mock<IValidator<CreateOrderRequest>> _validatorMock;
+    private readonly IMapper _mapper;
     private readonly OrderService _orderService;
 
     public OrderServiceTests()
@@ -30,16 +38,26 @@ public class OrderServiceTests
         _customerRepoMock = new Mock<ICustomerRepository>();
         _productRepoMock = new Mock<IProductRepository>();
         _inventoryRepoMock = new Mock<IRepository<DomainInventory, int>>();
-        _inventoryTransactionRepoMock = new Mock<IRepository<InventoryTransaction, long>>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
+        _mediatorMock = new Mock<IMediator>();
+        _validatorMock = new Mock<IValidator<CreateOrderRequest>>();
+
+        var _mapperMock = new Mock<IMapper>();
+        _mapperMock.Setup(m => m.Map<OrderDto>(It.IsAny<Order>())).Returns((Order o) => new OrderDto { Id = o.Id, OrderCode = o.OrderCode, TotalAmount = o.TotalAmount });
+        _mapper = _mapperMock.Object;
+
+        _validatorMock.Setup(v => v.ValidateAsync(It.IsAny<CreateOrderRequest>(), default))
+            .ReturnsAsync(new ValidationResult()); // Valid by default
 
         _orderService = new OrderService(
             _orderRepoMock.Object,
             _customerRepoMock.Object,
             _productRepoMock.Object,
             _inventoryRepoMock.Object,
-            _inventoryTransactionRepoMock.Object,
-            _unitOfWorkMock.Object);
+            _unitOfWorkMock.Object,
+            _mapper,
+            _mediatorMock.Object,
+            _validatorMock.Object);
     }
 
     [Fact]
@@ -51,17 +69,7 @@ public class OrderServiceTests
         typeof(BaseEntity<int>).GetProperty("Id")?.SetValue(customer, 1);
         var address = new CustomerAddress(customer.Id, "Receiver", "12345", "Street", "Ward", "Dist", "Prov", true);
         
-        // We use reflection or just add it to list
-        var property = typeof(Customer).GetProperty("CustomerAddresses");
-        if (property != null)
-        {
-            var addresses = new List<CustomerAddress> { address };
-            property.SetValue(customer, addresses);
-        }
-        else
-        {
-            customer.CustomerAddresses.Add(address);
-        }
+        customer.CustomerAddresses.Add(address);
 
         _customerRepoMock.Setup(repo => repo.GetByUserIdWithAddressesAsync(userId))
             .ReturnsAsync(customer);
@@ -71,8 +79,23 @@ public class OrderServiceTests
         _productRepoMock.Setup(repo => repo.GetByIdAsync(1, default))
             .ReturnsAsync(product);
 
+        // Inventory check mock
+        var inventory = new DomainInventory(1);
+        inventory.AddStock(10);
+        _inventoryRepoMock.Setup(repo => repo.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>(), default))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+
         _orderRepoMock.Setup(repo => repo.GenerateOrderCodeAsync())
             .ReturnsAsync("ORD-20230101-0001");
+
+        _orderRepoMock.Setup(repo => repo.GetByIdWithDetailsAsync(It.IsAny<long>()))
+            .ReturnsAsync((long id) => {
+                var o = new Order("ORD-20230101-0001", customer.Id, address.RecipientName, address.Phone, address.AddressLine);
+                o.AddItem(1, 2, 100);
+                o.CalculateTotal();
+                o.SetPayment(new Payment(id, PaymentMethod.COD, 200));
+                return o;
+            });
 
         var request = new CreateOrderRequest
         {
@@ -89,11 +112,11 @@ public class OrderServiceTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        Assert.Equal(200, result.Value.TotalAmount); // 100 * 2
+        Assert.Equal(200, result.Value.TotalAmount);
         Assert.Equal("ORD-20230101-0001", result.Value.OrderCode);
         
         _orderRepoMock.Verify(repo => repo.AddAsync(It.IsAny<Order>(), default), Times.Once);
-        _unitOfWorkMock.Verify(uow => uow.SaveChangesAsync(default), Times.Once);
+        _unitOfWorkMock.Verify(uow => uow.SaveChangesAsync(default), Times.Once); // Should be called only once!
     }
 
     [Fact]
@@ -113,14 +136,12 @@ public class OrderServiceTests
     }
 
     [Fact]
-    public async Task UpdateOrderStatusAsync_ValidTransition_ReturnsSuccess()
+    public async Task UpdateOrderStatusAsync_ValidTransition_ReturnsSuccess_PublishesEvent()
     {
         // Arrange
         var order = new Order("ORD-1", 1, "R", "P", "A");
         _orderRepoMock.Setup(repo => repo.GetByIdWithDetailsAsync(1))
             .ReturnsAsync(order);
-        _inventoryRepoMock.Setup(repo => repo.GetListAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<DomainInventory, bool>>>(), default))
-            .ReturnsAsync(new List<DomainInventory>());
 
         // Act
         var result = await _orderService.UpdateOrderStatusAsync(1, OrderStatus.Confirmed, Guid.NewGuid());
@@ -130,5 +151,24 @@ public class OrderServiceTests
         Assert.Equal(OrderStatus.Confirmed, order.Status);
         _orderRepoMock.Verify(repo => repo.Update(order), Times.Once);
         _unitOfWorkMock.Verify(uow => uow.SaveChangesAsync(default), Times.Once);
+        _mediatorMock.Verify(m => m.Publish(It.IsAny<OrderConfirmedEvent>(), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateOrderStatusAsync_Cancel_PublishesCancelEvent()
+    {
+        // Arrange
+        var order = new Order("ORD-1", 1, "R", "P", "A");
+        order.Confirm(); // Confirm first so cancel is valid and has effect
+        _orderRepoMock.Setup(repo => repo.GetByIdWithDetailsAsync(1))
+            .ReturnsAsync(order);
+
+        // Act
+        var result = await _orderService.UpdateOrderStatusAsync(1, OrderStatus.Cancelled, Guid.NewGuid());
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+        _mediatorMock.Verify(m => m.Publish(It.IsAny<OrderCancelledEvent>(), default), Times.Once);
     }
 }
