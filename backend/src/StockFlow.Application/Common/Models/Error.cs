@@ -20,4 +20,7 @@ public record Error(string Code, string Description)
     
     public static Error Forbidden(string code, string desc) 
         => new($"Forbidden.{code}", desc);
+
+    public static Error Failure(string code, string desc) 
+        => new($"Failure.{code}", desc);
 }

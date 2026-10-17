@@ -46,11 +46,8 @@ public class PurchaseOrderService(
         // 2. Validate Items & Prepare PurchaseOrderItems
         var productIds = request.Items.Select(x => x.ProductId).Distinct().ToList();
         
-        // C# 12 / EF Core: we can do a .Where(p => productIds.Contains(p.Id))
-        // But the repository might not expose a way directly, let's just fetch all or use IQueryable if available.
-        // For simplicity, using a loop or pulling all needed products.
-        var productsQuery = await productRepository.GetAllAsync(cancellationToken);
-        var dbProducts = productsQuery.Where(p => productIds.Contains(p.Id)).ToDictionary(p => p.Id);
+        var productsList = await productRepository.GetListAsync(p => productIds.Contains(p.Id), cancellationToken);
+        var dbProducts = productsList.ToDictionary(p => p.Id);
 
         if (dbProducts.Count != productIds.Count)
         {
@@ -113,8 +110,8 @@ public class PurchaseOrderService(
 
         // Check Products
         var productIds = request.Items.Select(x => x.ProductId).Distinct().ToList();
-        var productsQuery = await productRepository.GetAllAsync(cancellationToken);
-        var dbProducts = productsQuery.Where(p => productIds.Contains(p.Id)).ToDictionary(p => p.Id);
+        var productsList = await productRepository.GetListAsync(p => productIds.Contains(p.Id), cancellationToken);
+        var dbProducts = productsList.ToDictionary(p => p.Id);
 
         if (dbProducts.Count != productIds.Count)
         {

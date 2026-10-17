@@ -1,7 +1,8 @@
 using Moq;
-using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Features.Categories.DTOs;
+using StockFlow.Application.Features.Categories.Repositories;
 using StockFlow.Application.Features.Categories.Services;
+using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Domain.Entities;
 using System.Linq.Expressions;
 using Xunit;
@@ -11,13 +12,13 @@ namespace StockFlow.UnitTests.Application.Features.Categories;
 [Trait("Feature", "Catalog")]
 public class CategoryServiceTests
 {
-    private readonly Mock<IRepository<Category, int>> _categoryRepoMock;
+    private readonly Mock<ICategoryRepository> _categoryRepoMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly CategoryService _categoryService;
 
     public CategoryServiceTests()
     {
-        _categoryRepoMock = new Mock<IRepository<Category, int>>();
+        _categoryRepoMock = new Mock<ICategoryRepository>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
         _categoryService = new CategoryService(_categoryRepoMock.Object, _unitOfWorkMock.Object);
     }
@@ -75,7 +76,7 @@ public class CategoryServiceTests
     }
 
     [Fact]
-    public async Task ToggleStatusAsync_ValidRequest_ReturnsSuccess()
+    public async Task ToggleStatusAsync_ActiveCategory_DeactivatesSuccessfully()
     {
         // Arrange
         var category = new Category("Test", null); // Initially active
@@ -91,5 +92,24 @@ public class CategoryServiceTests
         Assert.False(category.IsActive); // Should be deactivated
         _categoryRepoMock.Verify(r => r.Update(category), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_ReturnsServerSideFilteredResults()
+    {
+        // Arrange
+        var query = new CategoryListQuery("phone", null, 1, 10);
+        var categories = new List<Category> { new("Smartphone", "Desc") };
+        _categoryRepoMock
+            .Setup(repo => repo.GetCategoriesAsync(query, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(categories);
+
+        // Act
+        var result = await _categoryService.GetAllAsync(query);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value);
+        _categoryRepoMock.Verify(r => r.GetCategoriesAsync(query, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

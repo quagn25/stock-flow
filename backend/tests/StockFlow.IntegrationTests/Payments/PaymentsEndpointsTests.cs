@@ -187,6 +187,10 @@ public class PaymentsEndpointsTests : IClassFixture<CustomWebApplicationFactory>
         var updatedPayment = await db.Payments.FindAsync(payment.Id);
         Assert.NotNull(updatedPayment);
         Assert.Equal(PaymentStatus.Paid, updatedPayment.Status);
+
+        var updatedOrder = await db.Orders.FindAsync(payment.OrderId);
+        Assert.NotNull(updatedOrder);
+        Assert.Equal(OrderStatus.Confirmed, updatedOrder.Status);
     }
 
     [Fact]

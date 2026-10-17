@@ -50,13 +50,8 @@ namespace StockFlow.Domain.Entities
             IsActive = true;
         }
 
-        public void UpdateInformation(string sku, string name, decimal sellingPrice, decimal costPrice, int categoryId, string? description = null)
+        public void UpdateInformation(string name, decimal sellingPrice, decimal costPrice, int categoryId, string? description = null)
         {
-            if (string.IsNullOrWhiteSpace(sku))
-            throw new ArgumentException(
-                "SKU cannot be empty.",
-                nameof(sku));
-
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException(
                     "Product name cannot be empty.",
