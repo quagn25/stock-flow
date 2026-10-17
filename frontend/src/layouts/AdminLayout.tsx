@@ -3,17 +3,25 @@ import { Layout, Menu, Button } from 'antd';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { logout } from '../features/auth/authSlice';
+import { useLogoutMutation } from '../features/auth/authApi';
 
 const { Header, Sider, Content } = Layout;
 
 const AdminLayout: React.FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { user } = useAppSelector((state) => state.auth);
+  const { user, refreshToken } = useAppSelector((state) => state.auth);
+  const [logoutApi] = useLogoutMutation();
 
-  const handleLogout = () => {
-    dispatch(logout());
-    navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await logoutApi({ refreshToken }).unwrap();
+    } catch {
+      // Ignore network errors during logout
+    } finally {
+      dispatch(logout());
+      navigate('/login');
+    }
   };
 
   return (

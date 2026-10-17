@@ -1,11 +1,16 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
+import { Mutex } from 'async-mutex';
 import type { RootState } from './index';
 import { setCredentials, logout } from '../features/auth/authSlice';
 import type { AuthResponse } from '../features/auth/types';
 
+// Mutex to serialize and prevent race condition during token refresh
+const mutex = new Mutex();
+
 const baseQuery = fetchBaseQuery({
-  baseUrl: 'http://localhost:5075/api',
+  baseUrl: import.meta.env.VITE_API_URL || 'http://localhost:5075/api',
+  credentials: 'include', // Cho phép gửi và nhận HttpOnly cookies
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth.accessToken;
     if (token) {
@@ -15,38 +20,55 @@ const baseQuery = fetchBaseQuery({
   },
 });
 
-const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (args, api, extraOptions) => {
+const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
+  args,
+  api,
+  extraOptions
+) => {
+  // Wait until the mutex is available without locking it
+  await mutex.waitForUnlock();
   let result = await baseQuery(args, api, extraOptions);
 
   if (result.error && result.error.status === 401) {
-    // try to get a new token
-    const state = api.getState() as RootState;
-    const refreshToken = state.auth.refreshToken;
-    const accessToken = state.auth.accessToken;
+    // Check if another request has already acquired the mutex to refresh the token
+    if (!mutex.isLocked()) {
+      const release = await mutex.acquire();
+      try {
+        const state = api.getState() as RootState;
+        const refreshToken = state.auth.refreshToken;
+        const accessToken = state.auth.accessToken;
 
-    if (refreshToken && accessToken) {
-      const refreshResult = await baseQuery(
-        {
-          url: '/auth/refresh-token',
-          method: 'POST',
-          body: { accessToken, refreshToken },
-        },
-        api,
-        extraOptions
-      );
+        if (accessToken) {
+          const refreshResult = await baseQuery(
+            {
+              url: '/auth/refresh-token',
+              method: 'POST',
+              body: { accessToken, refreshToken: refreshToken || undefined },
+            },
+            api,
+            extraOptions
+          );
 
-      if (refreshResult.data) {
-        // store the new token
-        api.dispatch(setCredentials(refreshResult.data as AuthResponse));
-        // retry the initial query
-        result = await baseQuery(args, api, extraOptions);
-      } else {
-        api.dispatch(logout());
+          if (refreshResult.data) {
+            api.dispatch(setCredentials(refreshResult.data as AuthResponse));
+            // Retry the initial query with the fresh token
+            result = await baseQuery(args, api, extraOptions);
+          } else {
+            api.dispatch(logout());
+          }
+        } else {
+          api.dispatch(logout());
+        }
+      } finally {
+        release();
       }
     } else {
-      api.dispatch(logout());
+      // Another request is actively refreshing the token; wait for it to finish then retry
+      await mutex.waitForUnlock();
+      result = await baseQuery(args, api, extraOptions);
     }
   }
+
   return result;
 };
 

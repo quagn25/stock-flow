@@ -1,0 +1,146 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using StockFlow.Application.Abstractions.Identity;
+using StockFlow.Infrastructure.Persistence;
+
+namespace StockFlow.Infrastructure.Identity;
+
+public class RefreshTokenService : IRefreshTokenService
+{
+    private readonly AppDbContext _dbContext;
+    private readonly UserManager<User> _userManager;
+
+    public RefreshTokenService(AppDbContext dbContext, UserManager<User> userManager)
+    {
+        _dbContext = dbContext;
+        _userManager = userManager;
+    }
+
+    public async Task SaveRefreshTokenAsync(Guid userId, string token, DateTime expiryTime, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user != null)
+        {
+            user.RefreshToken = token;
+            user.RefreshTokenExpiryTime = expiryTime;
+            await _userManager.UpdateAsync(user);
+        }
+
+        _dbContext.UserRefreshTokens.Add(new UserRefreshToken
+        {
+            UserId = userId,
+            Token = token,
+            ExpiryTime = expiryTime,
+            IsRevoked = false
+        });
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<RefreshTokenValidationResult> ValidateAndRotateRefreshTokenAsync(
+        Guid userId,
+        string oldToken,
+        string newToken,
+        DateTime newExpiryTime,
+        CancellationToken cancellationToken = default)
+    {
+        var existingToken = await _dbContext.UserRefreshTokens
+            .FirstOrDefaultAsync(t => t.UserId == userId && t.Token == oldToken, cancellationToken);
+
+        // Token Reuse Detection
+        if (existingToken != null && (existingToken.IsRevoked || existingToken.ReplacedByToken != null))
+        {
+            var allActiveTokens = await _dbContext.UserRefreshTokens
+                .Where(t => t.UserId == userId && !t.IsRevoked)
+                .ToListAsync(cancellationToken);
+
+            foreach (var t in allActiveTokens)
+            {
+                t.IsRevoked = true;
+                t.RevokedAt = DateTime.UtcNow;
+            }
+
+            var user = await _userManager.FindByIdAsync(userId.ToString());
+            if (user != null)
+            {
+                user.RefreshToken = null;
+                user.RefreshTokenExpiryTime = null;
+                await _userManager.UpdateAsync(user);
+            }
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return new RefreshTokenValidationResult(RefreshTokenStatus.ReusedCompromised);
+        }
+
+        if (existingToken == null || existingToken.IsRevoked)
+        {
+            return new RefreshTokenValidationResult(RefreshTokenStatus.Invalid);
+        }
+
+        if (existingToken.ExpiryTime <= DateTime.UtcNow)
+        {
+            return new RefreshTokenValidationResult(RefreshTokenStatus.Expired);
+        }
+
+        // Mark old token as revoked and replaced
+        existingToken.IsRevoked = true;
+        existingToken.RevokedAt = DateTime.UtcNow;
+        existingToken.ReplacedByToken = newToken;
+
+        // Add new token
+        _dbContext.UserRefreshTokens.Add(new UserRefreshToken
+        {
+            UserId = userId,
+            Token = newToken,
+            ExpiryTime = newExpiryTime,
+            IsRevoked = false
+        });
+
+        var targetUser = await _userManager.FindByIdAsync(userId.ToString());
+        if (targetUser != null)
+        {
+            targetUser.RefreshToken = newToken;
+            targetUser.RefreshTokenExpiryTime = newExpiryTime;
+            await _userManager.UpdateAsync(targetUser);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return new RefreshTokenValidationResult(RefreshTokenStatus.Valid);
+    }
+
+    public async Task RevokeRefreshTokenAsync(Guid userId, string? token = null, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user != null)
+        {
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryTime = null;
+            await _userManager.UpdateAsync(user);
+        }
+
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            var tokenEntity = await _dbContext.UserRefreshTokens
+                .FirstOrDefaultAsync(t => t.UserId == userId && t.Token == token, cancellationToken);
+
+            if (tokenEntity != null)
+            {
+                tokenEntity.IsRevoked = true;
+                tokenEntity.RevokedAt = DateTime.UtcNow;
+            }
+        }
+        else
+        {
+            var activeTokens = await _dbContext.UserRefreshTokens
+                .Where(t => t.UserId == userId && !t.IsRevoked)
+                .ToListAsync(cancellationToken);
+
+            foreach (var t in activeTokens)
+            {
+                t.IsRevoked = true;
+                t.RevokedAt = DateTime.UtcNow;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+}

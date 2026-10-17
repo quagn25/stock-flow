@@ -109,4 +109,29 @@ public class AuthEndpointsTests : IClassFixture<CustomWebApplicationFactory>
         // Even though email doesn't exist, it should return OK to not reveal information
         response.EnsureSuccessStatusCode();
     }
+
+    [Fact]
+    public async Task Logout_RevokesRefreshToken_AndPreventsFurtherRefresh()
+    {
+        var email = $"logout{Guid.NewGuid()}@example.com";
+        var password = "Password123!";
+        
+        await _client.PostAsJsonAsync("/api/Auth/register", new RegisterRequest("Logout User", email, password, password));
+        var loginResponse = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest(email, password));
+        var tokens = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(tokens);
+
+        // Request logout using X-Test-UserId to identify the user
+        var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/logout");
+        logoutRequest.Headers.Add("X-Test-UserId", tokens.UserId.ToString());
+        logoutRequest.Content = JsonContent.Create(new LogoutRequest(tokens.RefreshToken));
+
+        var logoutResponse = await _client.SendAsync(logoutRequest);
+        logoutResponse.EnsureSuccessStatusCode();
+
+        // Refresh token should now be rejected as unauthorized
+        var refreshRequest = new RefreshTokenRequest(tokens.AccessToken, tokens.RefreshToken);
+        var refreshResponse = await _client.PostAsJsonAsync("/api/Auth/refresh-token", refreshRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, refreshResponse.StatusCode);
+    }
 }

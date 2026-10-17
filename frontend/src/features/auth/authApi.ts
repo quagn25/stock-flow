@@ -17,6 +17,13 @@ export const authApi = api.injectEndpoints({
         body: data,
       }),
     }),
+    logout: builder.mutation<{ message: string }, { refreshToken?: string | null } | void>({
+      query: (data) => ({
+        url: '/auth/logout',
+        method: 'POST',
+        body: data || {},
+      }),
+    }),
     forgotPassword: builder.mutation<{ message: string; token?: string }, { email: string }>({
       query: (data) => ({
         url: '/auth/forgot-password',
@@ -24,9 +31,16 @@ export const authApi = api.injectEndpoints({
         body: data,
       }),
     }),
-    resetPassword: builder.mutation<{ message: string }, { email: string, token: string, newPassword: string }>({
+    resetPassword: builder.mutation<{ message: string }, { email: string; token: string; newPassword: string }>({
       query: (data) => ({
         url: '/auth/reset-password',
+        method: 'POST',
+        body: data,
+      }),
+    }),
+    googleLogin: builder.mutation<AuthResponse, { idToken: string; rememberMe?: boolean }>({
+      query: (data) => ({
+        url: '/auth/google',
         method: 'POST',
         body: data,
       }),
@@ -34,4 +48,11 @@ export const authApi = api.injectEndpoints({
   }),
 });
 
-export const { useLoginMutation, useRegisterMutation, useForgotPasswordMutation, useResetPasswordMutation } = authApi;
+export const {
+  useLoginMutation,
+  useRegisterMutation,
+  useLogoutMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+  useGoogleLoginMutation,
+} = authApi;

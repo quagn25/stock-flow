@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { Form, Input, Button, Alert } from 'antd';
-import { useLoginMutation } from '../../features/auth/authApi';
+import { Form, Input, Button, Alert, Checkbox } from 'antd';
+import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import { useLoginMutation, useGoogleLoginMutation } from '../../features/auth/authApi';
 import { useAppDispatch } from '../../store/hooks';
 import { setCredentials } from '../../features/auth/authSlice';
 import { useNavigate, Link } from 'react-router-dom';
 import type { LoginRequest } from '../../features/auth/types';
-import {ArrowRightOutlined} from '@ant-design/icons';
+import { ArrowRightOutlined } from '@ant-design/icons';
 
 export const Login: React.FC = () => {
+  const [form] = Form.useForm();
   const [login, { isLoading }] = useLoginMutation();
+  const [googleLogin, { isLoading: isGoogleLoading }] = useGoogleLoginMutation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -27,6 +30,32 @@ export const Login: React.FC = () => {
         setErrorMsg(error.data.message);
       } else {
         setErrorMsg('Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.');
+      }
+    }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+    if (!credentialResponse.credential) {
+      setErrorMsg('Không nhận được mã xác thực từ Google.');
+      return;
+    }
+    try {
+      setErrorMsg(null);
+      const rememberMe = form.getFieldValue('rememberMe') ?? false;
+      const result = await googleLogin({
+        idToken: credentialResponse.credential,
+        rememberMe,
+      }).unwrap();
+      dispatch(setCredentials(result));
+      navigate('/');
+    } catch (err) {
+      const error = err as { data?: { description?: string; message?: string } };
+      if (error?.data?.description) {
+        setErrorMsg(error.data.description);
+      } else if (error?.data?.message) {
+        setErrorMsg(error.data.message);
+      } else {
+        setErrorMsg('Đăng nhập bằng Google thất bại. Vui lòng thử lại.');
       }
     }
   };
@@ -72,6 +101,7 @@ export const Login: React.FC = () => {
         )}
 
         <Form
+          form={form}
           name="login_form"
           layout="vertical"
           onFinish={onFinish}
@@ -80,13 +110,13 @@ export const Login: React.FC = () => {
           className="new-login-form"
         >
           <Form.Item
-            label={<span style={{ fontWeight: 700, fontSize: '11px', color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email công việc</span>}
+            label={<span style={{ fontWeight: 700, fontSize: '11px', color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email hoặc Số điện thoại</span>}
             name="email"
-            rules={[{ required: true, message: 'Vui lòng nhập email!' }, { type: 'email', message: 'Email không hợp lệ!' }]}
+            rules={[{ required: true, message: 'Vui lòng nhập email hoặc số điện thoại!' }]}
             style={{ marginBottom: '20px' }}
           >
             <Input 
-              placeholder="name@company.com" 
+              placeholder="name@company.com hoặc 0912..." 
               suffix={<span style={{ color: '#9CA3AF', fontSize: '16px', fontWeight: 500 }}>@</span>}
               style={{ height: '48px', borderRadius: '10px', fontSize: '14px' }}
             />
@@ -101,7 +131,7 @@ export const Login: React.FC = () => {
             }
             name="password"
             rules={[{ required: true, message: 'Vui lòng nhập mật khẩu!' }]}
-            style={{ marginBottom: '24px' }}
+            style={{ marginBottom: '16px' }}
           >
             <Input.Password 
               placeholder="••••••••••••" 
@@ -109,11 +139,17 @@ export const Login: React.FC = () => {
             />
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: '32px' }}>
+          <Form.Item name="rememberMe" valuePropName="checked" style={{ marginBottom: '24px' }}>
+            <Checkbox style={{ color: '#4B5563', fontSize: '13px', fontWeight: 500 }}>
+              Ghi nhớ đăng nhập trên thiết bị này (30 ngày)
+            </Checkbox>
+          </Form.Item>
+
+          <Form.Item style={{ marginBottom: '16px' }}>
             <Button 
               type="primary" 
               htmlType="submit" 
-              loading={isLoading} 
+              loading={isLoading || isGoogleLoading} 
               block 
               style={{ height: '52px', borderRadius: '12px', backgroundColor: '#0B1121', color: '#FFF', fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: 'none', boxShadow: 'none' }}
             >
@@ -121,7 +157,27 @@ export const Login: React.FC = () => {
             </Button>
           </Form.Item>
 
-          <div style={{ textAlign: 'center', fontSize: '13px', color: '#6B7280', paddingTop: '24px', borderTop: '1px solid #F3F4F6' }}>
+          <div style={{ display: 'flex', alignItems: 'center', margin: '20px 0', gap: '12px' }}>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#E5E7EB' }} />
+            <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 700, letterSpacing: '0.5px' }}>HOẶC TIẾP TỤC VỚI</span>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#E5E7EB' }} />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => {
+                setErrorMsg('Đăng nhập Google thất bại hoặc bạn đã đóng cửa sổ đăng nhập.');
+              }}
+              theme="outline"
+              size="large"
+              width="376"
+              text="signin_with"
+              shape="rectangular"
+            />
+          </div>
+
+          <div style={{ textAlign: 'center', fontSize: '13px', color: '#6B7280', paddingTop: '20px', borderTop: '1px solid #F3F4F6' }}>
             Doanh nghiệp bạn chưa có tài khoản?{' '}
             <Link to="/register" style={{ color: '#0D9468', fontWeight: 600 }}>Đăng ký ngay</Link>
           </div>

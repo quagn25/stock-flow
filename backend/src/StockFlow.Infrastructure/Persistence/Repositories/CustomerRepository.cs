@@ -38,7 +38,7 @@ public class CustomerRepository : Repository<Customer, int>, ICustomerRepository
             .FirstOrDefaultAsync(x => x.UserId == userId);
     }
 
-    public async Task<(IEnumerable<Customer> Items, int TotalCount)> GetPagedCustomersAsync(CustomerListQuery query)
+    public async Task<(IEnumerable<CustomerSummaryDto> Items, int TotalCount)> GetPagedCustomersAsync(CustomerListQuery query)
     {
         var dbQuery = _dbSet.AsQueryable();
 
@@ -55,10 +55,20 @@ public class CustomerRepository : Repository<Customer, int>, ICustomerRepository
         var totalCount = await dbQuery.CountAsync();
 
         var items = await dbQuery
-            .Include(x => x.Orders)
             .OrderByDescending(x => x.Id)
             .Skip((query.PageNumber - 1) * query.PageSize)
             .Take(query.PageSize)
+            .Select(x => new CustomerSummaryDto
+            {
+                Id = x.Id,
+                UserId = x.UserId,
+                CustomerCode = x.CustomerCode,
+                FullName = x.FullName,
+                Email = x.Email,
+                PhoneNumber = x.PhoneNumber,
+                TotalOrders = x.Orders.Count(),
+                CreatedAt = x.CreatedAt
+            })
             .ToListAsync();
 
         return (items, totalCount);
