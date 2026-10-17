@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,13 +11,14 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "fk_inventory_transactions_orders_order_id",
-                table: "Inventory_Transactions");
-
-            migrationBuilder.DropForeignKey(
-                name: "fk_inventory_transactions_purchase_orders_purchase_order_id",
-                table: "Inventory_Transactions");
+            // Foreign keys were already dropped in MySQL prior to migration failure
+            // migrationBuilder.DropForeignKey(
+            //     name: "fk_inventory_transactions_orders_order_id",
+            //     table: "Inventory_Transactions");
+            // 
+            // migrationBuilder.DropForeignKey(
+            //     name: "fk_inventory_transactions_purchase_orders_purchase_order_id",
+            //     table: "Inventory_Transactions");
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "version",
@@ -25,7 +26,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                 type: "timestamp(6)",
                 rowVersion: true,
                 nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
+                defaultValueSql: "CURRENT_TIMESTAMP(6)");
 
             migrationBuilder.AddForeignKey(
                 name: "fk_inventory_transactions_orders_order_id",

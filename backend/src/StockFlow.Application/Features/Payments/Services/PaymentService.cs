@@ -1,12 +1,11 @@
 using AutoMapper;
-
 using FluentValidation;
-
+using MediatR;
 using Microsoft.Extensions.Logging;
-
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
 using StockFlow.Application.Features.Payments.DTOs;
+using StockFlow.Application.Features.Payments.Events;
 using StockFlow.Application.Features.Payments.Providers;
 using StockFlow.Application.Features.Payments.Repositories;
 using StockFlow.Domain.Entities;
@@ -25,6 +24,7 @@ public class PaymentService : IPaymentService
     private readonly IValidator<RefundPaymentRequest> _refundValidator;
     private readonly IValidator<PaymentListQuery> _queryValidator;
     private readonly ILogger<PaymentService> _logger;
+    private readonly IMediator? _mediator;
 
     public PaymentService(
         IPaymentRepository paymentRepository,
@@ -35,7 +35,8 @@ public class PaymentService : IPaymentService
         IValidator<MarkPaymentFailedRequest> markFailedValidator,
         IValidator<RefundPaymentRequest> refundValidator,
         IValidator<PaymentListQuery> queryValidator,
-        ILogger<PaymentService> logger)
+        ILogger<PaymentService> logger,
+        IMediator? mediator = null)
     {
         _paymentRepository = paymentRepository;
         _unitOfWork = unitOfWork;
@@ -46,6 +47,7 @@ public class PaymentService : IPaymentService
         _refundValidator = refundValidator;
         _queryValidator = queryValidator;
         _logger = logger;
+        _mediator = mediator;
     }
 
     public async Task<Result<PagedList<PaymentDto>>> GetPagedPaymentsAsync(PaymentListQuery query)
@@ -113,6 +115,11 @@ public class PaymentService : IPaymentService
         await _paymentRepository.AddEventAsync(paymentEvent);
         await _unitOfWork.SaveChangesAsync();
 
+        if (_mediator != null)
+        {
+            await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, adminUserId));
+        }
+
         return _mapper.Map<PaymentDto>(payment);
     }
 
@@ -156,6 +163,11 @@ public class PaymentService : IPaymentService
 
         await _paymentRepository.AddEventAsync(paymentEvent);
         await _unitOfWork.SaveChangesAsync();
+
+        if (_mediator != null)
+        {
+            await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, adminUserId));
+        }
 
         return _mapper.Map<PaymentDto>(payment);
     }
@@ -345,6 +357,12 @@ public class PaymentService : IPaymentService
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (webhookResult.IsSuccess && _mediator != null)
+        {
+            await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, null), ct);
+        }
+
         return _mapper.Map<PaymentDto>(payment);
     }
 

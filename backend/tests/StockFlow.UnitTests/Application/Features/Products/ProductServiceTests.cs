@@ -105,7 +105,7 @@ public class ProductServiceTests
         // Arrange
         var request = new CreateProductRequest { SKU = "SKU-003", Name = "Test", CategoryId = 1 };
         var category = new Category("Test", "Test");
-        category.Deactive();
+        category.Deactivate();
         
         _productRepositoryMock.Setup(repo => repo.AnyAsync(It.IsAny<Expression<Func<Product, bool>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);

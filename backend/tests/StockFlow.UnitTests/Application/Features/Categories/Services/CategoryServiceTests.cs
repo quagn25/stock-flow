@@ -1,21 +1,23 @@
 using Moq;
 using StockFlow.Application.Features.Categories.DTOs;
+using StockFlow.Application.Features.Categories.Repositories;
 using StockFlow.Application.Features.Categories.Services;
-using StockFlow.Domain.Entities;
 using StockFlow.Application.Abstractions.Persistence;
+using StockFlow.Domain.Entities;
+using System.Linq.Expressions;
 using Xunit;
 
 namespace StockFlow.UnitTests.Application.Features.Categories.Services;
 
 public class CategoryServiceTests
 {
-    private readonly Mock<IRepository<Category, int>> _mockRepository;
+    private readonly Mock<ICategoryRepository> _mockRepository;
     private readonly Mock<IUnitOfWork> _mockUnitOfWork;
     private readonly CategoryService _service;
 
     public CategoryServiceTests()
     {
-        _mockRepository = new Mock<IRepository<Category, int>>();
+        _mockRepository = new Mock<ICategoryRepository>();
         _mockUnitOfWork = new Mock<IUnitOfWork>();
         _service = new CategoryService(_mockRepository.Object, _mockUnitOfWork.Object);
     }
@@ -26,7 +28,7 @@ public class CategoryServiceTests
         // Arrange
         var request = new CreateCategoryRequest("Category A", "Desc");
         
-        _mockRepository.Setup(r => r.AnyAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<Category, bool>>>(), default))
+        _mockRepository.Setup(r => r.AnyAsync(It.IsAny<Expression<Func<Category, bool>>>(), default))
             .ReturnsAsync(false);
 
         // Act
@@ -47,7 +49,7 @@ public class CategoryServiceTests
         // Arrange
         var request = new CreateCategoryRequest("Category A", "Desc");
         
-        _mockRepository.Setup(r => r.AnyAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<Category, bool>>>(), default))
+        _mockRepository.Setup(r => r.AnyAsync(It.IsAny<Expression<Func<Category, bool>>>(), default))
             .ReturnsAsync(true); // Exists
 
         // Act

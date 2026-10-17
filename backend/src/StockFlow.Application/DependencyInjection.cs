@@ -8,6 +8,8 @@ using StockFlow.Application.Features.PurchaseOrders.Services;
 using StockFlow.Application.Features.Customers.Services;
 using StockFlow.Application.Features.Orders.Services;
 using StockFlow.Application.Features.Dashboard.Services;
+using StockFlow.Application.Abstractions.Identity;
+using StockFlow.Application.Features.Auth.Services;
 
 namespace StockFlow.Application;
 
@@ -41,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentGatewayProvider, StockFlow.Application.Features.Payments.Providers.VnPayPaymentProvider>();
         services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentGatewayProvider, StockFlow.Application.Features.Payments.Providers.MoMoPaymentProvider>();
         services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentProviderFactory, StockFlow.Application.Features.Payments.Providers.PaymentProviderFactory>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }

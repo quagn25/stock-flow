@@ -21,7 +21,10 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
     // Unique Index cho Tên danh mục
         builder.HasIndex(c => c.Name)
                 .IsUnique();
-        // Category co quan he 1-N voi Product        
-        builder.HasMany(c=>c.Products);
+        // Category có quan hệ 1-N với Product — explicit để tránh EF tự sinh Cascade Delete
+        builder.HasMany(c => c.Products)
+               .WithOne(p => p.Category)
+               .HasForeignKey(p => p.CategoryId)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }

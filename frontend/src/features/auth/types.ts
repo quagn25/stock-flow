@@ -11,6 +11,7 @@ export interface AuthResponse {
 export interface LoginRequest {
   email: string;
   password: string;
+  rememberMe?: boolean;
 }
 
 export interface RegisterRequest {
@@ -18,6 +19,8 @@ export interface RegisterRequest {
   email: string;
   password: string;
   confirmPassword: string;
+  phoneNumber?: string;
+  acceptTerms?: boolean;
 }
 
 export interface ForgotPasswordRequest {
@@ -30,3 +33,9 @@ export interface ResetPasswordRequest {
   newPassword: string;
   confirmPassword: string;
 }
+
+export interface GoogleLoginRequest {
+  idToken: string;
+  rememberMe?: boolean;
+}
+

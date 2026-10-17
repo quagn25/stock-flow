@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+
 namespace StockFlow.Infrastructure.Identity;
 
 public class User : IdentityUser<Guid>
@@ -16,4 +17,7 @@ public class User : IdentityUser<Guid>
 
     public ICollection<UserRole> UserRoles { get; set; }
         = new List<UserRole>();
+
+    public ICollection<UserRefreshToken> RefreshTokens { get; set; }
+        = new List<UserRefreshToken>();
 }

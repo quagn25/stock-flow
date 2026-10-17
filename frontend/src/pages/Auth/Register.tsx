@@ -1,19 +1,27 @@
 import React, { useState } from 'react';
 import { Form, Input, Button, Alert, Checkbox } from 'antd';
-import { useRegisterMutation } from '../../features/auth/authApi';
+import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import { useRegisterMutation, useGoogleLoginMutation } from '../../features/auth/authApi';
+import { useAppDispatch } from '../../store/hooks';
+import { setCredentials } from '../../features/auth/authSlice';
 import { useNavigate, Link } from 'react-router-dom';
 import type { RegisterRequest } from '../../features/auth/types';
 import { UserOutlined, ArrowRightOutlined } from '@ant-design/icons';
 
 export const Register: React.FC = () => {
   const [register, { isLoading }] = useRegisterMutation();
+  const [googleLogin, { isLoading: isGoogleLoading }] = useGoogleLoginMutation();
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const onFinish = async (values: RegisterRequest) => {
     try {
       setErrorMsg(null);
-      await register(values).unwrap();
+      await register({
+        ...values,
+        acceptTerms: true
+      }).unwrap();
       navigate('/login');
     } catch (err) {
       const error = err as { data?: { description?: string; message?: string } };
@@ -23,6 +31,31 @@ export const Register: React.FC = () => {
         setErrorMsg(error.data.message);
       } else {
         setErrorMsg('Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.');
+      }
+    }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+    if (!credentialResponse.credential) {
+      setErrorMsg('Không nhận được mã xác thực từ Google.');
+      return;
+    }
+    try {
+      setErrorMsg(null);
+      const result = await googleLogin({
+        idToken: credentialResponse.credential,
+        rememberMe: true,
+      }).unwrap();
+      dispatch(setCredentials(result));
+      navigate('/');
+    } catch (err) {
+      const error = err as { data?: { description?: string; message?: string } };
+      if (error?.data?.description) {
+        setErrorMsg(error.data.description);
+      } else if (error?.data?.message) {
+        setErrorMsg(error.data.message);
+      } else {
+        setErrorMsg('Đăng nhập bằng Google thất bại. Vui lòng thử lại.');
       }
     }
   };
@@ -101,6 +134,20 @@ export const Register: React.FC = () => {
           </Form.Item>
 
           <Form.Item
+            label={<span style={{ fontWeight: 700, fontSize: '11px', color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Số điện thoại (tùy chọn)</span>}
+            name="phoneNumber"
+            rules={[
+              { pattern: /^(03|05|07|08|09)\d{8}$/, message: 'Số điện thoại không đúng định dạng Việt Nam (10 số, bắt đầu bằng 03, 05, 07, 08, 09)!' }
+            ]}
+            style={{ marginBottom: '20px' }}
+          >
+            <Input 
+              placeholder="0912 345 678" 
+              style={{ height: '48px', borderRadius: '10px', fontSize: '14px' }}
+            />
+          </Form.Item>
+
+          <Form.Item
             label={<span style={{ fontWeight: 700, fontSize: '11px', color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Mật khẩu bảo mật</span>}
             name="password"
             rules={[
@@ -144,11 +191,11 @@ export const Register: React.FC = () => {
             </Checkbox>
           </Form.Item>
 
-          <Form.Item style={{ marginBottom: '32px' }}>
+          <Form.Item style={{ marginBottom: '16px' }}>
             <Button 
               type="primary" 
               htmlType="submit" 
-              loading={isLoading} 
+              loading={isLoading || isGoogleLoading} 
               block 
               style={{ height: '52px', borderRadius: '12px', backgroundColor: '#0B1121', color: '#FFF', fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: 'none', boxShadow: 'none' }}
             >
@@ -156,7 +203,27 @@ export const Register: React.FC = () => {
             </Button>
           </Form.Item>
 
-          <div style={{ textAlign: 'center', fontSize: '13px', color: '#6B7280', paddingTop: '24px', borderTop: '1px solid #F3F4F6' }}>
+          <div style={{ display: 'flex', alignItems: 'center', margin: '20px 0', gap: '12px' }}>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#E5E7EB' }} />
+            <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 700, letterSpacing: '0.5px' }}>HOẶC ĐĂNG KÝ VỚI</span>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#E5E7EB' }} />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => {
+                setErrorMsg('Đăng ký bằng Google thất bại hoặc bạn đã đóng cửa sổ.');
+              }}
+              theme="outline"
+              size="large"
+              width="376"
+              text="signup_with"
+              shape="rectangular"
+            />
+          </div>
+
+          <div style={{ textAlign: 'center', fontSize: '13px', color: '#6B7280', paddingTop: '20px', borderTop: '1px solid #F3F4F6' }}>
             Đã có tài khoản?{' '}
             <Link to="/login" style={{ color: '#111827', fontWeight: 700 }}>Đăng nhập ngay</Link>
           </div>

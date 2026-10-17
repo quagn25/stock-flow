@@ -5,6 +5,17 @@
 
 # dotenv files
 .env
+.env.local
+.env.*.local
+!.env.example
+*.env
+
+# Local application settings / secrets (Never commit real credentials)
+appsettings.Local.json
+appsettings.*.local.json
+**/appsettings.Local.json
+**/appsettings.*.local.json
+!**/appsettings.Local.example.json
 
 # User-specific files
 *.rsuser

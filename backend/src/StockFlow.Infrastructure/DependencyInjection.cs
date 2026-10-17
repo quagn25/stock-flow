@@ -45,11 +45,11 @@ public static class DependencyInjection
     {
         services.AddIdentityCore<User>(options =>
         {
-            // Password policy
             options.Password.RequireDigit = true;
             options.Password.RequiredLength = 8;
-            options.Password.RequireUppercase = false;
-            options.Password.RequireNonAlphanumeric = false;
+            options.Password.RequireUppercase = true;
+            options.Password.RequireLowercase = true;
+            options.Password.RequireNonAlphanumeric = true;
 
             // Email phải unique
             options.User.RequireUniqueEmail = true;
@@ -67,9 +67,13 @@ public static class DependencyInjection
     {
         // Scoped: mỗi request HTTP có một instance riêng
         services.AddScoped<IJwtTokenService, JwtTokenService>();
-        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<IGoogleAuthService, GoogleAuthService>();
+        services.AddScoped<Application.Abstractions.Common.IEmailService, Services.EmailService>();
         services.AddScoped(typeof(IRepository<,>), typeof(StockFlow.Infrastructure.Persistence.Repositories.Repository<,>));
         services.AddScoped<Application.Features.Products.Repositories.IProductRepository, Persistence.Repositories.ProductRepository>();
+        services.AddScoped<Application.Features.Categories.Repositories.ICategoryRepository, Persistence.Repositories.CategoryRepository>();
         services.AddScoped<Application.Features.PurchaseOrders.Repositories.IPurchaseOrderRepository, Persistence.Repositories.PurchaseOrderRepository>();
         services.AddScoped<Application.Features.Customers.Repositories.ICustomerRepository, Persistence.Repositories.CustomerRepository>();
         services.AddScoped<Application.Features.Orders.Repositories.IOrderRepository, Persistence.Repositories.OrderRepository>();

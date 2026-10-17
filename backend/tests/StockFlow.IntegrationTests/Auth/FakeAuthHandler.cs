@@ -18,23 +18,15 @@ public class FakeAuthHandler(
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        var userId = Context.Request.Headers.TryGetValue("X-Test-UserId", out var uid) ? uid.ToString() : DefaultUserId;
+        var role = Context.Request.Headers.TryGetValue("X-Test-Role", out var roleHeader) ? roleHeader.ToString() : DefaultRole;
+
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, DefaultUserId),
+            new Claim(ClaimTypes.NameIdentifier, userId),
             new Claim(ClaimTypes.Name, "TestUser"),
-            new Claim(ClaimTypes.Role, DefaultRole)
+            new Claim(ClaimTypes.Role, role)
         };
-
-        // You can check if Request.Headers contains a specific Role to dynamically set it
-        if (Context.Request.Headers.TryGetValue("X-Test-Role", out var roleHeader))
-        {
-            claims = new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, DefaultUserId),
-                new Claim(ClaimTypes.Name, "TestUser"),
-                new Claim(ClaimTypes.Role, roleHeader.ToString())
-            };
-        }
 
         var identity = new ClaimsIdentity(claims, AuthenticationScheme);
         var principal = new ClaimsPrincipal(identity);

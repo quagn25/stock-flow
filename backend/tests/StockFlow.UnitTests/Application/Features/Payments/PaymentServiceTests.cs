@@ -22,6 +22,7 @@ public class PaymentServiceTests
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly Mock<IPaymentProviderFactory> _providerFactoryMock;
     private readonly Mock<ILogger<PaymentService>> _loggerMock;
+    private readonly Mock<MediatR.IMediator> _mediatorMock;
     private readonly IMapper _mapper;
     private readonly PaymentService _paymentService;
 
@@ -31,6 +32,7 @@ public class PaymentServiceTests
         _unitOfWorkMock = new Mock<IUnitOfWork>();
         _providerFactoryMock = new Mock<IPaymentProviderFactory>();
         _loggerMock = new Mock<ILogger<PaymentService>>();
+        _mediatorMock = new Mock<MediatR.IMediator>();
 
         var mapperMock = new Mock<IMapper>();
         mapperMock.Setup(m => m.Map<PaymentDto>(It.IsAny<Payment>()))
@@ -55,7 +57,8 @@ public class PaymentServiceTests
             new MarkPaymentFailedRequestValidator(),
             new RefundPaymentRequestValidator(),
             new PaymentListQueryValidator(),
-            _loggerMock.Object);
+            _loggerMock.Object,
+            _mediatorMock.Object);
     }
 
     [Fact]
