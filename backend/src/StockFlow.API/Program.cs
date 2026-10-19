@@ -4,7 +4,6 @@ using StockFlow.API.Extensions;
 using StockFlow.Application;
 using StockFlow.Infrastructure;
 
-// 1. Serilog khởi tạo sớm — bootstrap logger
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateBootstrapLogger();
@@ -15,14 +14,19 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // 2. Serilog chính thức — đọc từ appsettings.json
+
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+    if (builder.Environment.IsDevelopment())
+    {
+        builder.Configuration.AddUserSecrets<Program>(optional: true);
+    }
+
     builder.Host.UseSerilog((context, services, loggerConfig) =>
         loggerConfig
             .ReadFrom.Configuration(context.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext());
 
-    // 3. Composition Root: đăng ký services theo từng layer (Facade)
     builder.Services.Configure<StockFlow.Application.Features.Payments.Providers.PaymentGatewayOptions>(
         builder.Configuration.GetSection("PaymentGateways"));
 
@@ -33,7 +37,6 @@ try
 
     var app = builder.Build();
 
-    // Seed Data
     using (var scope = app.Services.CreateScope())
     {
         var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<StockFlow.Infrastructure.Identity.Role>>();
@@ -41,7 +44,6 @@ try
         await StockFlow.Infrastructure.Persistence.Seed.RoleSeeder.SeedRolesAsync(roleManager);
     }
 
-    // 4. Middleware pipeline (Chain of Responsibility)
     if (app.Environment.IsDevelopment())
         app.UseSwaggerWithUI();
 

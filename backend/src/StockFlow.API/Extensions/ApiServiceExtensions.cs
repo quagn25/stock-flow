@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -16,6 +17,13 @@ public static class ApiServiceExtensions
     {
         services.AddControllers();
 
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
         AddAuthentication(services, configuration);  // JWT Bearer
         AddAuthorization(services);
         AddCors(services, configuration);
@@ -28,6 +36,11 @@ public static class ApiServiceExtensions
     // --- Options Pattern: cấu hình JWT từ appsettings ---
     private static void AddAuthentication(IServiceCollection services, IConfiguration config)
     {
+        var secretKey = config["Jwt:SecretKey"];
+        if (string.IsNullOrWhiteSpace(secretKey) || secretKey.Length < 32)
+        {
+            throw new InvalidOperationException("Jwt:SecretKey is not configured or is shorter than 32 characters.");
+        }
         services
             .AddAuthentication(options =>
             {
@@ -138,6 +151,7 @@ public static class ApiServiceExtensions
     public static WebApplication UseApiMiddleware(this WebApplication app)
     {
         // Chain of Responsibility: thứ tự middleware QUAN TRỌNG
+        app.UseForwardedHeaders();                         // 0. Forwarded headers từ Proxy/Gateway
         app.UseMiddleware<ExceptionHandlingMiddleware>();  // 1. Bắt lỗi trước
         app.UseSerilogRequestLogging();                   // 2. Log request
         app.UseCors("DefaultCorsPolicy");                 // 3. CORS headers

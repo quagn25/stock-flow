@@ -31,6 +31,7 @@ namespace StockFlow.Infrastructure.Persistence
         public DbSet<PurchaseOrderItem> PurchaseOrderItems => Set<PurchaseOrderItem>();
         public DbSet<Supplier> Suppliers => Set<Supplier>();
         public DbSet<SupplierProduct> SupplierProducts => Set<SupplierProduct>();
+        public DbSet<UserRefreshToken> UserRefreshTokens => Set<UserRefreshToken>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

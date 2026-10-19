@@ -85,4 +85,27 @@ public class CustomerServiceTests
         Assert.Single(customer.CustomerAddresses);
         Assert.True(customer.CustomerAddresses.First().IsDefault); // address2 should become default
     }
+
+    [Fact]
+    public async Task GetCustomersAsync_WhenCalled_ReturnsPagedList()
+    {
+        // Arrange
+        var query = new CustomerListQuery { PageNumber = 1, PageSize = 10, SearchTerm = "test" };
+        var customers = new List<CustomerSummaryDto>
+        {
+            new() { Id = 1, FullName = "Customer 1", TotalOrders = 5 }
+        };
+
+        _customerRepoMock.Setup(repo => repo.GetPagedCustomersAsync(query))
+            .ReturnsAsync((customers, 1));
+
+        // Act
+        var result = await _customerService.GetCustomersAsync(query);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, result.Value.TotalCount);
+        Assert.Single(result.Value.Items);
+        Assert.Equal(5, result.Value.Items.First().TotalOrders);
+    }
 }

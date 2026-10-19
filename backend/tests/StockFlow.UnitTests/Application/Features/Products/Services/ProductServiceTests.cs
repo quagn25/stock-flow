@@ -52,7 +52,7 @@ public class ProductServiceTests
             .ReturnsAsync(false);
 
         var category = new Category("Cat A", "Desc");
-        category.Deactive();
+        category.Deactivate();
 
         _mockCategoryRepo.Setup(r => r.GetByIdAsync(1, default)).ReturnsAsync(category);
 

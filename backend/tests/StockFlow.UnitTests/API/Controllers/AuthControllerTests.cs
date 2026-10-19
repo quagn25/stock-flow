@@ -72,4 +72,45 @@ public class AuthControllerTests
         // Assert
         Assert.IsType<UnauthorizedResult>(result);
     }
+
+    [Fact]
+    public async Task Logout_ShouldReturnOk_WhenAuthorized()
+    {
+        // Arrange
+        var userIdFromToken = Guid.NewGuid();
+        var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, userIdFromToken.ToString()) };
+        var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
+
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = claimsPrincipal }
+        };
+
+        var request = new LogoutRequest("some-refresh-token");
+        _authServiceMock.Setup(s => s.LogoutAsync(userIdFromToken, request.RefreshToken))
+            .ReturnsAsync(Result.Success());
+
+        // Act
+        var result = await _controller.Logout(request);
+
+        // Assert
+        Assert.IsType<OkObjectResult>(result);
+        _authServiceMock.Verify(s => s.LogoutAsync(userIdFromToken, request.RefreshToken), Times.Once);
+    }
+
+    [Fact]
+    public async Task Logout_ShouldReturnUnauthorized_WhenNoUserIdInToken()
+    {
+        // Arrange
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal() }
+        };
+
+        // Act
+        var result = await _controller.Logout(new LogoutRequest());
+
+        // Assert
+        Assert.IsType<UnauthorizedResult>(result);
+    }
 }

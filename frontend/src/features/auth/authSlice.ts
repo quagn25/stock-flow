@@ -17,7 +17,7 @@ interface AuthState {
 const initialState: AuthState = {
   user: null,
   accessToken: localStorage.getItem('accessToken'),
-  refreshToken: localStorage.getItem('refreshToken'),
+  refreshToken: null, // Bảo mật: Refresh token được lưu an toàn trong HttpOnly Cookie
   isAuthenticated: !!localStorage.getItem('accessToken'),
 };
 
@@ -36,10 +36,11 @@ const authSlice = createSlice({
         roles: payload.roles,
       };
       state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken;
+      state.refreshToken = payload.refreshToken || null;
       state.isAuthenticated = true;
       localStorage.setItem('accessToken', payload.accessToken);
-      localStorage.setItem('refreshToken', payload.refreshToken);
+      // Xóa hoàn toàn khỏi localStorage nếu từng tồn tại
+      localStorage.removeItem('refreshToken');
     },
     logout: (state) => {
       state.user = null;

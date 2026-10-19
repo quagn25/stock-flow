@@ -58,12 +58,12 @@ public class ProductService(
         await productRepository.AddAsync(product, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Map DTO manually or reload
-        // Set category for mapping
-        var dto = MapToDto(product);
-        dto.CategoryName = category.Name; // assign explicitly since navigation property might be null
-
-        return dto;
+        // Build DTO directly — navigation property may be null right after AddAsync
+        return new ProductDto(
+            product.Id, product.SKU, product.Name, product.Description,
+            product.SellingPrice, product.CostPrice, product.IsActive,
+            product.CategoryId, category.Name,
+            product.CreatedAt, product.UpdatedAt);
     }
 
     public async Task<Result> UpdateProductAsync(int id, UpdateProductRequest request, CancellationToken cancellationToken = default)
@@ -81,7 +81,6 @@ public class ProductService(
             return Error.Validation("Category.Inactive", "Danh mục mới đã bị vô hiệu hóa.");
 
         product.UpdateInformation(
-            sku: product.SKU, // SKU is immutable in update request
             name: request.Name,
             sellingPrice: request.SellingPrice,
             costPrice: request.CostPrice,
@@ -120,21 +119,10 @@ public class ProductService(
         return Result.Success();
     }
 
-    private static ProductDto MapToDto(Product product)
-    {
-        return new ProductDto
-        {
-            Id = product.Id,
-            SKU = product.SKU,
-            Name = product.Name,
-            Description = product.Description,
-            SellingPrice = product.SellingPrice,
-            CostPrice = product.CostPrice,
-            IsActive = product.IsActive,
-            CategoryId = product.CategoryId,
-            CategoryName = product.Category?.Name ?? string.Empty,
-            CreatedAt = product.CreatedAt,
-            UpdatedAt = product.UpdatedAt
-        };
-    }
+    private static ProductDto MapToDto(Product product) =>
+        new(
+            product.Id, product.SKU, product.Name, product.Description,
+            product.SellingPrice, product.CostPrice, product.IsActive,
+            product.CategoryId, product.Category?.Name ?? string.Empty,
+            product.CreatedAt, product.UpdatedAt);
 }

@@ -108,20 +108,8 @@ public class CustomerService : ICustomerService
     {
         var (items, totalCount) = await _customerRepository.GetPagedCustomersAsync(query);
 
-        var dtos = items.Select(x => new CustomerSummaryDto
-        {
-            Id = x.Id,
-            UserId = x.UserId,
-            CustomerCode = x.CustomerCode,
-            FullName = x.FullName,
-            Email = x.Email,
-            PhoneNumber = x.PhoneNumber,
-            TotalOrders = x.Orders.Count,
-            CreatedAt = x.CreatedAt
-        }).ToList();
-
         return Result<PagedList<CustomerSummaryDto>>.Success(
-            new PagedList<CustomerSummaryDto>(dtos, totalCount, query.PageNumber, query.PageSize)
+            new PagedList<CustomerSummaryDto>(items.ToList(), query.PageNumber, query.PageSize, totalCount)
         );
     }
 
