@@ -4,6 +4,8 @@ using FluentValidation;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using StockFlow.Application.Abstractions.Identity;
+using StockFlow.Application.Features.Auth.Services;
 using StockFlow.Application.Features.Categories.Services;
 using StockFlow.Application.Features.Customers.Services;
 using StockFlow.Application.Features.Dashboard.Services;
@@ -11,8 +13,6 @@ using StockFlow.Application.Features.Orders.Services;
 using StockFlow.Application.Features.Products.Services;
 using StockFlow.Application.Features.PurchaseOrders.Services;
 using StockFlow.Application.Features.Suppliers.Services;
-using StockFlow.Application.Abstractions.Identity;
-using StockFlow.Application.Features.Auth.Services;
 
 namespace StockFlow.Application;
 
@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentGatewayProvider, StockFlow.Application.Features.Payments.Providers.MoMoPaymentProvider>();
         services.AddScoped<StockFlow.Application.Features.Payments.Providers.IPaymentProviderFactory, StockFlow.Application.Features.Payments.Providers.PaymentProviderFactory>();
         services.AddScoped<StockFlow.Application.Features.Reports.Services.IReportService, StockFlow.Application.Features.Reports.Services.ReportService>();
+        services.AddScoped<StockFlow.Application.Features.Notifications.Services.INotificationService, StockFlow.Application.Features.Notifications.Services.NotificationService>();
         services.AddScoped<IAuthService, AuthService>();
 
         return services;

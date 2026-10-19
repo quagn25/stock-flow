@@ -1,6 +1,8 @@
+using MediatR;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
 using StockFlow.Application.Features.PurchaseOrders.DTOs;
+using StockFlow.Application.Features.PurchaseOrders.Events;
 using StockFlow.Application.Features.PurchaseOrders.Repositories;
 using StockFlow.Domain.Entities;
 
@@ -14,7 +16,8 @@ public class PurchaseOrderService(
     IRepository<Product, int> productRepository,
     IRepository<DomainInventory, int> inventoryRepository,
     IRepository<InventoryTransaction, long> inventoryTransactionRepository,
-    IUnitOfWork unitOfWork) : IPurchaseOrderService
+    IUnitOfWork unitOfWork,
+    IMediator? mediator = null) : IPurchaseOrderService
 {
     public async Task<Result<IEnumerable<PurchaseOrderDto>>> GetPurchaseOrdersAsync(PurchaseOrderListQuery query, CancellationToken cancellationToken = default)
     {
@@ -204,6 +207,11 @@ public class PurchaseOrderService(
 
         purchaseOrderRepository.Update(po);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (mediator != null)
+        {
+            await mediator.Publish(new POReceivedEvent(po, currentUserId), cancellationToken);
+        }
 
         return Result.Success();
     }

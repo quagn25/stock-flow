@@ -1,14 +1,15 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Domain.Entities;
 using StockFlow.Infrastructure.Identity;
 
 namespace StockFlow.Infrastructure.Persistence
 {
-    public class AppDbContext : IdentityDbContext<User, Role, Guid, 
-        IdentityUserClaim<Guid>, UserRole, IdentityUserLogin<Guid>, 
+    public class AppDbContext : IdentityDbContext<User, Role, Guid,
+        IdentityUserClaim<Guid>, UserRole, IdentityUserLogin<Guid>,
         IdentityRoleClaim<Guid>, IdentityUserToken<Guid>>,
         IUnitOfWork
     {
@@ -32,6 +33,7 @@ namespace StockFlow.Infrastructure.Persistence
         public DbSet<Supplier> Suppliers => Set<Supplier>();
         public DbSet<SupplierProduct> SupplierProducts => Set<SupplierProduct>();
         public DbSet<UserRefreshToken> UserRefreshTokens => Set<UserRefreshToken>();
+        public DbSet<Notification> Notifications => Set<Notification>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

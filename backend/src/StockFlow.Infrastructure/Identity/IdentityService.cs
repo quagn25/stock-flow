@@ -213,4 +213,10 @@ public class IdentityService : IIdentityService
 
         return (newUserDto, true);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetUserIdsInRoleAsync(string roleName)
+    {
+        var users = await _userManager.GetUsersInRoleAsync(roleName);
+        return users.Select(u => u.Id).ToList();
+    }
 }
