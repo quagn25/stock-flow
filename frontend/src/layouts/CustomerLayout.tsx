@@ -4,6 +4,7 @@ import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { logout } from '../features/auth/authSlice';
 import { useLogoutMutation } from '../features/auth/authApi';
+import NotificationBell from '../components/NotificationBell';
 
 const { Header, Content, Footer } = Layout;
 
@@ -37,7 +38,8 @@ const CustomerLayout: React.FC = () => {
           <Menu.Item key="4"><Link to="/profile">Profile</Link></Menu.Item>
           <Menu.Item key="5"><Link to="/addresses">Address Book</Link></Menu.Item>
         </Menu>
-        <div>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <NotificationBell />
           <span style={{ marginRight: 16 }}>Hello, {user?.fullName}</span>
           <Button onClick={handleLogout}>Logout</Button>
         </div>

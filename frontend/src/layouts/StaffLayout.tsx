@@ -4,6 +4,7 @@ import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { logout } from '../features/auth/authSlice';
 import { useLogoutMutation } from '../features/auth/authApi';
+import NotificationBell from '../components/NotificationBell';
 
 const { Header, Sider, Content } = Layout;
 
@@ -42,6 +43,7 @@ const StaffLayout: React.FC = () => {
       </Sider>
       <Layout>
         <Header style={{ background: '#fff', padding: '0 24px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', borderBottom: '1px solid #f0f0f0' }}>
+          <NotificationBell />
           <span style={{ marginRight: 16 }}>Hello, {user?.fullName}</span>
           <Button onClick={handleLogout}>Logout</Button>
         </Header>
