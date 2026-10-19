@@ -1,0 +1,68 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using StockFlow.Application.Features.Reports.DTOs;
+using StockFlow.Application.Features.Reports.Services;
+
+namespace StockFlow.API.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
+public class ReportsController : ControllerBase
+{
+    private readonly IReportService _reportService;
+
+    public ReportsController(IReportService reportService)
+    {
+        _reportService = reportService;
+    }
+
+    [HttpGet("revenue")]
+    public async Task<IActionResult> GetRevenue([FromQuery] ReportDateRangeQuery query, CancellationToken ct)
+    {
+        var result = await _reportService.GetRevenueReportAsync(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("sales-overview")]
+    public async Task<IActionResult> GetSalesOverview([FromQuery] ReportDateRangeQuery query, CancellationToken ct)
+    {
+        var result = await _reportService.GetSalesOverviewAsync(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("top-products")]
+    public async Task<IActionResult> GetTopProducts([FromQuery] ReportDateRangeQuery query, [FromQuery] int top = 10, CancellationToken ct = default)
+    {
+        var result = await _reportService.GetTopProductsAsync(query, top, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("inventory-status")]
+    public async Task<IActionResult> GetInventoryStatus(CancellationToken ct)
+    {
+        var result = await _reportService.GetInventoryReportAsync(ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("purchase-summary")]
+    public async Task<IActionResult> GetPurchaseSummary([FromQuery] ReportDateRangeQuery query, CancellationToken ct)
+    {
+        var result = await _reportService.GetPurchaseSummaryAsync(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("payment-breakdown")]
+    public async Task<IActionResult> GetPaymentBreakdown([FromQuery] ReportDateRangeQuery query, CancellationToken ct)
+    {
+        var result = await _reportService.GetPaymentBreakdownAsync(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("customer-insights")]
+    public async Task<IActionResult> GetCustomerInsights([FromQuery] ReportDateRangeQuery query, [FromQuery] int top = 10, CancellationToken ct = default)
+    {
+        var result = await _reportService.GetCustomerInsightsAsync(query, top, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+}
