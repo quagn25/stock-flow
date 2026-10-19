@@ -1,5 +1,6 @@
 using MediatR;
 using StockFlow.Application.Abstractions.Persistence;
+using StockFlow.Application.Features.Inventory.Events;
 using StockFlow.Application.Features.Orders.Events;
 using StockFlow.Domain.Entities;
 using StockFlow.Domain.Enums;
@@ -12,13 +13,16 @@ public class OrderConfirmedEventHandler : INotificationHandler<OrderConfirmedEve
 {
     private readonly IRepository<DomainInventory, int> _inventoryRepository;
     private readonly IRepository<InventoryTransaction, long> _inventoryTransactionRepository;
+    private readonly IMediator? _mediator;
 
     public OrderConfirmedEventHandler(
         IRepository<DomainInventory, int> inventoryRepository,
-        IRepository<InventoryTransaction, long> inventoryTransactionRepository)
+        IRepository<InventoryTransaction, long> inventoryTransactionRepository,
+        IMediator? mediator = null)
     {
         _inventoryRepository = inventoryRepository;
         _inventoryTransactionRepository = inventoryTransactionRepository;
+        _mediator = mediator;
     }
 
     public async Task Handle(OrderConfirmedEvent notification, CancellationToken cancellationToken)
@@ -54,6 +58,15 @@ public class OrderConfirmedEventHandler : INotificationHandler<OrderConfirmedEve
                 note: $"Xuất kho bán hàng cho đơn {order.OrderCode}"
             );
             await _inventoryTransactionRepository.AddAsync(transaction);
+
+            if (inventory.Quantity <= inventory.MinimumStock && _mediator != null)
+            {
+                await _mediator.Publish(new LowStockAlertEvent(
+                    item.ProductId,
+                    inventory.Product?.Name ?? $"Sản phẩm #{item.ProductId}",
+                    inventory.Quantity,
+                    inventory.MinimumStock), cancellationToken);
+            }
         }
     }
 }

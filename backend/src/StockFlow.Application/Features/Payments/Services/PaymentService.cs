@@ -202,6 +202,11 @@ public class PaymentService : IPaymentService
         await _paymentRepository.AddEventAsync(paymentEvent);
         await _unitOfWork.SaveChangesAsync();
 
+        if (_mediator != null)
+        {
+            await _mediator.Publish(new PaymentFailedEvent(payment.OrderId, payment.Id, payment.Amount, request.Reason.Trim(), adminUserId));
+        }
+
         return _mapper.Map<PaymentDto>(payment);
     }
 
@@ -358,9 +363,17 @@ public class PaymentService : IPaymentService
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        if (webhookResult.IsSuccess && _mediator != null)
+        if (_mediator != null)
         {
-            await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, null), ct);
+            if (webhookResult.IsSuccess)
+            {
+                await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, null), ct);
+            }
+            else
+            {
+                var failureReason = webhookResult.ErrorMessage ?? "Thanh toán qua cổng bị từ chối hoặc thất bại.";
+                await _mediator.Publish(new PaymentFailedEvent(payment.OrderId, payment.Id, payment.Amount, failureReason, null), ct);
+            }
         }
 
         return _mapper.Map<PaymentDto>(payment);

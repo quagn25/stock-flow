@@ -196,9 +196,11 @@ namespace StockFlow.Application.Features.Orders.Services
                         break;
                     case OrderStatus.Shipped:
                         order.Ship();
+                        await _mediator.Publish(new OrderShippedEvent(order, currentUserId));
                         break;
                     case OrderStatus.Completed:
                         order.Complete();
+                        await _mediator.Publish(new OrderCompletedEvent(order, currentUserId));
                         break;
                     case OrderStatus.Cancelled:
                         order.Cancel();

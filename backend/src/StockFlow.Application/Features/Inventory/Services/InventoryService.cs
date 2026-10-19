@@ -1,6 +1,8 @@
+using MediatR;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
 using StockFlow.Application.Features.Inventory.DTOs;
+using StockFlow.Application.Features.Inventory.Events;
 using StockFlow.Domain.Entities;
 using StockFlow.Domain.Enums;
 using StockFlow.Domain.Exceptions;
@@ -12,11 +14,16 @@ public class InventoryService : IInventoryService
 {
     private readonly IInventoryRepository _inventoryRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IMediator? _mediator;
 
-    public InventoryService(IInventoryRepository inventoryRepository, IUnitOfWork unitOfWork)
+    public InventoryService(
+        IInventoryRepository inventoryRepository,
+        IUnitOfWork unitOfWork,
+        IMediator? mediator = null)
     {
         _inventoryRepository = inventoryRepository;
         _unitOfWork = unitOfWork;
+        _mediator = mediator;
     }
 
     public Task<PagedList<InventoryDto>> GetListAsync(InventoryListQuery query, CancellationToken cancellationToken = default)
@@ -105,6 +112,11 @@ public class InventoryService : IInventoryService
 
         await _inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (request.QuantityChange < 0)
+        {
+            await CheckLowStockAsync(inventory, cancellationToken);
+        }
     }
 
     public async Task ManualIssueAsync(Guid userId, ManualIssueRequest request, CancellationToken cancellationToken = default)
@@ -129,6 +141,8 @@ public class InventoryService : IInventoryService
 
         await _inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await CheckLowStockAsync(inventory, cancellationToken);
     }
 
     public async Task StocktakeAsync(Guid userId, StocktakeRequest request, CancellationToken cancellationToken = default)
@@ -173,5 +187,19 @@ public class InventoryService : IInventoryService
 
         await _inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (quantityChange < 0)
+        {
+            await CheckLowStockAsync(inventory, cancellationToken);
+        }
+    }
+
+    private async Task CheckLowStockAsync(DomainInventory inventory, CancellationToken ct)
+    {
+        if (_mediator != null && inventory.Quantity <= inventory.MinimumStock)
+        {
+            var productName = inventory.Product?.Name ?? $"Sản phẩm #{inventory.ProductId}";
+            await _mediator.Publish(new LowStockAlertEvent(inventory.ProductId, productName, inventory.Quantity, inventory.MinimumStock), ct);
+        }
     }
 }
