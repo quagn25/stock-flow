@@ -1,118 +1,305 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { useAppSelector } from './store/hooks';
 
-// Pages
-import Login from './pages/Auth/Login';
-import Register from './pages/Auth/Register';
-import ForgotPassword from './pages/Auth/ForgotPassword';
-import ResetPassword from './pages/Auth/ResetPassword';
-import Forbidden from './pages/Error/Forbidden';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import CategoryManagementPage from './pages/admin/CategoryManagementPage';
-import StaffDashboard from './pages/staff/StaffDashboard';
-import CustomerDashboard from './pages/customer/CustomerDashboard';
-import CustomerProfilePage from './pages/customer/CustomerProfilePage';
-import CustomerAddressPage from './pages/customer/CustomerAddressPage';
-import ProductManagementPage from './pages/admin/ProductManagementPage';
-import CustomerManagementPage from './pages/admin/CustomerManagementPage';
-import CustomerDetailPage from './pages/admin/CustomerDetailPage';
+// Error Boundary & Skeleton Loaders
+import {
+  ChunkErrorBoundary,
+  PageSkeleton,
+  DashboardSkeleton,
+  TablePageSkeleton,
+  DetailPageSkeleton,
+  AuthPageSkeleton,
+} from './components/common';
 
-import SupplierManagementPage from './pages/admin/SupplierManagementPage';
-import PurchaseOrderManagementPage from './pages/admin/PurchaseOrderManagementPage';
-import OrderManagementPage from './pages/admin/OrderManagementPage';
-import PaymentManagementPage from './pages/admin/PaymentManagementPage';
-import { InventoryManagementPage } from './pages/shared/InventoryManagementPage';
-import ReportsPage from './pages/admin/ReportsPage';
-
-// Layouts
+// Layouts (giữ sync để khung app hiển thị ngay lập tức không bị giật)
 import AdminLayout from './layouts/AdminLayout';
 import StaffLayout from './layouts/StaffLayout';
 import CustomerLayout from './layouts/CustomerLayout';
 
-// Routes Guard
+// Route Guards
 import RoleProtectedRoute from './routes/RoleProtectedRoute';
 
-// 1. PublicRoute: Chỉ cho phép người CHƯA đăng nhập truy cập (Login, Register...)
+// 1. Auth Feature Pages (Lazy Loaded)
+const Login = lazy(() => import('./features/auth/pages/LoginPage'));
+const Register = lazy(() => import('./features/auth/pages/RegisterPage'));
+const ForgotPassword = lazy(() => import('./features/auth/pages/ForgotPasswordPage'));
+const ResetPassword = lazy(() => import('./features/auth/pages/ResetPasswordPage'));
+
+// 2. Dashboard Feature Pages (Lazy Loaded)
+const AdminDashboard = lazy(() => import('./features/dashboard/pages/AdminDashboard'));
+const StaffDashboard = lazy(() => import('./features/dashboard/pages/StaffDashboard'));
+const CustomerDashboard = lazy(() => import('./features/dashboard/pages/CustomerDashboard'));
+
+// 3. Domain Management Pages (Lazy Loaded)
+const CategoryManagementPage = lazy(() => import('./features/categories/pages/CategoryManagementPage'));
+const ProductManagementPage = lazy(() => import('./features/products/pages/ProductManagementPage'));
+const SupplierManagementPage = lazy(() => import('./features/suppliers/pages/SupplierManagementPage'));
+const PurchaseOrderManagementPage = lazy(() => import('./features/purchaseOrders/pages/PurchaseOrderManagementPage'));
+const OrderManagementPage = lazy(() => import('./features/orders/pages/OrderManagementPage'));
+const PaymentManagementPage = lazy(() => import('./features/payments/pages/PaymentManagementPage'));
+const InventoryManagementPage = lazy(() => import('./features/inventory/pages/InventoryManagementPage'));
+const CustomerManagementPage = lazy(() => import('./features/customers/pages/CustomerManagementPage'));
+const CustomerDetailPage = lazy(() => import('./features/customers/pages/CustomerDetailPage'));
+const CustomerProfilePage = lazy(() => import('./features/customers/pages/CustomerProfilePage'));
+const CustomerAddressPage = lazy(() => import('./features/customers/pages/CustomerAddressPage'));
+const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage'));
+
+// 4. Common Error Pages
+const Forbidden = lazy(() => import('./components/common/Forbidden'));
+
+// PublicRoute: Chỉ cho phép người CHƯA đăng nhập truy cập (Login, Register...)
 const PublicRoute = () => {
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
 
   if (isAuthenticated) {
     if (user?.roles?.includes('Admin')) return <Navigate to="/admin" replace />;
     if (user?.roles?.includes('Staff')) return <Navigate to="/staff" replace />;
-    return <Navigate to="/" replace />; // Đẩy về trang chủ Customer
+    return <Navigate to="/" replace />;
   }
 
   return <Outlet />;
 };
 
-// 2. RootGuard: Xử lý trang chủ "/"
+// RootGuard: Xử lý trang chủ "/"
 const RootGuard = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  // Đã login thành công thì ai cũng được xem trang chủ Storefront.
-  // (Lưu ý: Ngay sau khi login, PublicRoute đã tự đẩy Admin/Staff về Dashboard của họ rồi. 
-  // Code ở đây chỉ chạy nếu họ chủ động gõ url "/" hoặc click link về Trang chủ)
   return <CustomerLayout />;
 };
 
 function App() {
   return (
-    <Routes>
-      {/* 1. Các trang Public (Chưa đăng nhập) */}
-      <Route element={<PublicRoute />}>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-      </Route>
-
-      {/* 2. Trang lỗi chung */}
-      <Route path="/403" element={<Forbidden />} />
-
-      {/* 3. Các trang dành cho Admin */}
-      <Route element={<RoleProtectedRoute allowedRoles={['Admin']} />}>
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="categories" element={<CategoryManagementPage />} />
-          <Route path="products" element={<ProductManagementPage />} />
-          <Route path="suppliers" element={<SupplierManagementPage />} />
-          <Route path="purchase-orders" element={<PurchaseOrderManagementPage />} />
-          <Route path="customers" element={<CustomerManagementPage />} />
-          <Route path="customers/:id" element={<CustomerDetailPage />} />
-          <Route path="orders" element={<OrderManagementPage />} />
-          <Route path="payments" element={<PaymentManagementPage />} />
-          <Route path="inventory" element={<InventoryManagementPage />} />
-          <Route path="reports" element={<ReportsPage />} />
-          {/* Thêm các route admin khác ở đây */}
+    <ChunkErrorBoundary>
+      <Routes>
+        {/* 1. Các trang Public (Chưa đăng nhập) bọc trong AuthPageSkeleton */}
+        <Route element={<PublicRoute />}>
+          <Route
+            path="/login"
+            element={
+              <Suspense fallback={<AuthPageSkeleton />}>
+                <Login />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <Suspense fallback={<AuthPageSkeleton />}>
+                <Register />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <Suspense fallback={<AuthPageSkeleton />}>
+                <ForgotPassword />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <Suspense fallback={<AuthPageSkeleton />}>
+                <ResetPassword />
+              </Suspense>
+            }
+          />
         </Route>
-      </Route>
 
-      {/* 4. Các trang dành cho Staff */}
-      <Route element={<RoleProtectedRoute allowedRoles={['Staff']} />}>
-        <Route path="/staff" element={<StaffLayout />}>
-          <Route index element={<StaffDashboard />} />
-          <Route path="categories" element={<CategoryManagementPage />} />
-          <Route path="products" element={<ProductManagementPage />} />
-          <Route path="suppliers" element={<SupplierManagementPage />} />
-          <Route path="purchase-orders" element={<PurchaseOrderManagementPage />} />
-          <Route path="inventory" element={<InventoryManagementPage />} />
-          {/* Thêm các route staff khác ở đây */}
+        {/* 2. Trang lỗi phân quyền 403 */}
+        <Route
+          path="/403"
+          element={
+            <Suspense fallback={<PageSkeleton type="generic" />}>
+              <Forbidden />
+            </Suspense>
+          }
+        />
+
+        {/* 3. Phân hệ Admin Console */}
+        <Route element={<RoleProtectedRoute allowedRoles={['Admin']} />}>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route
+              index
+              element={
+                <Suspense fallback={<DashboardSkeleton />}>
+                  <AdminDashboard />
+                </Suspense>
+              }
+            />
+            <Route
+              path="categories"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <CategoryManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="products"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <ProductManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="suppliers"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <SupplierManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="purchase-orders"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <PurchaseOrderManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="customers"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <CustomerManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="customers/:id"
+              element={
+                <Suspense fallback={<DetailPageSkeleton />}>
+                  <CustomerDetailPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="orders"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <OrderManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="payments"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <PaymentManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="inventory"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <InventoryManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="reports"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <ReportsPage />
+                </Suspense>
+              }
+            />
+          </Route>
         </Route>
-      </Route>
 
-      {/* 5. Trang chủ gốc "/" (Dành cho Customer, tự động điều hướng Admin/Staff) */}
-      <Route path="/" element={<RootGuard />}>
-        <Route index element={<CustomerDashboard />} />
-        <Route path="profile" element={<CustomerProfilePage />} />
-        <Route path="addresses" element={<CustomerAddressPage />} />
-        {/* Thêm các route customer khác ở đây */}
-      </Route>
+        {/* 4. Phân hệ Staff Console */}
+        <Route element={<RoleProtectedRoute allowedRoles={['Staff']} />}>
+          <Route path="/staff" element={<StaffLayout />}>
+            <Route
+              index
+              element={
+                <Suspense fallback={<DashboardSkeleton />}>
+                  <StaffDashboard />
+                </Suspense>
+              }
+            />
+            <Route
+              path="categories"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <CategoryManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="products"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <ProductManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="suppliers"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <SupplierManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="purchase-orders"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <PurchaseOrderManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="inventory"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <InventoryManagementPage />
+                </Suspense>
+              }
+            />
+          </Route>
+        </Route>
 
-      {/* 6. Default Route (Fallback) */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* 5. Phân hệ Khách hàng / Storefront */}
+        <Route path="/" element={<RootGuard />}>
+          <Route
+            index
+            element={
+              <Suspense fallback={<DashboardSkeleton />}>
+                <CustomerDashboard />
+              </Suspense>
+            }
+          />
+          <Route
+            path="profile"
+            element={
+              <Suspense fallback={<DetailPageSkeleton />}>
+                <CustomerProfilePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="addresses"
+            element={
+              <Suspense fallback={<DetailPageSkeleton />}>
+                <CustomerAddressPage />
+              </Suspense>
+            }
+          />
+        </Route>
+
+        {/* 6. Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </ChunkErrorBoundary>
   );
 }
 
