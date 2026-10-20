@@ -1,7 +1,12 @@
+
 using AutoMapper;
+
 using FluentValidation;
+
 using MediatR;
+
 using Microsoft.Extensions.Logging;
+
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
 using StockFlow.Application.Features.Payments.DTOs;
