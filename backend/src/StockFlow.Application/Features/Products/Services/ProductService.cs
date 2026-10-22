@@ -52,7 +52,10 @@ public class ProductService(
             sellingPrice: request.SellingPrice,
             costPrice: request.CostPrice,
             categoryId: request.CategoryId,
-            description: request.Description
+            description: request.Description,
+            imageUrl: request.ImageUrl,
+            unit: request.Unit,
+            barcode: request.Barcode
         );
 
         await productRepository.AddAsync(product, cancellationToken);
@@ -63,7 +66,8 @@ public class ProductService(
             product.Id, product.SKU, product.Name, product.Description,
             product.SellingPrice, product.CostPrice, product.IsActive,
             product.CategoryId, category.Name,
-            product.CreatedAt, product.UpdatedAt);
+            product.CreatedAt, product.UpdatedAt,
+            product.ImageUrl, product.Unit, product.Barcode);
     }
 
     public async Task<Result> UpdateProductAsync(int id, UpdateProductRequest request, CancellationToken cancellationToken = default)
@@ -85,7 +89,10 @@ public class ProductService(
             sellingPrice: request.SellingPrice,
             costPrice: request.CostPrice,
             categoryId: request.CategoryId,
-            description: request.Description
+            description: request.Description,
+            imageUrl: request.ImageUrl,
+            unit: request.Unit,
+            barcode: request.Barcode
         );
 
         productRepository.Update(product);
@@ -124,5 +131,6 @@ public class ProductService(
             product.Id, product.SKU, product.Name, product.Description,
             product.SellingPrice, product.CostPrice, product.IsActive,
             product.CategoryId, product.Category?.Name ?? string.Empty,
-            product.CreatedAt, product.UpdatedAt);
+            product.CreatedAt, product.UpdatedAt,
+            product.ImageUrl, product.Unit, product.Barcode);
 }
