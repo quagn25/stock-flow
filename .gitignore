@@ -498,3 +498,5 @@ appsettings.Development.json
 .agents/*
 AGENTS.md
 .vscodecsdt/*
+
+screenshots/*

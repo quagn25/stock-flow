@@ -37,6 +37,7 @@ const ProductManagementPage = lazy(() => import('./features/products/pages/Produ
 const SupplierManagementPage = lazy(() => import('./features/suppliers/pages/SupplierManagementPage'));
 const PurchaseOrderManagementPage = lazy(() => import('./features/purchaseOrders/pages/PurchaseOrderManagementPage'));
 const OrderManagementPage = lazy(() => import('./features/orders/pages/OrderManagementPage'));
+const CustomerOrdersPage = lazy(() => import('./features/orders/pages/CustomerOrdersPage'));
 const PaymentManagementPage = lazy(() => import('./features/payments/pages/PaymentManagementPage'));
 const InventoryManagementPage = lazy(() => import('./features/inventory/pages/InventoryManagementPage'));
 const CustomerManagementPage = lazy(() => import('./features/customers/pages/CustomerManagementPage'));
@@ -275,6 +276,14 @@ function App() {
             element={
               <Suspense fallback={<DashboardSkeleton />}>
                 <CustomerDashboard />
+              </Suspense>
+            }
+          />
+          <Route
+            path="orders"
+            element={
+              <Suspense fallback={<TablePageSkeleton />}>
+                <CustomerOrdersPage />
               </Suspense>
             }
           />
