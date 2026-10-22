@@ -5,7 +5,7 @@ export const productApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getProducts: builder.query<ProductDto[], ProductListQuery>({
       query: (params) => {
-        let url = '/api/Products';
+        let url = '/Products';
         const queryParts = [];
         if (params.search) queryParts.push(`search=${encodeURIComponent(params.search)}`);
         if (params.categoryId) queryParts.push(`categoryId=${params.categoryId}`);
@@ -19,12 +19,12 @@ export const productApi = api.injectEndpoints({
       providesTags: ['Product'],
     }),
     getProductById: builder.query<ProductDto, number>({
-      query: (id) => `/api/Products/${id}`,
+      query: (id) => `/Products/${id}`,
       providesTags: (_result, _error, id) => [{ type: 'Product', id }],
     }),
     createProduct: builder.mutation<ProductDto, CreateProductRequest>({
       query: (data) => ({
-        url: '/api/Products',
+        url: '/Products',
         method: 'POST',
         body: data,
       }),
@@ -32,7 +32,7 @@ export const productApi = api.injectEndpoints({
     }),
     updateProduct: builder.mutation<void, { id: number; data: UpdateProductRequest }>({
       query: ({ id, data }) => ({
-        url: `/api/Products/${id}`,
+        url: `/Products/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -43,7 +43,7 @@ export const productApi = api.injectEndpoints({
     }),
     toggleProductStatus: builder.mutation<void, number>({
       query: (id) => ({
-        url: `/api/Products/${id}/status`,
+        url: `/Products/${id}/status`,
         method: 'PATCH',
       }),
       invalidatesTags: (_result, _error, id) => [

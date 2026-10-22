@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using StockFlow.Domain.Entities;
+
 namespace StockFlow.Infrastructure.Persistence.Configurations;
 
 public class ProductConfiguration : IEntityTypeConfiguration<Product>
@@ -35,12 +36,23 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         builder.Property(x => x.IsActive)
             .IsRequired();
+
+        builder.Property(x => x.ImageUrl)
+            .HasMaxLength(1000);
+
+        builder.Property(x => x.Unit)
+            .HasMaxLength(50);
+
+        builder.Property(x => x.Barcode)
+            .HasMaxLength(50);
+
+        builder.HasIndex(x => x.Barcode)
+            .IsUnique(false);
+
         // Quan hệ 1-N với Category
         builder.HasOne(p => p.Category)
             .WithMany(c => c.Products)
             .HasForeignKey(p => p.CategoryId)
-            .OnDelete(DeleteBehavior.Restrict);        
-    
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
-

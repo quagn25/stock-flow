@@ -1,18 +1,24 @@
 :root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-serif: 'Playfair Display', serif;
-  --font-sans: 'Plus Jakarta Sans', sans-serif;
   
   --color-primary-dark: #032b20;
   --color-primary-light: #0D9468;
-  --color-bg-light: #F7F7F5;
+  --color-vegina-green: #22c55e;
+  --color-vegina-darkgreen: #15803d;
+  --color-bg-light: #F8FAFC;
   --color-bg-white: #FFFFFF;
-  --color-text-main: #111111;
-  --color-text-muted: #666666;
-  --color-border: #E2E2E0;
+  --color-text-main: #0F172A;
+  --color-text-muted: #64748B;
+  --color-border: #E2E8F0;
   
-  --color-surface-subtle: #F3F3F0;
-  --color-surface-hover: #F0F0ED;
-  --color-surface-success: #E6F4EA;
+  --color-surface-subtle: #F1F5F9;
+  --color-surface-hover: #F8FAFC;
+  --color-surface-success: #ECFDF5;
+}
+
+* {
+  font-family: var(--font-sans);
 }
 
 body {
@@ -22,6 +28,20 @@ body {
   color: var(--color-text-main);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Ensure Ant Design components use Inter font */
+.ant-typography,
+.ant-btn,
+.ant-card,
+.ant-menu,
+.ant-input,
+.ant-select,
+.ant-tag,
+.ant-badge,
+.ant-drawer,
+.ant-modal {
+  font-family: var(--font-sans) !important;
 }
 
 /* Ant Design Overrides for Minimalist Auth Theme */
@@ -77,3 +97,202 @@ body {
   margin-bottom: 40px;
   line-height: 1.5;
 }
+
+/* ==========================================================
+   Vegist Storefront Theme Styling
+   ========================================================== */
+.font-serif {
+  font-family: var(--font-serif) !important;
+}
+
+.font-sans {
+  font-family: var(--font-sans) !important;
+}
+
+.heading-serif-underline {
+  font-family: var(--font-serif);
+  font-style: italic;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+  text-decoration-color: #222222;
+}
+
+/* Marquee / Ticker animation */
+@keyframes vegist-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: vegist-marquee 35s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Slow spin for promo stamp */
+@keyframes vegist-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: vegist-spin 25s linear infinite;
+}
+
+/* Vegist Product Card Hover */
+.vegist-product-card {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  background-color: #ffffff;
+  border: 1px solid #f0eee6;
+}
+
+.vegist-product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.07);
+  border-color: #e5dfd3;
+}
+
+.vegist-category-card {
+  transition: all 0.25s ease;
+  background-color: #faf8f2;
+  border: 1px solid #f0ebd8;
+}
+
+.vegist-category-card:hover {
+  background-color: #ffffff;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.06);
+  border-color: #cb4b27;
+}
+
+/* Scroll-to-top floating button */
+.scroll-to-top-btn {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 2px solid #5b8e2b;
+  color: #5b8e2b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  z-index: 999;
+  transition: all 0.2s ease;
+}
+
+.scroll-to-top-btn:hover {
+  background-color: #5b8e2b;
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+/* ==========================================================
+   Micro-interactions & Organic Animations (Non-AI Feel)
+   ========================================================== */
+
+/* Cart Icon Bounce / Jiggle on Item Added */
+@keyframes cart-bounce {
+  0% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.38) rotate(-10deg);
+  }
+  40% {
+    transform: scale(1.22) rotate(8deg);
+  }
+  60% {
+    transform: scale(1.12) rotate(-4deg);
+  }
+  80% {
+    transform: scale(1.05) rotate(2deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.cart-bounce-effect {
+  animation: cart-bounce 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+}
+
+/* Float subtle for organic hero plates and badges */
+@keyframes float-subtle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(0.8deg);
+  }
+}
+
+.animate-float {
+  animation: float-subtle 5s ease-in-out infinite;
+}
+
+/* Pulse subtle for deal tags */
+@keyframes pulse-gentle {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.animate-pulse-gentle {
+  animation: pulse-gentle 2.5s ease-in-out infinite;
+}
+
+/* Button interactive active feedback */
+.btn-interactive {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-interactive:active {
+  transform: scale(0.95) !important;
+}
+
+/* Smooth zoom container for banners & cards */
+.banner-zoom-container {
+  overflow: hidden;
+}
+
+.banner-zoom-container img {
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.banner-zoom-container:hover img {
+  transform: scale(1.06);
+}
+
+.card-img-zoom {
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  will-change: transform;
+}
+
+.vegist-product-card:hover .card-img-zoom {
+  transform: scale(1.09);
+}
+
+

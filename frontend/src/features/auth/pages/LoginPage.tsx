@@ -6,7 +6,10 @@ import { useAppDispatch } from '../../../store/hooks';
 import { setCredentials } from '../authSlice';
 import { useNavigate, Link } from 'react-router-dom';
 import type { LoginRequest } from '../types';
-import { ArrowRightOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, MailOutlined, LockOutlined } from '@ant-design/icons';
+import AuthLayout from '../../../layouts/AuthLayout';
+import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
+import { useTheme } from '../../../context/ThemeContext';
 
 export const LoginPage: React.FC = () => {
   const [form] = Form.useForm();
@@ -14,6 +17,7 @@ export const LoginPage: React.FC = () => {
   const [googleLogin, { isLoading: isGoogleLoading }] = useGoogleLoginMutation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { isDark } = useTheme();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const onFinish = async (values: LoginRequest) => {
@@ -61,129 +65,172 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      display: 'flex', 
-      flexDirection: 'column', 
-      alignItems: 'center', 
-      justifyContent: 'center', 
-      backgroundColor: '#F8F9FA', 
-      backgroundImage: 'radial-gradient(#E2E8F0 1px, transparent 0)',
-      backgroundSize: '24px 24px',
-      padding: '24px', 
-      fontFamily: 'var(--font-sans)' 
-    }}>
-      
-      {/* Header outside card */}
-      <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
-          <div style={{ width: '32px', height: '32px', backgroundColor: '#032B20', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M2 12L12 17L22 12M2 7L12 12L22 7M12 2L2 7L12 12L22 7L12 2Z" stroke="#0D9468" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </div>
-          <span style={{ fontSize: '24px', fontWeight: 800, color: '#111', letterSpacing: '-0.5px' }}>StockFlow<span style={{ color: '#0D9468' }}>.</span></span>
-        </div>
-        <div style={{ fontSize: '11px', fontWeight: 700, color: '#9CA3AF', letterSpacing: '2px' }}>SUPPLY OPERATING SYSTEM</div>
-      </div>
+    <AuthLayout
+      titlePrefix="Đăng nhập"
+      serifSuffix="tài khoản"
+      subtitle="Đăng nhập để theo dõi đơn hàng và tận hưởng ưu đãi dành riêng cho bạn."
+      heroQuote="Tươi ngon từ nông trại, vẹn tròn từng bữa cơm."
+      heroSubtitle="Gia nhập cùng hàng ngàn khách hàng tin chọn nông sản và thực phẩm hữu cơ Vegist mỗi ngày."
+      heroImage="https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80"
+    >
+      {errorMsg && (
+        <Alert
+          message={errorMsg}
+          type="error"
+          showIcon
+          style={{
+            marginBottom: 20,
+            borderRadius: 10,
+            border: '1px solid #fecaca',
+            backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+          }}
+        />
+      )}
 
-      {/* Card */}
-      <div style={{ backgroundColor: '#FFFFFF', width: '100%', maxWidth: '440px', borderRadius: '24px', padding: '40px 32px', boxShadow: '0 10px 40px rgba(0,0,0,0.04)' }}>
-        
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ color: '#0D9468', fontSize: '11px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '8px' }}>Chào mừng trở lại</div>
-          <h2 style={{ fontSize: '28px', fontWeight: 700, color: '#111', margin: '0 0 8px 0', letterSpacing: '-0.5px' }}>Đăng nhập tài khoản</h2>
-          <p style={{ color: '#6B7280', fontSize: '14px', margin: 0 }}>Truy cập không gian làm việc an toàn của doanh nghiệp bạn.</p>
-        </div>
-
-        {errorMsg && (
-          <Alert message={errorMsg} type="error" showIcon style={{ marginBottom: 24, borderRadius: '8px' }} />
-        )}
-
-        <Form
-          form={form}
-          name="login_form"
-          layout="vertical"
-          onFinish={onFinish}
-          requiredMark={false}
-          size="large"
-          className="new-login-form"
+      <Form
+        form={form}
+        name="login_form"
+        layout="vertical"
+        onFinish={onFinish}
+        requiredMark={false}
+        size="large"
+      >
+        <Form.Item
+          label={
+            <span style={{ fontWeight: 700, fontSize: 11.5, color: isDark ? '#cbd5e1' : '#444444', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Email hoặc Số điện thoại
+            </span>
+          }
+          name="email"
+          rules={[{ required: true, message: 'Vui lòng nhập email hoặc số điện thoại!' }]}
+          style={{ marginBottom: 18 }}
         >
-          <Form.Item
-            label={<span style={{ fontWeight: 700, fontSize: '11px', color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Email hoặc Số điện thoại</span>}
-            name="email"
-            rules={[{ required: true, message: 'Vui lòng nhập email hoặc số điện thoại!' }]}
-            style={{ marginBottom: '20px' }}
+          <Input
+            placeholder="ban@example.com hoặc 0912..."
+            prefix={<MailOutlined style={{ color: STOREFRONT_COLORS.textMuted, marginRight: 6 }} />}
+            style={{
+              height: 46,
+              borderRadius: 10,
+              fontSize: 14,
+              borderColor: isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight,
+              backgroundColor: isDark ? '#0f172a' : '#ffffff',
+              color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
+            }}
+          />
+        </Form.Item>
+
+        <Form.Item
+          label={
+            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+              <span style={{ fontWeight: 700, fontSize: 11.5, color: isDark ? '#cbd5e1' : '#444444', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Mật khẩu
+              </span>
+              <Link
+                to="/forgot-password"
+                style={{
+                  color: STOREFRONT_COLORS.primary,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                }}
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
+          }
+          name="password"
+          rules={[{ required: true, message: 'Vui lòng nhập mật khẩu!' }]}
+          style={{ marginBottom: 14 }}
+        >
+          <Input.Password
+            placeholder="••••••••••••"
+            prefix={<LockOutlined style={{ color: STOREFRONT_COLORS.textMuted, marginRight: 6 }} />}
+            style={{
+              height: 46,
+              borderRadius: 10,
+              fontSize: 14,
+              borderColor: isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight,
+              backgroundColor: isDark ? '#0f172a' : '#ffffff',
+              color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
+            }}
+          />
+        </Form.Item>
+
+        <Form.Item name="rememberMe" valuePropName="checked" style={{ marginBottom: 22 }}>
+          <Checkbox style={{ color: isDark ? '#94a3b8' : '#555555', fontSize: 13, fontWeight: 500 }}>
+            Ghi nhớ đăng nhập trên thiết bị này (30 ngày)
+          </Checkbox>
+        </Form.Item>
+
+        <Form.Item style={{ marginBottom: 16 }}>
+          <Button
+            type="primary"
+            htmlType="submit"
+            loading={isLoading || isGoogleLoading}
+            block
+            style={{
+              height: 48,
+              borderRadius: 25,
+              backgroundColor: STOREFRONT_COLORS.primary,
+              borderColor: STOREFRONT_COLORS.primary,
+              color: '#ffffff',
+              fontSize: 14,
+              fontWeight: 800,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              boxShadow: '0 4px 14px rgba(203, 75, 39, 0.25)',
+              transition: 'background-color 0.2s ease',
+            }}
           >
-            <Input 
-              placeholder="name@company.com hoặc 0912..." 
-              suffix={<span style={{ color: '#9CA3AF', fontSize: '16px', fontWeight: 500 }}>@</span>}
-              style={{ height: '48px', borderRadius: '10px', fontSize: '14px' }}
-            />
-          </Form.Item>
+            ĐĂNG NHẬP NGAY <ArrowRightOutlined />
+          </Button>
+        </Form.Item>
 
-          <Form.Item
-            label={
-              <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                <span style={{ fontWeight: 700, fontSize: '11px', color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Mật khẩu</span>
-                <Link to="/forgot-password" style={{ color: '#0D9468', fontSize: '12px', fontWeight: 600 }}>Quên mật khẩu?</Link>
-              </div>
-            }
-            name="password"
-            rules={[{ required: true, message: 'Vui lòng nhập mật khẩu!' }]}
-            style={{ marginBottom: '16px' }}
-          >
-            <Input.Password 
-              placeholder="••••••••••••" 
-              style={{ height: '48px', borderRadius: '10px', fontSize: '14px' }}
-            />
-          </Form.Item>
+        {/* Divider */}
+        <div style={{ display: 'flex', alignItems: 'center', margin: '20px 0', gap: 12 }}>
+          <div style={{ flex: 1, height: 1, backgroundColor: isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight }} />
+          <span style={{ fontSize: 11, color: isDark ? '#64748b' : '#9ca3af', fontWeight: 800, letterSpacing: '0.06em' }}>
+            HOẶC TIẾP TỤC VỚI
+          </span>
+          <div style={{ flex: 1, height: 1, backgroundColor: isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight }} />
+        </div>
 
-          <Form.Item name="rememberMe" valuePropName="checked" style={{ marginBottom: '24px' }}>
-            <Checkbox style={{ color: '#4B5563', fontSize: '13px', fontWeight: 500 }}>
-              Ghi nhớ đăng nhập trên thiết bị này (30 ngày)
-            </Checkbox>
-          </Form.Item>
+        {/* Google OAuth Login */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 24 }}>
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => {
+              setErrorMsg('Đăng nhập Google thất bại hoặc bạn đã đóng cửa sổ đăng nhập.');
+            }}
+            theme={isDark ? 'filled_black' : 'outline'}
+            size="large"
+            width="380"
+            text="signin_with"
+            shape="pill"
+          />
+        </div>
 
-          <Form.Item style={{ marginBottom: '16px' }}>
-            <Button 
-              type="primary" 
-              htmlType="submit" 
-              loading={isLoading || isGoogleLoading} 
-              block 
-              style={{ height: '52px', borderRadius: '12px', backgroundColor: '#0B1121', color: '#FFF', fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: 'none', boxShadow: 'none' }}
-            >
-              Đăng nhập vào hệ thống <ArrowRightOutlined />
-            </Button>
-          </Form.Item>
-
-          <div style={{ display: 'flex', alignItems: 'center', margin: '20px 0', gap: '12px' }}>
-            <div style={{ flex: 1, height: '1px', backgroundColor: '#E5E7EB' }} />
-            <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 700, letterSpacing: '0.5px' }}>HOẶC TIẾP TỤC VỚI</span>
-            <div style={{ flex: 1, height: '1px', backgroundColor: '#E5E7EB' }} />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={() => {
-                setErrorMsg('Đăng nhập Google thất bại hoặc bạn đã đóng cửa sổ đăng nhập.');
-              }}
-              theme="outline"
-              size="large"
-              width="376"
-              text="signin_with"
-              shape="rectangular"
-            />
-          </div>
-
-          <div style={{ textAlign: 'center', fontSize: '13px', color: '#6B7280', paddingTop: '20px', borderTop: '1px solid #F3F4F6' }}>
-            Doanh nghiệp bạn chưa có tài khoản?{' '}
-            <Link to="/register" style={{ color: '#0D9468', fontWeight: 600 }}>Đăng ký ngay</Link>
-          </div>
-        </Form>
-      </div>
-    </div>
+        {/* Link to Register */}
+        <div
+          style={{
+            textAlign: 'center',
+            fontSize: 13.5,
+            color: isDark ? '#94a3b8' : '#666666',
+            paddingTop: 18,
+            borderTop: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
+          }}
+        >
+          Bạn chưa có tài khoản?{' '}
+          <Link to="/register" style={{ color: STOREFRONT_COLORS.primary, fontWeight: 800, textDecoration: 'none' }}>
+            Đăng ký ngay
+          </Link>
+        </div>
+      </Form>
+    </AuthLayout>
   );
 };
 

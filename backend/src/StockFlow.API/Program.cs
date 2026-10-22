@@ -1,8 +1,14 @@
+using Microsoft.EntityFrameworkCore;
+
 using Serilog;
 
 using StockFlow.API.Extensions;
 using StockFlow.Application;
 using StockFlow.Infrastructure;
+using StockFlow.Infrastructure.Persistence;
+using StockFlow.Infrastructure.Persistence.Seed;
+
+using static StockFlow.Infrastructure.Persistence.Seed.ProductSeeder;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -13,7 +19,6 @@ try
     Log.Information("Starting StockFlow API...");
 
     var builder = WebApplication.CreateBuilder(args);
-
 
     builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
     if (builder.Environment.IsDevelopment())
@@ -40,8 +45,19 @@ try
     using (var scope = app.Services.CreateScope())
     {
         var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<StockFlow.Infrastructure.Identity.Role>>();
+        await RoleSeeder.SeedRolesAsync(roleManager);
 
-        await StockFlow.Infrastructure.Persistence.Seed.RoleSeeder.SeedRolesAsync(roleManager);
+        // Chỉ nạp dữ liệu mẫu khi có cờ --seed truyền từ dòng lệnh (Chạy 1 lần duy nhất)
+        if (args.Contains("--seed"))
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Log.Information(">>> [Seed Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
+            await dbContext.Database.MigrateAsync();
+
+            Log.Information(">>> [Seed Mode] Đang nạp danh mục và 36 sản phẩm mẫu...");
+            await ProductSeeder.SeedProductsAsync(dbContext);
+            Log.Information(">>> [Seed Mode] Hoàn tất nạp dữ liệu vào Database!");
+        }
     }
 
     if (app.Environment.IsDevelopment())

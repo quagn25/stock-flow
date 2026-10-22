@@ -51,7 +51,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           token: {
             colorPrimary: '#10b981',
             borderRadius: 8,
-            fontFamily: "var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)",
+            fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
             colorBgContainer: isDark ? '#111827' : '#ffffff',
             colorBgLayout: isDark ? '#090d16' : '#f8fafc',
             colorBorder: isDark ? '#1f2937' : '#e2e8f0',

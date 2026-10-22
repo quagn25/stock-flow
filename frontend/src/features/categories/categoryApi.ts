@@ -4,16 +4,16 @@ import type { CategoryDto, CreateCategoryRequest, UpdateCategoryRequest } from '
 export const categoryApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getCategories: builder.query<CategoryDto[], void>({
-      query: () => '/api/Categories',
+      query: () => '/Categories',
       providesTags: ['Category'],
     }),
     getCategoryById: builder.query<CategoryDto, number>({
-      query: (id) => `/api/Categories/${id}`,
+      query: (id) => `/Categories/${id}`,
       providesTags: (_result, _error, id) => [{ type: 'Category', id }],
     }),
     createCategory: builder.mutation<CategoryDto, CreateCategoryRequest>({
       query: (data) => ({
-        url: '/api/Categories',
+        url: '/Categories',
         method: 'POST',
         body: data,
       }),
@@ -21,7 +21,7 @@ export const categoryApi = api.injectEndpoints({
     }),
     updateCategory: builder.mutation<void, { id: number; data: UpdateCategoryRequest }>({
       query: ({ id, data }) => ({
-        url: `/api/Categories/${id}`,
+        url: `/Categories/${id}`,
         method: 'PUT',
         body: data,
       }),
@@ -29,7 +29,7 @@ export const categoryApi = api.injectEndpoints({
     }),
     toggleCategoryStatus: builder.mutation<void, number>({
       query: (id) => ({
-        url: `/api/Categories/${id}/status`,
+        url: `/Categories/${id}/status`,
         method: 'PATCH',
       }),
       invalidatesTags: ['Category'],

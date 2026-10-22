@@ -11,5 +11,8 @@ public record ProductDto(
     int CategoryId,
     string CategoryName,
     DateTime CreatedAt,
-    DateTime? UpdatedAt
+    DateTime? UpdatedAt,
+    string? ImageUrl = null,
+    string? Unit = null,
+    string? Barcode = null
 );

@@ -10,6 +10,9 @@ export interface ProductDto {
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;
+  imageUrl?: string;
+  unit?: string;
+  barcode?: string;
 }
 
 export interface CreateProductRequest {
@@ -19,6 +22,9 @@ export interface CreateProductRequest {
   sellingPrice: number;
   costPrice: number;
   categoryId: number;
+  imageUrl?: string;
+  unit?: string;
+  barcode?: string;
 }
 
 export interface UpdateProductRequest {
@@ -28,6 +34,9 @@ export interface UpdateProductRequest {
   sellingPrice: number;
   costPrice: number;
   categoryId: number;
+  imageUrl?: string;
+  unit?: string;
+  barcode?: string;
 }
 
 export interface ProductListQuery {
