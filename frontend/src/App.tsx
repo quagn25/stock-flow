@@ -48,6 +48,7 @@ const CustomerOrdersPage = lazy(() => import('./features/orders/pages/CustomerOr
 const PaymentManagementPage = lazy(() => import('./features/payments/pages/PaymentManagementPage'));
 const InventoryManagementPage = lazy(() => import('./features/inventory/pages/InventoryManagementPage'));
 const CustomerManagementPage = lazy(() => import('./features/customers/pages/CustomerManagementPage'));
+const ReviewManagementPage = lazy(() => import('./features/reviews/pages/ReviewManagementPage'));
 const CustomerDetailPage = lazy(() => import('./features/customers/pages/CustomerDetailPage'));
 const CustomerProfilePage = lazy(() => import('./features/customers/pages/CustomerProfilePage'));
 const CustomerAddressPage = lazy(() => import('./features/customers/pages/CustomerAddressPage'));
@@ -211,7 +212,15 @@ function App() {
                 </Suspense>
               }
             />
-            <Route
+                        <Route
+              path="reviews"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <ReviewManagementPage />
+                </Suspense>
+              }
+            />
+<Route
               path="reports"
               element={
                 <Suspense fallback={<TablePageSkeleton />}>

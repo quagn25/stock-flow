@@ -19,10 +19,12 @@ import {
   CheckCircleOutlined,
   ThunderboltOutlined,
   SafetyCertificateOutlined,
+  SafetyCertificateFilled,
   SyncOutlined,
   CarOutlined,
 } from '@ant-design/icons';
 import { useGetProductByIdQuery, useGetProductsQuery } from '../productApi';
+import { useGetProductReviewsQuery, useSubmitProductReviewMutation } from '../../reviews/reviewApi';
 import type { ProductDto } from '../types';
 import { ProductCard } from '../../../components/storefront/ProductCard';
 import { QuickViewModal } from '../../../components/storefront/QuickViewModal';
@@ -30,7 +32,7 @@ import { StarRating } from '../../../components/storefront/StarRating';
 import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { useFlyToCart } from '../../../context/FlyToCartContext';
-import { useAppDispatch } from '../../../store/hooks';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { addToCart, setCheckoutOpen } from '../../cart/cartSlice';
 
 const { TextArea } = Input;
@@ -42,11 +44,14 @@ export const ProductDetailPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = screens.md === false;
   const dispatch = useAppDispatch();
+  const { user } = useAppSelector((state) => state.auth);
   const { triggerFlyToCart } = useFlyToCart();
 
   const productId = Number(id);
   const { data: product, isLoading, isError } = useGetProductByIdQuery(productId, { skip: !productId });
   const { data: allProducts = [] } = useGetProductsQuery({ isActive: true });
+  const { data: reviewsData, isLoading: isLoadingReviews } = useGetProductReviewsQuery(productId, { skip: !productId });
+  const [submitReview, { isLoading: isSubmittingReview }] = useSubmitProductReviewMutation();
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -55,31 +60,10 @@ export const ProductDetailPage: React.FC = () => {
 
   // Review form states
   const [reviewRating, setReviewRating] = useState(5);
-  const [reviewName, setReviewName] = useState('');
   const [reviewContent, setReviewContent] = useState('');
-  const [userReviews, setUserReviews] = useState([
-    {
-      id: 1,
-      author: 'Nguyễn Thanh Hằng',
-      rating: 5,
-      date: 'Hôm qua lúc 14:20',
-      comment: 'Rau rất tươi, cuống còn tươi rói như vừa hái tại vườn. Đóng gói cẩn thận có túi giữ ẩm, giao hàng trong 2 tiếng đúng như cam kết. Chắc chắn sẽ ủng hộ Vegist dài dài!',
-    },
-    {
-      id: 2,
-      author: 'Trần Minh Đức',
-      rating: 5,
-      date: '2 ngày trước',
-      comment: 'Nông sản hữu cơ chuẩn ăn có vị ngọt thanh tự nhiên rất khác biệt so với mua ngoài chợ. Cả nhà mình ai cũng khen ngon và yên tâm về nguồn gốc VietGAP.',
-    },
-    {
-      id: 3,
-      author: 'Lê Thu Trang',
-      rating: 4,
-      date: '4 ngày trước',
-      comment: 'Sản phẩm tươi ngon, giá hợp lý cho dòng hữu cơ. Shipper thân thiện nhiệt tình.',
-    },
-  ]);
+
+  const avgRating = reviewsData?.summary ? (reviewsData.summary.totalReviews > 0 ? reviewsData.summary.averageRating : 5.0) : 5.0;
+  const totalReviewCount = reviewsData?.summary?.totalReviews ?? 0;
 
   const formatMoney = (val: number) => {
     return new Intl.NumberFormat('vi-VN').format(val) + ' ₫';
@@ -145,25 +129,31 @@ export const ProductDetailPage: React.FC = () => {
     dispatch(setCheckoutOpen(true));
   };
 
-  const handleSubmitReview = (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewName.trim() || !reviewContent.trim()) {
-      message.error('Vui lòng nhập tên và nội dung nhận xét của bạn.');
+    if (!user) {
+      message.warning('Vui lòng đăng nhập để gửi nhận xét sản phẩm.');
+      return;
+    }
+    if (!reviewContent.trim()) {
+      message.error('Vui lòng nhập nội dung nhận xét của bạn.');
       return;
     }
 
-    const newRev = {
-      id: Date.now(),
-      author: reviewName.trim(),
-      rating: reviewRating,
-      date: 'Vừa xong',
-      comment: reviewContent.trim(),
-    };
+    try {
+      await submitReview({
+        productId,
+        data: {
+          rating: reviewRating,
+          comment: reviewContent.trim(),
+        },
+      }).unwrap();
 
-    setUserReviews([newRev, ...userReviews]);
-    setReviewName('');
-    setReviewContent('');
-    message.success('Cảm ơn bạn đã gửi đánh giá! Nhận xét của bạn đã được ghi nhận.');
+      setReviewContent('');
+      message.success('Cảm ơn bạn đã gửi đánh giá! Nhận xét của bạn đã được hiển thị công khai.');
+    } catch (err: any) {
+      message.error(err?.data?.message || 'Có lỗi xảy ra khi gửi đánh giá.');
+    }
   };
 
   if (isLoading) {
@@ -395,12 +385,12 @@ export const ProductDetailPage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <StarRating count={5} size={14} />
                 <span style={{ fontSize: 13, fontWeight: 700, color: isDark ? '#f8fafc' : '#222222' }}>
-                  4.9
+                  {avgRating.toFixed(1)}
                 </span>
               </div>
               <span style={{ color: isDark ? '#64748b' : '#cccccc' }}>|</span>
               <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : '#666666' }}>
-                <strong>{userReviews.length + 25}</strong> đánh giá
+                <strong>{totalReviewCount}</strong> đánh giá
               </span>
               <span style={{ color: isDark ? '#64748b' : '#cccccc' }}>|</span>
               <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : '#666666' }}>
@@ -663,55 +653,179 @@ export const ProductDetailPage: React.FC = () => {
                 key: 'reviews',
                 label: (
                   <span style={{ fontSize: 15, fontWeight: 700 }}>
-                    Đánh Giá Của Khách Hàng ({userReviews.length})
+                    Đánh Giá Của Khách Hàng ({totalReviewCount})
                   </span>
                 ),
                 children: (
                   <div style={{ paddingTop: 16 }}>
+                    {/* Rating Overview Box */}
+                    <div
+                      style={{
+                        padding: '24px 28px',
+                        borderRadius: 12,
+                        backgroundColor: isDark ? '#0f172a' : '#faf8f5',
+                        border: isDark ? '1px solid #334155' : '1px solid #f0ede6',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 20,
+                        marginBottom: 32,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
+                        <div style={{ textAlign: 'center' }}>
+                          <div
+                            style={{
+                              fontSize: 42,
+                              fontWeight: 900,
+                              color: STOREFRONT_COLORS.primary,
+                              lineHeight: 1,
+                            }}
+                          >
+                            {avgRating.toFixed(1)}
+                          </div>
+                          <Rate
+                            disabled
+                            allowHalf
+                            value={avgRating}
+                            style={{ fontSize: 16, color: '#f59e0b', marginTop: 6 }}
+                          />
+                          <div style={{ fontSize: 12, color: isDark ? '#94a3b8' : '#777777', marginTop: 4 }}>
+                            {totalReviewCount} lượt nhận xét
+                          </div>
+                        </div>
+
+                        {/* Breakdown Bars */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 200 }}>
+                          {[5, 4, 3, 2, 1].map((star) => {
+                            const count =
+                              star === 5
+                                ? reviewsData?.summary.star5 || 0
+                                : star === 4
+                                ? reviewsData?.summary.star4 || 0
+                                : star === 3
+                                ? reviewsData?.summary.star3 || 0
+                                : star === 2
+                                ? reviewsData?.summary.star2 || 0
+                                : reviewsData?.summary.star1 || 0;
+                            const percent = totalReviewCount > 0 ? (count / totalReviewCount) * 100 : 0;
+                            return (
+                              <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                                <span style={{ width: 28, color: isDark ? '#cbd5e1' : '#666666' }}>{star} ★</span>
+                                <div
+                                  style={{
+                                    flex: 1,
+                                    height: 6,
+                                    borderRadius: 3,
+                                    backgroundColor: isDark ? '#334155' : '#e2e8f0',
+                                    overflow: 'hidden',
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      width: `${percent}%`,
+                                      height: '100%',
+                                      backgroundColor: '#f59e0b',
+                                    }}
+                                  />
+                                </div>
+                                <span style={{ width: 24, textAlign: 'right', color: isDark ? '#94a3b8' : '#888888' }}>
+                                  {count}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div style={{ fontWeight: 700, color: STOREFRONT_COLORS.secondary, fontSize: 13, textTransform: 'uppercase' }}>
+                          Cam Kết Đánh Giá Thật
+                        </div>
+                        <p style={{ margin: '4px 0 0', fontSize: 13, color: isDark ? '#cbd5e1' : '#666666', maxWidth: 260 }}>
+                          100% đánh giá từ khách hàng thực tế mua và trải nghiệm nông sản hữu cơ Vegist.
+                        </p>
+                      </div>
+                    </div>
+
                     {/* Review List */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 36 }}>
-                      {userReviews.map((rev) => (
+                      {isLoadingReviews ? (
+                        <div style={{ textAlign: 'center', padding: '24px 0', color: isDark ? '#94a3b8' : '#777777' }}>
+                          Đang tải đánh giá sản phẩm...
+                        </div>
+                      ) : !reviewsData?.reviews || reviewsData.reviews.length === 0 ? (
                         <div
-                          key={rev.id}
                           style={{
-                            padding: '16px 20px',
-                            borderRadius: 12,
+                            padding: '36px 20px',
+                            textAlign: 'center',
                             backgroundColor: isDark ? '#0f172a' : '#faf8f5',
-                            border: isDark ? '1px solid #334155' : '1px solid #f0ede6',
+                            borderRadius: 12,
+                            border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <div
-                                style={{
-                                  width: 36,
-                                  height: 36,
-                                  borderRadius: '50%',
-                                  backgroundColor: STOREFRONT_COLORS.primary,
-                                  color: '#ffffff',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  fontWeight: 700,
-                                  fontSize: 13,
-                                }}
-                              >
-                                {rev.author.slice(0, 2).toUpperCase()}
-                              </div>
-                              <div>
-                                <div style={{ fontWeight: 700, color: isDark ? '#ffffff' : '#222222', fontSize: 14 }}>
-                                  {rev.author}
-                                </div>
-                                <div style={{ fontSize: 11, color: isDark ? '#94a3b8' : '#888888' }}>{rev.date}</div>
-                              </div>
-                            </div>
-                            <Rate disabled value={rev.rating} style={{ fontSize: 13, color: '#f59e0b' }} />
-                          </div>
-                          <p style={{ margin: 0, fontSize: 13.5, color: isDark ? '#cbd5e1' : '#444444', lineHeight: 1.6 }}>
-                            {rev.comment}
+                          <p style={{ color: isDark ? '#94a3b8' : '#666666', margin: 0, fontSize: 14 }}>
+                            Chưa có nhận xét nào cho sản phẩm này. Hãy là người đầu tiên chia sẻ cảm nhận!
                           </p>
                         </div>
-                      ))}
+                      ) : (
+                        reviewsData.reviews.map((rev) => (
+                          <div
+                            key={rev.id}
+                            style={{
+                              padding: '18px 22px',
+                              borderRadius: 12,
+                              backgroundColor: isDark ? '#0f172a' : '#faf8f5',
+                              border: isDark ? '1px solid #334155' : '1px solid #f0ede6',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                <div
+                                  style={{
+                                    width: 38,
+                                    height: 38,
+                                    borderRadius: '50%',
+                                    backgroundColor: STOREFRONT_COLORS.primary,
+                                    color: '#ffffff',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontWeight: 800,
+                                    fontSize: 13,
+                                  }}
+                                >
+                                  {rev.customerName.slice(0, 2).toUpperCase()}
+                                </div>
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <div style={{ fontWeight: 800, color: isDark ? '#ffffff' : '#222222', fontSize: 14 }}>
+                                      {rev.customerName}
+                                    </div>
+                                    {rev.isVerifiedPurchase && (
+                                      <Tag
+                                        icon={<SafetyCertificateFilled />}
+                                        color="blue"
+                                        style={{ fontSize: 11, borderRadius: 10, padding: '1px 8px' }}
+                                      >
+                                        Đã mua hàng
+                                      </Tag>
+                                    )}
+                                  </div>
+                                  <div style={{ fontSize: 11, color: isDark ? '#94a3b8' : '#888888', marginTop: 2 }}>
+                                    {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
+                                  </div>
+                                </div>
+                              </div>
+                              <Rate disabled value={rev.rating} style={{ fontSize: 13, color: '#f59e0b' }} />
+                            </div>
+                            <p style={{ margin: 0, fontSize: 14, color: isDark ? '#cbd5e1' : '#444444', lineHeight: 1.6 }}>
+                              {rev.comment}
+                            </p>
+                          </div>
+                        ))
+                      )}
                     </div>
 
                     {/* Submit Review Form */}
@@ -726,53 +840,67 @@ export const ProductDetailPage: React.FC = () => {
                       <h4 style={{ fontSize: 16, fontWeight: 800, color: isDark ? '#ffffff' : '#222222', margin: '0 0 16px 0' }}>
                         Gửi Đánh Giá Của Bạn Về Sản Phẩm
                       </h4>
-                      <form onSubmit={handleSubmitReview} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                        <div>
-                          <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: isDark ? '#cbd5e1' : '#333333' }}>
-                            Đánh giá số sao:
-                          </label>
-                          <Rate value={reviewRating} onChange={setReviewRating} style={{ color: '#f59e0b' }} />
+                      {user ? (
+                        <form onSubmit={handleSubmitReview} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                          <div style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#555555' }}>
+                            Đang đánh giá với tài khoản: <strong>{user.fullName || user.email}</strong>
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: isDark ? '#cbd5e1' : '#333333' }}>
+                              Đánh giá số sao:
+                            </label>
+                            <Rate value={reviewRating} onChange={setReviewRating} style={{ color: '#f59e0b' }} />
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: isDark ? '#cbd5e1' : '#333333' }}>
+                              Nội dung nhận xét:
+                            </label>
+                            <TextArea
+                              rows={3}
+                              placeholder="Chia sẻ trải nghiệm về độ tươi ngon, chất lượng đóng gói và dịch vụ giao hàng..."
+                              value={reviewContent}
+                              onChange={(e) => setReviewContent(e.target.value)}
+                              style={{ borderRadius: 8 }}
+                            />
+                          </div>
+                          <div>
+                            <Button
+                              type="primary"
+                              htmlType="submit"
+                              loading={isSubmittingReview}
+                              style={{
+                                backgroundColor: STOREFRONT_COLORS.primary,
+                                borderColor: STOREFRONT_COLORS.primary,
+                                borderRadius: 20,
+                                height: 40,
+                                padding: '0 28px',
+                                fontWeight: 700,
+                              }}
+                            >
+                              Gửi đánh giá ngay
+                            </Button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div style={{ textAlign: 'center', padding: '16px 0' }}>
+                          <p style={{ color: isDark ? '#94a3b8' : '#666666', fontSize: 14, marginBottom: 16 }}>
+                            Bạn cần đăng nhập tài khoản khách hàng để gửi đánh giá và nhận điểm tích lũy.
+                          </p>
+                          <Link to="/login">
+                            <Button
+                              type="primary"
+                              style={{
+                                backgroundColor: STOREFRONT_COLORS.primary,
+                                borderColor: STOREFRONT_COLORS.primary,
+                                borderRadius: 20,
+                                fontWeight: 700,
+                              }}
+                            >
+                              Đăng nhập để đánh giá
+                            </Button>
+                          </Link>
                         </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: isDark ? '#cbd5e1' : '#333333' }}>
-                            Họ và tên của bạn:
-                          </label>
-                          <Input
-                            placeholder="Nhập tên của bạn..."
-                            value={reviewName}
-                            onChange={(e) => setReviewName(e.target.value)}
-                            style={{ borderRadius: 8, height: 40 }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: isDark ? '#cbd5e1' : '#333333' }}>
-                            Nội dung nhận xét:
-                          </label>
-                          <TextArea
-                            rows={3}
-                            placeholder="Chia sẻ trải nghiệm về độ tươi ngon, chất lượng giao hàng..."
-                            value={reviewContent}
-                            onChange={(e) => setReviewContent(e.target.value)}
-                            style={{ borderRadius: 8 }}
-                          />
-                        </div>
-                        <div>
-                          <Button
-                            type="primary"
-                            htmlType="submit"
-                            style={{
-                              backgroundColor: STOREFRONT_COLORS.primary,
-                              borderColor: STOREFRONT_COLORS.primary,
-                              borderRadius: 20,
-                              height: 40,
-                              padding: '0 28px',
-                              fontWeight: 700,
-                            }}
-                          >
-                            Gửi nhận xét
-                          </Button>
-                        </div>
-                      </form>
+                      )}
                     </div>
                   </div>
                 ),

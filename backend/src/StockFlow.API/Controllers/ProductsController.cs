@@ -1,22 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using StockFlow.Application.Features.Excel.DTOs;
+using StockFlow.Application.Features.Excel.Services;
+using StockFlow.Application.Features.Inventory;
 using StockFlow.Application.Features.Products.DTOs;
 using StockFlow.Application.Features.Products.Services;
-using StockFlow.API.Extensions;
+using StockFlow.Application.Features.Reviews.DTOs;
+using StockFlow.Application.Features.Reviews.Services;
 
 namespace StockFlow.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize] // Yêu cầu đăng nhập mặc định
-public class ProductsController(IProductService productService) : ControllerBase
+public class ProductsController(
+    IProductService productService,
+    IExcelService excelService,
+    IProductReviewService reviewService,
+    IInventoryRepository inventoryRepository) : ControllerBase
 {
+    private Guid GetUserId()
+    {
+        var userIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userIdString) || !Guid.TryParse(userIdString, out var userId))
+        {
+            throw new UnauthorizedAccessException("User ID is missing or invalid in token.");
+        }
+        return userId;
+    }
+
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> GetProducts([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
     {
         var result = await productService.GetProductsAsync(query, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("export-excel")]
+    [Authorize(Roles = "Admin,Staff")]
+    public async Task<IActionResult> ExportProductsExcel([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
+    {
+        var exportQuery = new ProductListQuery
+        {
+            CategoryId = query.CategoryId,
+            IsActive = query.IsActive,
+            SearchTerm = query.SearchTerm,
+            PageNumber = 1,
+            PageSize = 10000
+        };
+
+        var result = await productService.GetProductsAsync(exportQuery, cancellationToken);
+        if (!result.IsSuccess) return BadRequest(result.Error);
+
+        var exportDtos = new List<ProductExportDto>();
+        foreach (var p in result.Value)
+        {
+            var inv = await inventoryRepository.GetByProductIdAsync(p.Id, cancellationToken);
+            exportDtos.Add(new ProductExportDto(
+                p.Id,
+                p.SKU,
+                p.Name,
+                p.CategoryName,
+                p.CostPrice,
+                p.SellingPrice,
+                p.Unit ?? "Kg",
+                p.Barcode ?? "-",
+                inv?.Quantity ?? 0,
+                p.IsActive
+            ));
+        }
+
+        var bytes = excelService.ExportProductsToExcel(exportDtos);
+        var fileName = $"Vegist_SanPham_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    [HttpGet("import-template")]
+    [Authorize(Roles = "Admin,Staff")]
+    public IActionResult DownloadImportTemplate()
+    {
+        var bytes = excelService.GenerateProductImportTemplate();
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Mau_Nhap_SanPham_Vegist.xlsx");
+    }
+
+    [HttpPost("import-excel")]
+    [Authorize(Roles = "Admin,Staff")]
+    public async Task<IActionResult> ImportProductsExcel(IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { Message = "Vui lòng chọn file Excel hợp lệ (.xlsx)" });
+        }
+
+        if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { Message = "Định dạng file không được hỗ trợ. Vui lòng sử dụng file .xlsx" });
+        }
+
+        using var stream = file.OpenReadStream();
+        var result = await excelService.ImportProductsFromExcelAsync(stream, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("{id}/reviews")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetProductReviews(int id, CancellationToken cancellationToken)
+    {
+        var result = await reviewService.GetProductReviewsAsync(id, cancellationToken);
+        if (!result.IsSuccess) return NotFound(result.Error);
+        return Ok(result.Value);
+    }
+
+    [HttpPost("{id}/reviews")]
+    [Authorize]
+    public async Task<IActionResult> CreateProductReview(int id, [FromBody] CreateProductReviewRequest request, CancellationToken cancellationToken)
+    {
+        var userId = GetUserId();
+        var result = await reviewService.CreateReviewAsync(id, userId, request, cancellationToken);
+        if (!result.IsSuccess) return BadRequest(result.Error);
+        return Ok(result.Value);
     }
 
     [HttpGet("{id}")]

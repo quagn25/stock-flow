@@ -13,6 +13,7 @@ import {
   ShopOutlined,
   FileTextOutlined,
   BarChartOutlined,
+  StarOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   LogoutOutlined,
@@ -63,6 +64,7 @@ const AdminLayout: React.FC = () => {
     if (path.startsWith('/admin/inventory')) return 'inventory';
     if (path.startsWith('/admin/suppliers')) return 'suppliers';
     if (path.startsWith('/admin/purchase-orders')) return 'purchase-orders';
+    if (path.startsWith('/admin/reviews')) return 'reviews';
     if (path.startsWith('/admin/reports')) return 'reports';
     return 'dashboard';
   }, [location.pathname]);
@@ -128,6 +130,11 @@ const AdminLayout: React.FC = () => {
           key: 'purchase-orders',
           icon: <FileTextOutlined style={{ fontSize: 16 }} />,
           label: <Link to="/admin/purchase-orders">Đơn nhập hàng (PO)</Link>,
+        },
+        {
+          key: 'reviews',
+          icon: <StarOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/admin/reviews">Đánh giá sản phẩm</Link>,
         },
       ],
     },

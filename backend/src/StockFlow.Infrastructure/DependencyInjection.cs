@@ -81,5 +81,6 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Inventory.IInventoryRepository, Persistence.Repositories.InventoryRepository>();
         services.AddScoped<Application.Features.Reports.Repositories.IReportRepository, Persistence.Repositories.ReportRepository>();
         services.AddScoped<Application.Features.Notifications.Repositories.INotificationRepository, Persistence.Repositories.NotificationRepository>();
+        services.AddScoped<Application.Features.Reviews.Repositories.IProductReviewRepository, Persistence.Repositories.ProductReviewRepository>();
     }
 }
