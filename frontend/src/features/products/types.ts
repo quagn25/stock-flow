@@ -44,3 +44,17 @@ export interface ProductListQuery {
   categoryId?: number;
   isActive?: boolean;
 }
+
+export interface ProductImportError {
+  rowNumber: number;
+  sku: string;
+  errorMessage: string;
+}
+
+export interface ProductImportResult {
+  totalRows: number;
+  createdCount: number;
+  updatedCount: number;
+  failedCount: number;
+  errors: ProductImportError[];
+}

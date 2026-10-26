@@ -1,5 +1,11 @@
 import { api } from '../../store/api';
-import type { ProductDto, CreateProductRequest, UpdateProductRequest, ProductListQuery } from './types';
+import type {
+  ProductDto,
+  CreateProductRequest,
+  UpdateProductRequest,
+  ProductListQuery,
+  ProductImportResult,
+} from './types';
 
 export const productApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -51,6 +57,14 @@ export const productApi = api.injectEndpoints({
         'Product',
       ],
     }),
+    importProductsExcel: builder.mutation<ProductImportResult, FormData>({
+      query: (formData) => ({
+        url: '/Products/import-excel',
+        method: 'POST',
+        body: formData,
+      }),
+      invalidatesTags: ['Product', 'Inventory'],
+    }),
   }),
 });
 
@@ -60,4 +74,39 @@ export const {
   useCreateProductMutation,
   useUpdateProductMutation,
   useToggleProductStatusMutation,
+  useImportProductsExcelMutation,
 } = productApi;
+
+export const downloadProductsExcel = async (token?: string | null) => {
+  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5075/api';
+  const response = await fetch(`${baseUrl}/Products/export-excel`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) throw new Error('Không thể tải file Excel sản phẩm');
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Vegist_SanPham_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+};
+
+export const downloadProductImportTemplate = async (token?: string | null) => {
+  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5075/api';
+  const response = await fetch(`${baseUrl}/Products/import-template`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) throw new Error('Không thể tải file mẫu Excel');
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Mau_Nhap_SanPham_Vegist.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+};

@@ -1,0 +1,430 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using ClosedXML.Excel;
+using StockFlow.Application.Abstractions.Persistence;
+using StockFlow.Application.Features.Categories.Repositories;
+using StockFlow.Application.Features.Excel.DTOs;
+using StockFlow.Application.Features.Inventory;
+using StockFlow.Application.Features.Products.Repositories;
+using StockFlow.Domain.Entities;
+using StockFlow.Domain.Enums;
+using DomainInventory = StockFlow.Domain.Entities.Inventory;
+
+namespace StockFlow.Application.Features.Excel.Services;
+
+public class ExcelService(
+    IProductRepository productRepository,
+    ICategoryRepository categoryRepository,
+    IInventoryRepository inventoryRepository,
+    IUnitOfWork unitOfWork) : IExcelService
+{
+    public byte[] ExportProductsToExcel(IEnumerable<ProductExportDto> products)
+    {
+        using var workbook = new XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Danh Sách Sản Phẩm");
+
+        // Title Block
+        worksheet.Cell(1, 1).Value = "HỆ THỐNG NÔNG SẢN VEGIST - DANH SÁCH SẢN PHẨM";
+        worksheet.Range(1, 1, 1, 10).Merge();
+        worksheet.Cell(1, 1).Style.Font.Bold = true;
+        worksheet.Cell(1, 1).Style.Font.FontSize = 14;
+        worksheet.Cell(1, 1).Style.Font.FontColor = XLColor.FromHtml("#CB4B27");
+        worksheet.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        worksheet.Cell(2, 1).Value = $"Thời gian xuất: {DateTime.Now:dd/MM/yyyy HH:mm:ss}";
+        worksheet.Range(2, 1, 2, 10).Merge();
+        worksheet.Cell(2, 1).Style.Font.Italic = true;
+        worksheet.Cell(2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        // Headers
+        string[] headers = [
+            "Mã ID", "Mã SKU", "Tên Sản Phẩm", "Danh Mục",
+            "Giá Vốn (VNĐ)", "Giá Bán (VNĐ)", "Đơn Vị Tính",
+            "Mã Vạch", "Tồn Kho Hiện Tại", "Trạng Thái"
+        ];
+
+        for (int i = 0; i < headers.Length; i++)
+        {
+            var cell = worksheet.Cell(4, i + 1);
+            cell.Value = headers[i];
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#6CA027");
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        }
+
+        // Data Rows
+        int rowIdx = 5;
+        foreach (var p in products)
+        {
+            worksheet.Cell(rowIdx, 1).Value = p.Id;
+            worksheet.Cell(rowIdx, 2).Value = p.SKU;
+            worksheet.Cell(rowIdx, 3).Value = p.Name;
+            worksheet.Cell(rowIdx, 4).Value = p.CategoryName;
+            
+            worksheet.Cell(rowIdx, 5).Value = p.CostPrice;
+            worksheet.Cell(rowIdx, 5).Style.NumberFormat.Format = "#,##0";
+
+            worksheet.Cell(rowIdx, 6).Value = p.SellingPrice;
+            worksheet.Cell(rowIdx, 6).Style.NumberFormat.Format = "#,##0";
+
+            worksheet.Cell(rowIdx, 7).Value = p.Unit ?? "Kg";
+            worksheet.Cell(rowIdx, 8).Value = p.Barcode ?? "-";
+            worksheet.Cell(rowIdx, 9).Value = p.CurrentStock;
+            worksheet.Cell(rowIdx, 10).Value = p.IsActive ? "Đang kinh doanh" : "Tạm ngưng";
+
+            // Formatting
+            worksheet.Cell(rowIdx, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            worksheet.Cell(rowIdx, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            worksheet.Cell(rowIdx, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            worksheet.Cell(rowIdx, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            worksheet.Cell(rowIdx, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            worksheet.Cell(rowIdx, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            if (!p.IsActive)
+            {
+                worksheet.Cell(rowIdx, 10).Style.Font.FontColor = XLColor.Red;
+            }
+
+            for (int col = 1; col <= 10; col++)
+            {
+                worksheet.Cell(rowIdx, col).Style.Border.OutsideBorder = XLBorderStyleValues.Hair;
+            }
+
+            rowIdx++;
+        }
+
+        worksheet.Columns().AdjustToContents();
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public byte[] ExportInventoryToExcel(IEnumerable<InventoryExportDto> inventories)
+    {
+        using var workbook = new XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Báo Cáo Tồn Kho");
+
+        // Title Block
+        worksheet.Cell(1, 1).Value = "HỆ THỐNG QUẢN LÝ KHO STOCKFLOW - BÁO CÁO TỒN KHO NÔNG SẢN";
+        worksheet.Range(1, 1, 1, 7).Merge();
+        worksheet.Cell(1, 1).Style.Font.Bold = true;
+        worksheet.Cell(1, 1).Style.Font.FontSize = 14;
+        worksheet.Cell(1, 1).Style.Font.FontColor = XLColor.FromHtml("#CB4B27");
+        worksheet.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        worksheet.Cell(2, 1).Value = $"Thời gian xuất báo cáo: {DateTime.Now:dd/MM/yyyy HH:mm:ss}";
+        worksheet.Range(2, 1, 2, 7).Merge();
+        worksheet.Cell(2, 1).Style.Font.Italic = true;
+        worksheet.Cell(2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        // Headers
+        string[] headers = [
+            "Mã SP", "Mã SKU", "Tên Sản Phẩm", "Danh Mục",
+            "Số Lượng Tồn", "Tồn Tối Thiểu", "Tình Trạng Kho"
+        ];
+
+        for (int i = 0; i < headers.Length; i++)
+        {
+            var cell = worksheet.Cell(4, i + 1);
+            cell.Value = headers[i];
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#CB4B27");
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        }
+
+        int rowIdx = 5;
+        foreach (var inv in inventories)
+        {
+            worksheet.Cell(rowIdx, 1).Value = inv.ProductId;
+            worksheet.Cell(rowIdx, 2).Value = inv.SKU;
+            worksheet.Cell(rowIdx, 3).Value = inv.ProductName;
+            worksheet.Cell(rowIdx, 4).Value = inv.CategoryName;
+            worksheet.Cell(rowIdx, 5).Value = inv.Quantity;
+            worksheet.Cell(rowIdx, 6).Value = inv.MinimumStock;
+            worksheet.Cell(rowIdx, 7).Value = inv.StockStatus;
+
+            worksheet.Cell(rowIdx, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            worksheet.Cell(rowIdx, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            worksheet.Cell(rowIdx, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            worksheet.Cell(rowIdx, 6).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            worksheet.Cell(rowIdx, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            if (inv.Quantity <= 0)
+            {
+                worksheet.Cell(rowIdx, 7).Style.Font.FontColor = XLColor.Red;
+                worksheet.Cell(rowIdx, 7).Style.Font.Bold = true;
+            }
+            else if (inv.Quantity <= inv.MinimumStock)
+            {
+                worksheet.Cell(rowIdx, 7).Style.Font.FontColor = XLColor.Orange;
+                worksheet.Cell(rowIdx, 7).Style.Font.Bold = true;
+            }
+
+            for (int col = 1; col <= 7; col++)
+            {
+                worksheet.Cell(rowIdx, col).Style.Border.OutsideBorder = XLBorderStyleValues.Hair;
+            }
+
+            rowIdx++;
+        }
+
+        worksheet.Columns().AdjustToContents();
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public byte[] GenerateProductImportTemplate()
+    {
+        using var workbook = new XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Mau_Nhap_SanPham");
+
+        string[] headers = [
+            "Mã SKU (*)", "Tên Sản Phẩm (*)", "Tên Danh Mục (*)",
+            "Giá Vốn (*)", "Giá Bán (*)", "Đơn Vị Tính",
+            "Mã Vạch", "Tồn Kho Ban Đầu", "Tồn Kho Tối Thiểu",
+            "Mô Tả", "Link Ảnh"
+        ];
+
+        for (int i = 0; i < headers.Length; i++)
+        {
+            var cell = worksheet.Cell(1, i + 1);
+            cell.Value = headers[i];
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#6CA027");
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        }
+
+        // Sample Row 1
+        worksheet.Cell(2, 1).Value = "SF-RAU-001";
+        worksheet.Cell(2, 2).Value = "Cải Bó Xôi Hữu Cơ Đà Lạt";
+        worksheet.Cell(2, 3).Value = "Rau Củ Tươi";
+        worksheet.Cell(2, 4).Value = 20000;
+        worksheet.Cell(2, 5).Value = 32000;
+        worksheet.Cell(2, 6).Value = "Kg";
+        worksheet.Cell(2, 7).Value = "8938501234567";
+        worksheet.Cell(2, 8).Value = 50;
+        worksheet.Cell(2, 9).Value = 10;
+        worksheet.Cell(2, 10).Value = "Rau sạch canh tác chuẩn VietGAP không thuốc BVTV";
+        worksheet.Cell(2, 11).Value = "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=500";
+
+        // Sample Row 2
+        worksheet.Cell(3, 1).Value = "SF-QUA-002";
+        worksheet.Cell(3, 2).Value = "Táo Fuji Hữu Cơ Nhập Khẩu";
+        worksheet.Cell(3, 3).Value = "Trái Cây Tươi";
+        worksheet.Cell(3, 4).Value = 65000;
+        worksheet.Cell(3, 5).Value = 89000;
+        worksheet.Cell(3, 6).Value = "Hộp";
+        worksheet.Cell(3, 7).Value = "8938507654321";
+        worksheet.Cell(3, 8).Value = 30;
+        worksheet.Cell(3, 9).Value = 5;
+        worksheet.Cell(3, 10).Value = "Táo giòn ngọt thanh, giàu vitamin C và chất xơ";
+        worksheet.Cell(3, 11).Value = "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500";
+
+        // Format sample numbers
+        worksheet.Cell(2, 4).Style.NumberFormat.Format = "#,##0";
+        worksheet.Cell(2, 5).Style.NumberFormat.Format = "#,##0";
+        worksheet.Cell(3, 4).Style.NumberFormat.Format = "#,##0";
+        worksheet.Cell(3, 5).Style.NumberFormat.Format = "#,##0";
+
+        worksheet.Columns().AdjustToContents();
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public async Task<ProductImportResultDto> ImportProductsFromExcelAsync(
+        Stream stream,
+        CancellationToken cancellationToken = default)
+    {
+        var result = new ProductImportResultDto();
+
+        using var workbook = new XLWorkbook(stream);
+        var worksheet = workbook.Worksheets.FirstOrDefault();
+
+        if (worksheet == null)
+        {
+            result.Errors.Add(new ProductImportErrorDto(0, "", "File Excel không chứa bất kỳ sheet dữ liệu nào."));
+            return result;
+        }
+
+        // Fetch categories cache
+        var allCategories = (await categoryRepository.GetAllAsync(cancellationToken)).ToList();
+        var defaultCategory = allCategories.FirstOrDefault(c => c.IsActive) ?? allCategories.FirstOrDefault();
+
+        // Process rows starting from row 2
+        int lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
+        result.TotalRows = Math.Max(0, lastRow - 1);
+
+        for (int row = 2; row <= lastRow; row++)
+        {
+            var skuVal = worksheet.Cell(row, 1).GetString().Trim();
+            var nameVal = worksheet.Cell(row, 2).GetString().Trim();
+            var catNameVal = worksheet.Cell(row, 3).GetString().Trim();
+            var costStr = worksheet.Cell(row, 4).GetString().Trim();
+            var priceStr = worksheet.Cell(row, 5).GetString().Trim();
+            var unitVal = worksheet.Cell(row, 6).GetString().Trim();
+            var barcodeVal = worksheet.Cell(row, 7).GetString().Trim();
+            var stockStr = worksheet.Cell(row, 8).GetString().Trim();
+            var minStockStr = worksheet.Cell(row, 9).GetString().Trim();
+            var descVal = worksheet.Cell(row, 10).GetString().Trim();
+            var imgVal = worksheet.Cell(row, 11).GetString().Trim();
+
+            // Skip completely empty rows
+            if (string.IsNullOrWhiteSpace(skuVal) && string.IsNullOrWhiteSpace(nameVal))
+            {
+                continue;
+            }
+
+            // Validations
+            if (string.IsNullOrWhiteSpace(skuVal))
+            {
+                result.Errors.Add(new ProductImportErrorDto(row, "", "Mã SKU không được để trống."));
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(nameVal))
+            {
+                result.Errors.Add(new ProductImportErrorDto(row, skuVal, "Tên sản phẩm không được để trống."));
+                continue;
+            }
+
+            if (!decimal.TryParse(priceStr.Replace(",", "").Replace(".", ""), out decimal sellingPrice) || sellingPrice < 0)
+            {
+                result.Errors.Add(new ProductImportErrorDto(row, skuVal, $"Giá bán '{priceStr}' không hợp lệ (phải là số >= 0)."));
+                continue;
+            }
+
+            if (!decimal.TryParse(costStr.Replace(",", "").Replace(".", ""), out decimal costPrice) || costPrice < 0)
+            {
+                costPrice = Math.Round(sellingPrice * 0.7m, 0); // Default to 70% of selling price if empty/invalid
+            }
+
+            int initialStock = 0;
+            if (!string.IsNullOrWhiteSpace(stockStr) && int.TryParse(stockStr, out int parsedStock) && parsedStock >= 0)
+            {
+                initialStock = parsedStock;
+            }
+
+            int minStock = 5;
+            if (!string.IsNullOrWhiteSpace(minStockStr) && int.TryParse(minStockStr, out int parsedMin) && parsedMin >= 0)
+            {
+                minStock = parsedMin;
+            }
+
+            // Category Matching
+            var matchedCategory = allCategories.FirstOrDefault(c => 
+                string.Equals(c.Name, catNameVal, StringComparison.OrdinalIgnoreCase));
+
+            if (matchedCategory == null)
+            {
+                if (!string.IsNullOrWhiteSpace(catNameVal))
+                {
+                    // Auto-create Category if not existing
+                    matchedCategory = new Category(catNameVal, $"Danh mục tạo tự động từ Excel: {catNameVal}");
+                    await categoryRepository.AddAsync(matchedCategory, cancellationToken);
+                    await unitOfWork.SaveChangesAsync(cancellationToken);
+                    allCategories.Add(matchedCategory);
+                }
+                else
+                {
+                    matchedCategory = defaultCategory;
+                }
+            }
+
+            if (matchedCategory == null)
+            {
+                result.Errors.Add(new ProductImportErrorDto(row, skuVal, "Không thể xác định danh mục cho sản phẩm."));
+                continue;
+            }
+
+            var skuUpper = skuVal.ToUpperInvariant();
+
+            // Check if product exists
+            var existingProduct = await productRepository.FirstOrDefaultAsync(
+                p => p.SKU == skuUpper, cancellationToken);
+
+            if (existingProduct != null)
+            {
+                // Update product information
+                existingProduct.UpdateInformation(
+                    name: nameVal,
+                    sellingPrice: sellingPrice,
+                    costPrice: costPrice,
+                    categoryId: matchedCategory.Id,
+                    description: string.IsNullOrWhiteSpace(descVal) ? existingProduct.Description : descVal,
+                    imageUrl: string.IsNullOrWhiteSpace(imgVal) ? existingProduct.ImageUrl : imgVal,
+                    unit: string.IsNullOrWhiteSpace(unitVal) ? existingProduct.Unit : unitVal,
+                    barcode: string.IsNullOrWhiteSpace(barcodeVal) ? existingProduct.Barcode : barcodeVal
+                );
+
+                productRepository.Update(existingProduct);
+
+                // Update inventory min stock
+                var inv = await inventoryRepository.GetByProductIdAsync(existingProduct.Id, cancellationToken);
+                if (inv != null)
+                {
+                    inv.UpdateMinimumStock(minStock);
+                    inventoryRepository.Update(inv);
+                }
+
+                result.UpdatedCount++;
+            }
+            else
+            {
+                // Create new Product
+                var newProduct = new Product(
+                    sku: skuUpper,
+                    name: nameVal,
+                    sellingPrice: sellingPrice,
+                    costPrice: costPrice,
+                    categoryId: matchedCategory.Id,
+                    description: string.IsNullOrWhiteSpace(descVal) ? null : descVal,
+                    imageUrl: string.IsNullOrWhiteSpace(imgVal) ? null : imgVal,
+                    unit: string.IsNullOrWhiteSpace(unitVal) ? "Kg" : unitVal,
+                    barcode: string.IsNullOrWhiteSpace(barcodeVal) ? null : barcodeVal
+                );
+
+                await productRepository.AddAsync(newProduct, cancellationToken);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+
+                // Create associated Inventory record
+                var newInventory = new DomainInventory(newProduct.Id, minimumStock: minStock);
+                if (initialStock > 0)
+                {
+                    newInventory.AddStock(initialStock);
+                    var transaction = new InventoryTransaction(
+                        productId: newProduct.Id,
+                        type: TransactionType.Import,
+                        quantityChange: initialStock,
+                        quantityAfter: initialStock,
+                        createdByUserId: Guid.Empty,
+                        orderId: null,
+                        purchaseOrderId: null,
+                        note: $"Nhập kho ban đầu từ file Excel cho sản phẩm {newProduct.Name}");
+                    await inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
+                }
+
+                await inventoryRepository.AddAsync(newInventory, cancellationToken);
+
+                result.CreatedCount++;
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return result;
+    }
+}

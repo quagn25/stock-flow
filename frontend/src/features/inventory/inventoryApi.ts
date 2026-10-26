@@ -97,3 +97,20 @@ export const {
   useManualIssueMutation,
   useStocktakeMutation,
 } = inventoryApi;
+
+export const downloadInventoryExcel = async (token?: string | null) => {
+  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5075/api';
+  const response = await fetch(`${baseUrl}/Inventory/export-excel`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) throw new Error('Không thể tải file Excel tồn kho');
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `StockFlow_TonKho_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+};
