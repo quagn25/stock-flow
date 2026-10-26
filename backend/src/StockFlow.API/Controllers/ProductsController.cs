@@ -12,6 +12,7 @@ namespace StockFlow.API.Controllers;
 public class ProductsController(IProductService productService) : ControllerBase
 {
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> GetProducts([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
     {
         var result = await productService.GetProductsAsync(query, cancellationToken);
@@ -19,6 +20,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetProductById(int id, CancellationToken cancellationToken)
     {
         var result = await productService.GetProductByIdAsync(id, cancellationToken);
