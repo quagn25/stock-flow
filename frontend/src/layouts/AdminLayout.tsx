@@ -27,6 +27,7 @@ import { logout } from '../features/auth/authSlice';
 import { useLogoutMutation } from '../features/auth/authApi';
 import { useTheme } from '../context/ThemeContext';
 import NotificationBell from '../components/NotificationBell';
+import { useGetMetricsQuery } from '../features/dashboard/dashboardApi';
 
 const { Header, Sider, Content } = Layout;
 
@@ -40,6 +41,10 @@ const AdminLayout: React.FC = () => {
   const location = useLocation();
   const { user, refreshToken } = useAppSelector((state) => state.auth);
   const [logoutApi] = useLogoutMutation();
+
+  const { data: sidebarMetrics } = useGetMetricsQuery('month');
+  const invVal = sidebarMetrics?.currentInventoryValue ?? 0;
+  const safeRatio = sidebarMetrics?.safeStockRatio ?? 85;
 
   const handleLogout = async () => {
     try {
@@ -291,6 +296,78 @@ const AdminLayout: React.FC = () => {
             }}
           />
         </div>
+
+        {/* Live Inventory Mini Card */}
+        {!collapsed && (
+          <div
+            style={{
+              margin: '8px 12px 12px 12px',
+              padding: '12px 14px',
+              borderRadius: 12,
+              background: 'linear-gradient(135deg, #13315c 0%, #0b2545 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              color: '#ffffff',
+            }}
+          >
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#93b4de', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Giá trị tồn kho hiện tại
+            </div>
+            <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
+              {invVal >= 1_000_000 ? (invVal / 1_000_000).toFixed(1) + ' Tr ₫' : invVal.toLocaleString() + ' ₫'}
+            </div>
+
+            {/* Progress Bar */}
+            <div style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', margin: '8px 0 6px 0', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: Math.min(100, Math.max(5, safeRatio)) + '%',
+                  height: '100%',
+                  background: 'linear-gradient(90deg, #38bdf8, #34d399)',
+                }}
+              />
+            </div>
+            <div style={{ fontSize: 10.5, color: '#bfdbfe', display: 'flex', justifyContent: 'space-between' }}>
+              <span>Tồn an toàn</span>
+              <strong>{Math.round(safeRatio)}%</strong>
+            </div>
+
+            {/* Quick Action Buttons */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 10 }}>
+              <button
+                onClick={() => navigate('/admin/purchase-orders')}
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: 6,
+                  border: 'none',
+                  backgroundColor: '#059669',
+                  color: '#ffffff',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+              >
+                + Nhập PO
+              </button>
+              <button
+                onClick={() => navigate('/admin/orders')}
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  color: '#ffffff',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+              >
+                − Xuất bán
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Sidebar Footer User Profile */}
         <div

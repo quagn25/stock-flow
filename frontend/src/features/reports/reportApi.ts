@@ -8,6 +8,9 @@ import type {
   PurchaseSummaryDto,
   PaymentBreakdownDto,
   CustomerInsightsDto,
+  MonthlyXntComboDto,
+  CategoryDistributionDto,
+  RecentTransactionItem,
 } from './types';
 
 export const reportApi = api.injectEndpoints({
@@ -62,7 +65,23 @@ export const reportApi = api.injectEndpoints({
         url: '/reports/customer-insights',
         params,
       }),
-      providesTags: ['Customer', 'Order'],
+      providesTags: ['Order', 'Customer'],
+    }),
+
+    // XNT Warehouse Analytics
+    getMonthlyXntCombo: builder.query<MonthlyXntComboDto, void>({
+      query: () => '/reports/xnt-combo',
+      providesTags: ['Order', 'PurchaseOrder', 'Inventory'],
+    }),
+
+    getCategoryDistribution: builder.query<CategoryDistributionDto, void>({
+      query: () => '/reports/category-distribution',
+      providesTags: ['Inventory', 'Product'],
+    }),
+
+    getRecentTransactions: builder.query<RecentTransactionItem[], number | void>({
+      query: (limit) => `/reports/recent-transactions?limit=${limit || 6}`,
+      providesTags: ['Order', 'PurchaseOrder'],
     }),
   }),
 });
@@ -75,4 +94,7 @@ export const {
   useGetPurchaseSummaryQuery,
   useGetPaymentBreakdownQuery,
   useGetCustomerInsightsQuery,
+  useGetMonthlyXntComboQuery,
+  useGetCategoryDistributionQuery,
+  useGetRecentTransactionsQuery,
 } = reportApi;

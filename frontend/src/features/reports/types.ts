@@ -58,7 +58,7 @@ export interface InventoryStatusItem {
   sku: string;
   currentQuantity: number;
   minimumStock: number;
-  stockStatus: 'Healthy' | 'Low' | 'OutOfStock' | string;
+  stockStatus: string;
 }
 
 export interface InventoryReportDto {
@@ -118,4 +118,43 @@ export interface CustomerInsightsDto {
   newCustomersInPeriod: number;
   averageOrdersPerCustomer: number;
   topCustomers: TopCustomerItem[];
+}
+
+// 8. XNT Warehouse Analytics (New)
+export interface MonthlyXntDataPoint {
+  month: string;
+  inflowValue: number;
+  outflowValue: number;
+  grossProfit: number;
+}
+
+export interface MonthlyXntComboDto {
+  totalInflow12Months: number;
+  totalOutflow12Months: number;
+  totalGrossProfit12Months: number;
+  dataPoints: MonthlyXntDataPoint[];
+}
+
+export interface CategoryDistributionItem {
+  categoryId: number;
+  categoryName: string;
+  totalQuantity: number;
+  totalValue: number;
+  percentage: number;
+}
+
+export interface CategoryDistributionDto {
+  grandTotalValue: number;
+  grandTotalQuantity: number;
+  items: CategoryDistributionItem[];
+}
+
+export interface RecentTransactionItem {
+  id: string;
+  code: string;
+  type: 'in' | 'out';
+  partnerName: string;
+  itemCount: number;
+  totalAmount: number;
+  createdAt: string;
 }
