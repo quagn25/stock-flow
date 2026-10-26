@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useParams, Link } from 'react-router-dom';
 import {
   Breadcrumb,
@@ -49,6 +50,7 @@ export const ProductDetailPage: React.FC = () => {
 
   const productId = Number(id);
   const { data: product, isLoading, isError } = useGetProductByIdQuery(productId, { skip: !productId });
+  useDocumentTitle(product ? product.name : 'Chi Tiết Sản Phẩm', product?.description);
   const { data: allProducts = [] } = useGetProductsQuery({ isActive: true });
   const { data: reviewsData, isLoading: isLoadingReviews } = useGetProductReviewsQuery(productId, { skip: !productId });
   const [submitReview, { isLoading: isSubmittingReview }] = useSubmitProductReviewMutation();

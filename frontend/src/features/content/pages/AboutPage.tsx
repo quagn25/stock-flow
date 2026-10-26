@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { Link } from 'react-router-dom';
 import { Breadcrumb, Button, Grid } from 'antd';
 import {
@@ -15,6 +16,7 @@ import { useTheme } from '../../../context/ThemeContext';
 const { useBreakpoint } = Grid;
 
 export const AboutPage: React.FC = () => {
+  useDocumentTitle('Về Chúng Tôi - Câu Chuyện Nông Trại Hữu Cơ Vegist');
   const { isDark } = useTheme();
   const screens = useBreakpoint();
   const isMobile = screens.md === false;

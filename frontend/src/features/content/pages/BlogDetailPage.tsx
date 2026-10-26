@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useParams, Link } from 'react-router-dom';
 import { Breadcrumb, Button, Tag, Divider, Grid, message } from 'antd';
 import {
@@ -23,6 +24,7 @@ export const BlogDetailPage: React.FC = () => {
   const isMobile = screens.md === false;
 
   const post = BLOG_POSTS.find((p) => p.id === Number(id) || p.slug === id);
+  useDocumentTitle(post ? post.title : 'Bài Viết Cẩm Nang', post?.excerpt);
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);

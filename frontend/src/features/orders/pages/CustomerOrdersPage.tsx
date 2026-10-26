@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import {
   Card,
   Tabs,
@@ -38,6 +39,7 @@ const statusConfig: Record<
 };
 
 export const CustomerOrdersPage: React.FC = () => {
+  useDocumentTitle('Đơn Hàng Của Tôi');
   const { isDark } = useTheme();
   const navigate = useNavigate();
   const [activeStatus, setActiveStatus] = useState<string>('ALL');

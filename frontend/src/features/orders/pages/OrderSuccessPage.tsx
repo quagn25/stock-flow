@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Result,
@@ -30,6 +31,7 @@ import { message } from 'antd';
 const { useBreakpoint } = Grid;
 
 export const OrderSuccessPage: React.FC = () => {
+  useDocumentTitle('Đặt Hàng Thành Công');
   const { orderId } = useParams<{ orderId: string }>();
   const location = useLocation();
   const navigate = useNavigate();

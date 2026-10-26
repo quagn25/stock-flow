@@ -10,8 +10,10 @@ import { ArrowRightOutlined, MailOutlined, LockOutlined } from '@ant-design/icon
 import AuthLayout from '../../../layouts/AuthLayout';
 import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 
 export const LoginPage: React.FC = () => {
+  useDocumentTitle('Đăng Nhập Tài Khoản');
   const [form] = Form.useForm();
   const [login, { isLoading }] = useLoginMutation();
   const [googleLogin, { isLoading: isGoogleLoading }] = useGoogleLoginMutation();

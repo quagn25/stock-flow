@@ -1,8 +1,11 @@
 import React from 'react';
 import ProfileForm from '../components/ProfileForm';
 import { CustomerAccountFrame } from '../components/CustomerAccountFrame';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 
 export const CustomerProfilePage: React.FC = () => {
+  useDocumentTitle('Hồ Sơ Cá Nhân');
+
   return (
     <CustomerAccountFrame
       title="Thông Tin Cá Nhân"

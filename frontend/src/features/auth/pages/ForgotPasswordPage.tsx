@@ -6,8 +6,10 @@ import { ArrowRightOutlined, ArrowLeftOutlined, SafetyCertificateFilled, MailOut
 import AuthLayout from '../../../layouts/AuthLayout';
 import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 
 export const ForgotPasswordPage: React.FC = () => {
+  useDocumentTitle('Quên Mật Khẩu');
   const [forgotPassword, { isLoading, isSuccess }] = useForgotPasswordMutation();
   const { isDark } = useTheme();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

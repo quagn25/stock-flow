@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { message, Button, Tag } from 'antd';
 import {
   LeftOutlined,
@@ -164,6 +165,7 @@ const BLOG_POSTS = [
 ];
 
 export const CustomerDashboard: React.FC = () => {
+  useDocumentTitle('Trang Chủ - Nông Sản Hữu Cơ Tươi Sạch');
   const { isDark } = useTheme();
   const dispatch = useDispatch<AppDispatch>();
   const [searchParams, setSearchParams] = useSearchParams();

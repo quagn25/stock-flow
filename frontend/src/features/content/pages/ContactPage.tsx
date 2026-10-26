@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { Link } from 'react-router-dom';
 import {
   Breadcrumb,
@@ -27,6 +28,7 @@ const { Option } = Select;
 const { useBreakpoint } = Grid;
 
 export const ContactPage: React.FC = () => {
+  useDocumentTitle('Liên Hệ & Hỗ Trợ Khách Hàng');
   const { isDark } = useTheme();
   const screens = useBreakpoint();
   const isMobile = screens.md === false;

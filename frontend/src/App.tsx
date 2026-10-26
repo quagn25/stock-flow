@@ -56,6 +56,7 @@ const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage'));
 
 // 4. Common Error Pages
 const Forbidden = lazy(() => import('./components/common/Forbidden'));
+const NotFoundPage = lazy(() => import('./pages/Error/NotFoundPage'));
 
 // PublicRoute: Chỉ cho phép người CHƯA đăng nhập truy cập (Login, Register...)
 const PublicRoute = () => {
@@ -383,7 +384,14 @@ function App() {
         </Route>
 
         {/* 6. Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={
+            <Suspense fallback={<PageSkeleton />}>
+              <NotFoundPage />
+            </Suspense>
+          }
+        />
       </Routes>
     </ChunkErrorBoundary>
   );

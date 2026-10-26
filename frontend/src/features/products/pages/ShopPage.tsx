@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
   Slider,
@@ -40,6 +41,7 @@ const { Option } = Select;
 const { useBreakpoint } = Grid;
 
 export const ShopPage: React.FC = () => {
+  useDocumentTitle('Cửa Hàng Nông Sản Hữu Cơ VietGAP');
   const { isDark } = useTheme();
   const screens = useBreakpoint();
   const isMobile = screens.md === false;

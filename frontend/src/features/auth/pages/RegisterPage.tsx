@@ -10,8 +10,10 @@ import { UserOutlined, ArrowRightOutlined, MailOutlined, PhoneOutlined, LockOutl
 import AuthLayout from '../../../layouts/AuthLayout';
 import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 
 export const RegisterPage: React.FC = () => {
+  useDocumentTitle('Đăng Ký Hội Viên');
   const [register, { isLoading }] = useRegisterMutation();
   const [googleLogin, { isLoading: isGoogleLoading }] = useGoogleLoginMutation();
   const dispatch = useAppDispatch();
