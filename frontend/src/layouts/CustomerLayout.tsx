@@ -18,6 +18,7 @@ import {
   HeartOutlined,
   VerticalAlignTopOutlined,
   MenuOutlined,
+  SmileOutlined,
   HomeOutlined,
   AppstoreOutlined,
   FireOutlined,
@@ -588,8 +589,8 @@ const CustomerLayoutContent: React.FC = () => {
               COLLECTION <DownOutlined style={{ fontSize: 9 }} />
             </Link>
 
-            <a
-              href="/#stories"
+            <Link
+              to="/blogs"
               style={{
                 fontSize: 12.5,
                 fontWeight: 700,
@@ -600,7 +601,7 @@ const CustomerLayoutContent: React.FC = () => {
               }}
             >
               BLOGS
-            </a>
+            </Link>
 
             <a
               href="/#deal-of-the-day"
@@ -928,13 +929,27 @@ const CustomerLayoutContent: React.FC = () => {
             >
               <FireOutlined style={{ color: '#ea580c' }} /> DEAL CHỚP NHOÁNG
             </a>
-            <a
-              href="/#blog-posts"
+            <Link
+              to="/blogs"
               onClick={() => setMobileDrawerOpen(false)}
               style={{ fontSize: 14, fontWeight: 700, color: isDark ? '#ffffff' : '#222222', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}
             >
-              <ReadOutlined style={{ color: '#0284c7' }} /> BÀI VIẾT NÔNG SẢN
-            </a>
+              <ReadOutlined style={{ color: '#0284c7' }} /> CẨM NANG SỐNG KHỎE
+            </Link>
+            <Link
+              to="/about"
+              onClick={() => setMobileDrawerOpen(false)}
+              style={{ fontSize: 14, fontWeight: 700, color: isDark ? '#ffffff' : '#222222', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}
+            >
+              <SmileOutlined style={{ color: '#6ca027' }} /> VỀ CHÚNG TÔI
+            </Link>
+            <Link
+              to="/contact"
+              onClick={() => setMobileDrawerOpen(false)}
+              style={{ fontSize: 14, fontWeight: 700, color: isDark ? '#ffffff' : '#222222', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}
+            >
+              <PhoneOutlined style={{ color: '#cb4b27' }} /> LIÊN HỆ & HỖ TRỢ
+            </Link>
           </div>
 
           <div style={{ height: 1, backgroundColor: isDark ? '#334155' : '#eee8df' }} />
@@ -1208,11 +1223,11 @@ const CustomerLayoutContent: React.FC = () => {
               Services
             </h4>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, lineHeight: 2.2, fontSize: 13 }}>
-              <li>About vegist</li>
-              <li>Faq's</li>
-              <li>Contact us</li>
-              <li>News</li>
-              <li>Store location</li>
+              <li><Link to="/about" style={{ color: 'inherit', textDecoration: 'none' }}>About Vegist</Link></li>
+              <li><Link to="/contact" style={{ color: 'inherit', textDecoration: 'none' }}>Contact Us & FAQ</Link></li>
+              <li><Link to="/blogs" style={{ color: 'inherit', textDecoration: 'none' }}>Health & Organic News</Link></li>
+              <li><Link to="/shop" style={{ color: 'inherit', textDecoration: 'none' }}>Store Products</Link></li>
+              <li><Link to="/orders" style={{ color: 'inherit', textDecoration: 'none' }}>Order Tracking</Link></li>
             </ul>
           </div>
 

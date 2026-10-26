@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import { useTheme } from '../../context/ThemeContext';
 import { STOREFRONT_COLORS } from './tokens';
 
 export interface BlogCardProps {
+  id?: number;
   title: string;
   date: string;
   author: string;
@@ -14,6 +16,7 @@ export interface BlogCardProps {
 }
 
 export const BlogCard: React.FC<BlogCardProps> = ({
+  id,
   title,
   date,
   author,
@@ -24,6 +27,8 @@ export const BlogCard: React.FC<BlogCardProps> = ({
 }) => {
   const { isDark } = useTheme();
   const [isHovered, setIsHovered] = useState(false);
+
+  const destination = id ? `/blogs/${id}` : '/blogs';
 
   return (
     <article
@@ -53,17 +58,19 @@ export const BlogCard: React.FC<BlogCardProps> = ({
           position: 'relative',
         }}
       >
-        <img
-          src={image}
-          alt={title}
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            transition: 'transform 0.4s ease',
-            transform: isHovered ? 'scale(1.08)' : 'scale(1)',
-          }}
-        />
+        <Link to={destination} style={{ display: 'block', width: '100%', height: '100%' }}>
+          <img
+            src={image}
+            alt={title}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              transition: 'transform 0.4s ease',
+              transform: isHovered ? 'scale(1.08)' : 'scale(1)',
+            }}
+          />
+        </Link>
         {/* Date Tag */}
         <div
           style={{
@@ -78,6 +85,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({
             borderRadius: 4,
             textTransform: 'uppercase',
             letterSpacing: '0.04em',
+            pointerEvents: 'none',
           }}
         >
           {date}
@@ -107,7 +115,20 @@ export const BlogCard: React.FC<BlogCardProps> = ({
             lineHeight: 1.35,
           }}
         >
-          {title}
+          <Link
+            to={destination}
+            style={{
+              color: 'inherit',
+              textDecoration: 'none',
+              transition: 'color 0.2s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = STOREFRONT_COLORS.primary)}
+            onMouseLeave={(e) =>
+              (e.currentTarget.style.color = isDark ? '#ffffff' : STOREFRONT_COLORS.textDark)
+            }
+          >
+            {title}
+          </Link>
         </h3>
 
         <p
@@ -122,26 +143,46 @@ export const BlogCard: React.FC<BlogCardProps> = ({
           {excerpt}
         </p>
 
-        <button
-          onClick={onReadMore}
-          style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            color: STOREFRONT_COLORS.primary,
-            fontSize: 12,
-            fontWeight: 800,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            alignSelf: 'flex-start',
-          }}
-        >
-          READ MORE <ArrowRightOutlined style={{ fontSize: 11 }} />
-        </button>
+        {onReadMore ? (
+          <button
+            onClick={onReadMore}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              color: STOREFRONT_COLORS.primary,
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              alignSelf: 'flex-start',
+            }}
+          >
+            READ MORE <ArrowRightOutlined style={{ fontSize: 11 }} />
+          </button>
+        ) : (
+          <Link
+            to={destination}
+            style={{
+              color: STOREFRONT_COLORS.primary,
+              fontSize: 12,
+              fontWeight: 800,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              alignSelf: 'flex-start',
+            }}
+          >
+            READ MORE <ArrowRightOutlined style={{ fontSize: 11 }} />
+          </Link>
+        )}
       </div>
     </article>
   );

@@ -33,6 +33,10 @@ const CustomerDashboard = lazy(() => import('./features/dashboard/pages/Customer
 const ShopPage = lazy(() => import('./features/products/pages/ShopPage'));
 const ProductDetailPage = lazy(() => import('./features/products/pages/ProductDetailPage'));
 const OrderSuccessPage = lazy(() => import('./features/orders/pages/OrderSuccessPage'));
+const AboutPage = lazy(() => import('./features/content/pages/AboutPage'));
+const ContactPage = lazy(() => import('./features/content/pages/ContactPage'));
+const BlogListPage = lazy(() => import('./features/content/pages/BlogListPage'));
+const BlogDetailPage = lazy(() => import('./features/content/pages/BlogDetailPage'));
 
 // 3. Domain Management Pages (Lazy Loaded)
 const CategoryManagementPage = lazy(() => import('./features/categories/pages/CategoryManagementPage'));
@@ -304,6 +308,38 @@ function App() {
             element={
               <Suspense fallback={<DetailPageSkeleton />}>
                 <OrderSuccessPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="about"
+            element={
+              <Suspense fallback={<DetailPageSkeleton />}>
+                <AboutPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="contact"
+            element={
+              <Suspense fallback={<DetailPageSkeleton />}>
+                <ContactPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="blogs"
+            element={
+              <Suspense fallback={<TablePageSkeleton />}>
+                <BlogListPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="blogs/:id"
+            element={
+              <Suspense fallback={<DetailPageSkeleton />}>
+                <BlogDetailPage />
               </Suspense>
             }
           />
