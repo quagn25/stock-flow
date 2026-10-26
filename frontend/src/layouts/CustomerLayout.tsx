@@ -113,61 +113,74 @@ const CustomerLayoutContent: React.FC = () => {
     return user.fullName.slice(0, 2).toUpperCase();
   }, [user?.fullName]);
 
-  const profileMenuItems: MenuProps['items'] = [
-    {
-      key: 'user-info',
-      disabled: true,
-      label: (
-        <div style={{ padding: '4px 0', cursor: 'default' }}>
-          <div style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#222222' }}>{user?.fullName || 'Khách hàng'}</div>
-          <div style={{ fontSize: 12, color: isDark ? '#94a3b8' : '#777777' }}>{user?.email}</div>
-        </div>
-      ),
-    },
-    { type: 'divider' },
-    ...(user?.roles?.includes('Admin')
-      ? [
-          {
-            key: 'admin-console',
-            icon: <DashboardOutlined style={{ color: '#cb4b27' }} />,
-            label: <Link to="/admin">Trang Quản trị Admin</Link>,
-          },
-          { type: 'divider' as const },
-        ]
-      : []),
-    ...(user?.roles?.includes('Staff')
-      ? [
-          {
-            key: 'staff-console',
-            icon: <DashboardOutlined style={{ color: '#0284c7' }} />,
-            label: <Link to="/staff">Cổng Vận hành Staff</Link>,
-          },
-          { type: 'divider' as const },
-        ]
-      : []),
-    {
-      key: 'my-orders',
-      icon: <ShoppingOutlined />,
-      label: <Link to="/orders">Đơn mua của tôi</Link>,
-    },
-    {
-      key: 'profile',
-      icon: <UserOutlined />,
-      label: <Link to="/profile">Hồ sơ cá nhân</Link>,
-    },
-    {
-      key: 'addresses',
-      icon: <EnvironmentOutlined />,
-      label: <Link to="/addresses">Sổ địa chỉ nhận hàng</Link>,
-    },
-    { type: 'divider' },
-    {
-      key: 'logout',
-      icon: <LogoutOutlined style={{ color: '#eb001b' }} />,
-      label: <span style={{ color: '#eb001b', fontWeight: 500 }}>Đăng xuất</span>,
-      onClick: handleLogout,
-    },
-  ];
+  const profileMenuItems: MenuProps['items'] = user
+    ? [
+        {
+          key: 'user-info',
+          disabled: true,
+          label: (
+            <div style={{ padding: '4px 0', cursor: 'default' }}>
+              <div style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#222222' }}>{user?.fullName || 'Khách hàng'}</div>
+              <div style={{ fontSize: 12, color: isDark ? '#94a3b8' : '#777777' }}>{user?.email}</div>
+            </div>
+          ),
+        },
+        { type: 'divider' },
+        ...(user?.roles?.includes('Admin')
+          ? [
+              {
+                key: 'admin-console',
+                icon: <DashboardOutlined style={{ color: '#cb4b27' }} />,
+                label: <Link to="/admin">Trang Quản trị Admin</Link>,
+              },
+              { type: 'divider' as const },
+            ]
+          : []),
+        ...(user?.roles?.includes('Staff')
+          ? [
+              {
+                key: 'staff-console',
+                icon: <DashboardOutlined style={{ color: '#0284c7' }} />,
+                label: <Link to="/staff">Cổng Vận hành Staff</Link>,
+              },
+              { type: 'divider' as const },
+            ]
+          : []),
+        {
+          key: 'my-orders',
+          icon: <ShoppingOutlined />,
+          label: <Link to="/orders">Đơn mua của tôi</Link>,
+        },
+        {
+          key: 'profile',
+          icon: <UserOutlined />,
+          label: <Link to="/profile">Hồ sơ cá nhân</Link>,
+        },
+        {
+          key: 'addresses',
+          icon: <EnvironmentOutlined />,
+          label: <Link to="/addresses">Sổ địa chỉ nhận hàng</Link>,
+        },
+        { type: 'divider' },
+        {
+          key: 'logout',
+          icon: <LogoutOutlined style={{ color: '#eb001b' }} />,
+          label: <span style={{ color: '#eb001b', fontWeight: 500 }}>Đăng xuất</span>,
+          onClick: handleLogout,
+        },
+      ]
+    : [
+        {
+          key: 'login',
+          icon: <UserOutlined style={{ color: '#cb4b27' }} />,
+          label: <Link to="/login" style={{ fontWeight: 600 }}>Đăng nhập</Link>,
+        },
+        {
+          key: 'register',
+          icon: <UserOutlined />,
+          label: <Link to="/register">Tạo tài khoản mới</Link>,
+        },
+      ];
 
   return (
     <Layout
@@ -541,8 +554,8 @@ const CustomerLayoutContent: React.FC = () => {
               HOME <DownOutlined style={{ fontSize: 9 }} />
             </Link>
 
-            <a
-              href="/#categories"
+            <Link
+              to="/shop"
               style={{
                 fontSize: 12.5,
                 fontWeight: 700,
@@ -556,10 +569,10 @@ const CustomerLayoutContent: React.FC = () => {
               }}
             >
               SHOP <DownOutlined style={{ fontSize: 9 }} />
-            </a>
+            </Link>
 
-            <a
-              href="/#categories"
+            <Link
+              to="/shop"
               style={{
                 fontSize: 12.5,
                 fontWeight: 700,
@@ -573,7 +586,7 @@ const CustomerLayoutContent: React.FC = () => {
               }}
             >
               COLLECTION <DownOutlined style={{ fontSize: 9 }} />
-            </a>
+            </Link>
 
             <a
               href="/#stories"
@@ -886,6 +899,13 @@ const CustomerLayoutContent: React.FC = () => {
               style={{ fontSize: 14, fontWeight: 700, color: isDark ? '#ffffff' : '#222222', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}
             >
               <HomeOutlined style={{ color: '#cb4b27' }} /> TRANG CHỦ
+            </Link>
+            <Link
+              to="/shop"
+              onClick={() => setMobileDrawerOpen(false)}
+              style={{ fontSize: 14, fontWeight: 700, color: isDark ? '#ffffff' : '#222222', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}
+            >
+              <ShoppingOutlined style={{ color: '#cb4b27' }} /> CỬA HÀNG NÔNG SẢN
             </Link>
             <a
               href="/#categories"

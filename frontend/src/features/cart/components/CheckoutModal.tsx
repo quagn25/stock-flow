@@ -117,7 +117,7 @@ export const CheckoutModal: React.FC = () => {
 
       dispatch(clearCart());
       handleClose();
-      navigate('/orders');
+      navigate(`/order-success/${result.id}`, { state: { order: result } });
     } catch (err: unknown) {
       const errorObj = err as { data?: { message?: string; detail?: string } };
       const msg = errorObj?.data?.message || errorObj?.data?.detail || 'Đặt hàng thất bại. Vui lòng thử lại sau.';

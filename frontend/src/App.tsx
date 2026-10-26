@@ -30,6 +30,9 @@ const ResetPassword = lazy(() => import('./features/auth/pages/ResetPasswordPage
 const AdminDashboard = lazy(() => import('./features/dashboard/pages/AdminDashboard'));
 const StaffDashboard = lazy(() => import('./features/dashboard/pages/StaffDashboard'));
 const CustomerDashboard = lazy(() => import('./features/dashboard/pages/CustomerDashboard'));
+const ShopPage = lazy(() => import('./features/products/pages/ShopPage'));
+const ProductDetailPage = lazy(() => import('./features/products/pages/ProductDetailPage'));
+const OrderSuccessPage = lazy(() => import('./features/orders/pages/OrderSuccessPage'));
 
 // 3. Domain Management Pages (Lazy Loaded)
 const CategoryManagementPage = lazy(() => import('./features/categories/pages/CategoryManagementPage'));
@@ -62,13 +65,13 @@ const PublicRoute = () => {
   return <Outlet />;
 };
 
-// RootGuard: Xử lý trang chủ "/"
-const RootGuard = () => {
+// CustomerAuthGuard: Bảo vệ các trang yêu cầu khách hàng đăng nhập (Orders, Profile, Addresses)
+const CustomerAuthGuard = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  return <CustomerLayout />;
+  return <Outlet />;
 };
 
 function App() {
@@ -270,7 +273,8 @@ function App() {
         </Route>
 
         {/* 5. Phân hệ Khách hàng / Storefront */}
-        <Route path="/" element={<RootGuard />}>
+        <Route path="/" element={<CustomerLayout />}>
+          {/* Public Storefront Routes */}
           <Route
             index
             element={
@@ -280,29 +284,57 @@ function App() {
             }
           />
           <Route
-            path="orders"
+            path="shop"
             element={
               <Suspense fallback={<TablePageSkeleton />}>
-                <CustomerOrdersPage />
+                <ShopPage />
               </Suspense>
             }
           />
           <Route
-            path="profile"
+            path="products/:id"
             element={
               <Suspense fallback={<DetailPageSkeleton />}>
-                <CustomerProfilePage />
+                <ProductDetailPage />
               </Suspense>
             }
           />
           <Route
-            path="addresses"
+            path="order-success/:orderId"
             element={
               <Suspense fallback={<DetailPageSkeleton />}>
-                <CustomerAddressPage />
+                <OrderSuccessPage />
               </Suspense>
             }
           />
+
+          {/* Protected Customer Routes (Cần đăng nhập) */}
+          <Route element={<CustomerAuthGuard />}>
+            <Route
+              path="orders"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <CustomerOrdersPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="profile"
+              element={
+                <Suspense fallback={<DetailPageSkeleton />}>
+                  <CustomerProfilePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="addresses"
+              element={
+                <Suspense fallback={<DetailPageSkeleton />}>
+                  <CustomerAddressPage />
+                </Suspense>
+              }
+            />
+          </Route>
         </Route>
 
         {/* 6. Fallback */}

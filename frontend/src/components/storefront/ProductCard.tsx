@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   HeartOutlined,
   HeartFilled,
@@ -99,24 +100,35 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           justifyContent: 'center',
         }}
       >
-        <img
-          src={
-            product.imageUrl ||
-            'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80'
-          }
-          alt={product.name}
+        <Link
+          to={`/products/${product.id}`}
           style={{
             position: 'absolute',
             top: 0,
             left: 0,
             width: '100%',
             height: '100%',
-            objectFit: 'contain',
-            padding: 8,
-            transition: 'transform 0.3s ease',
-            transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+            display: 'block',
+            zIndex: 1,
           }}
-        />
+          aria-label={product.name}
+        >
+          <img
+            src={
+              product.imageUrl ||
+              'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80'
+            }
+            alt={product.name}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              padding: 8,
+              transition: 'transform 0.3s ease',
+              transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+            }}
+          />
+        </Link>
 
         {/* Action Buttons: Deal Variant (Vertical Right Edge) */}
         {isDeal ? (
@@ -135,7 +147,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             <button
-              onClick={(e) => onToggleWishlist?.(product.id, e)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleWishlist?.(product.id, e);
+              }}
               style={actionBtnStyle(isWishlisted)}
               title="Add to wishlist"
             >
@@ -146,14 +161,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               )}
             </button>
             <button
-              onClick={() => onQuickView?.(product)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickView?.(product);
+              }}
               style={actionBtnStyle(false)}
               title="Quick view"
             >
               <EyeOutlined />
             </button>
             <button
-              onClick={(e) => onAddToCart?.(product, e)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddToCart?.(product, e);
+              }}
               style={actionBtnStyle(false, true)}
               title="Add to cart"
             >
@@ -178,7 +199,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             <button
-              onClick={(e) => onToggleWishlist?.(product.id, e)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleWishlist?.(product.id, e);
+              }}
               style={actionBtnStyle(isWishlisted)}
               title="Wishlist"
             >
@@ -189,14 +213,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               )}
             </button>
             <button
-              onClick={(e) => onAddToCart?.(product, e)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddToCart?.(product, e);
+              }}
               style={actionBtnStyle(false, true)}
               title="Add to cart"
             >
               <ShoppingOutlined />
             </button>
             <button
-              onClick={() => onQuickView?.(product)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickView?.(product);
+              }}
               style={actionBtnStyle(false)}
               title="Quick view"
             >
@@ -233,7 +263,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             WebkitBoxOrient: 'vertical',
           }}
         >
-          {product.name}
+          <Link
+            to={`/products/${product.id}`}
+            style={{
+              color: 'inherit',
+              textDecoration: 'none',
+              transition: 'color 0.2s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = STOREFRONT_COLORS.primary)}
+            onMouseLeave={(e) =>
+              (e.currentTarget.style.color = isDark ? '#ffffff' : STOREFRONT_COLORS.textDark)
+            }
+          >
+            {product.name}
+          </Link>
         </h4>
 
         {/* Rating */}
