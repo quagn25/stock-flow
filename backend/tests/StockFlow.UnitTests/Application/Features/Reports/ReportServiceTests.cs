@@ -206,4 +206,72 @@ public class ReportServiceTests
         var formatted = strategy.FormatPeriodKey(date);
         Assert.Equal(expected, formatted);
     }
+
+    [Fact]
+    public async Task GetMonthlyXntComboAsync_ReturnsDataFromRepository()
+    {
+        var expected = new MonthlyXntComboDto
+        {
+            TotalInflow12Months = 50000000m,
+            TotalOutflow12Months = 80000000m,
+            TotalGrossProfit12Months = 30000000m,
+            DataPoints = new List<MonthlyXntDataPoint>
+            {
+                new() { Month = "T10/26", InflowValue = 50000000m, OutflowValue = 80000000m, GrossProfit = 30000000m }
+            }
+        };
+
+        _repoMock.Setup(r => r.GetMonthlyXntComboAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var result = await _service.GetMonthlyXntComboAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(50000000m, result.Value.TotalInflow12Months);
+        Assert.Equal(80000000m, result.Value.TotalOutflow12Months);
+        Assert.Equal(30000000m, result.Value.TotalGrossProfit12Months);
+        Assert.Single(result.Value.DataPoints);
+    }
+
+    [Fact]
+    public async Task GetCategoryDistributionAsync_ReturnsDataFromRepository()
+    {
+        var expected = new CategoryDistributionDto
+        {
+            GrandTotalValue = 100000000m,
+            GrandTotalQuantity = 500,
+            Items = new List<CategoryDistributionItem>
+            {
+                new() { CategoryId = 1, CategoryName = "Rau củ", TotalQuantity = 300, TotalValue = 60000000m, Percentage = 60 },
+                new() { CategoryId = 2, CategoryName = "Trái cây", TotalQuantity = 200, TotalValue = 40000000m, Percentage = 40 }
+            }
+        };
+
+        _repoMock.Setup(r => r.GetCategoryDistributionAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var result = await _service.GetCategoryDistributionAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(100000000m, result.Value.GrandTotalValue);
+        Assert.Equal(2, result.Value.Items.Count);
+    }
+
+    [Fact]
+    public async Task GetRecentTransactionsAsync_ReturnsDataFromRepository()
+    {
+        var expected = new List<RecentTransactionItem>
+        {
+            new() { Id = "1", Code = "PO-001", Type = "in", PartnerName = "NCC A", ItemCount = 2, TotalAmount = 10000000m, CreatedAt = DateTime.UtcNow },
+            new() { Id = "2", Code = "ORD-001", Type = "out", PartnerName = "KH B", ItemCount = 1, TotalAmount = 500000m, CreatedAt = DateTime.UtcNow }
+        };
+
+        _repoMock.Setup(r => r.GetRecentTransactionsAsync(6, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var result = await _service.GetRecentTransactionsAsync(6);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value.Count());
+    }
 }

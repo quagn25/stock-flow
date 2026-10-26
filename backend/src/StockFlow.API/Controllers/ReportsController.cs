@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StockFlow.Application.Features.Reports.DTOs;
@@ -7,7 +9,7 @@ namespace StockFlow.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,Staff")]
 public class ReportsController : ControllerBase
 {
     private readonly IReportService _reportService;
@@ -63,6 +65,27 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> GetCustomerInsights([FromQuery] ReportDateRangeQuery query, [FromQuery] int top = 10, CancellationToken ct = default)
     {
         var result = await _reportService.GetCustomerInsightsAsync(query, top, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("xnt-combo")]
+    public async Task<IActionResult> GetMonthlyXntCombo(CancellationToken ct)
+    {
+        var result = await _reportService.GetMonthlyXntComboAsync(ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("category-distribution")]
+    public async Task<IActionResult> GetCategoryDistribution(CancellationToken ct)
+    {
+        var result = await _reportService.GetCategoryDistributionAsync(ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("recent-transactions")]
+    public async Task<IActionResult> GetRecentTransactions([FromQuery] int limit = 6, CancellationToken ct = default)
+    {
+        var result = await _reportService.GetRecentTransactionsAsync(limit, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
 }

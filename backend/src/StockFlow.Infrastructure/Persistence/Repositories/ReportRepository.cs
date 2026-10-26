@@ -247,4 +247,190 @@ public class ReportRepository : IReportRepository
         if (to.HasValue) query = query.Where(o => o.CreatedAt <= to.Value);
         return await query.CountAsync(ct);
     }
+
+    public async Task<MonthlyXntComboDto> GetMonthlyXntComboAsync(CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var startMonth = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
+
+        var poData = await _context.PurchaseOrders.AsNoTracking()
+            .Where(po => po.Status == PurchaseOrderStatus.Received && po.CreatedAt >= startMonth)
+            .Select(po => new { po.CreatedAt, po.TotalAmount })
+            .ToListAsync(ct);
+
+        var orderData = await _context.Orders.AsNoTracking()
+            .Where(o => o.Status == OrderStatus.Completed && o.CreatedAt >= startMonth)
+            .Select(o => new
+            {
+                o.CreatedAt,
+                o.TotalAmount,
+                Cogs = o.OrderItems.Sum(oi => (decimal)oi.Quantity * (oi.Product != null ? oi.Product.CostPrice : 0))
+            })
+            .ToListAsync(ct);
+
+        var dataPoints = new List<MonthlyXntDataPoint>();
+        for (int i = 0; i < 12; i++)
+        {
+            var m = startMonth.AddMonths(i);
+            var nextM = m.AddMonths(1);
+            var monthLabel = $"T{m.Month:D2}/{m:yy}";
+
+            var inV = poData.Where(p => p.CreatedAt >= m && p.CreatedAt < nextM).Sum(p => p.TotalAmount);
+            var outV = orderData.Where(o => o.CreatedAt >= m && o.CreatedAt < nextM).Sum(o => o.TotalAmount);
+            var cogs = orderData.Where(o => o.CreatedAt >= m && o.CreatedAt < nextM).Sum(o => o.Cogs);
+            var profit = outV - cogs;
+
+            dataPoints.Add(new MonthlyXntDataPoint
+            {
+                Month = monthLabel,
+                InflowValue = inV,
+                OutflowValue = outV,
+                GrossProfit = profit
+            });
+        }
+
+        return new MonthlyXntComboDto
+        {
+            TotalInflow12Months = dataPoints.Sum(x => x.InflowValue),
+            TotalOutflow12Months = dataPoints.Sum(x => x.OutflowValue),
+            TotalGrossProfit12Months = dataPoints.Sum(x => x.GrossProfit),
+            DataPoints = dataPoints
+        };
+    }
+
+    public async Task<CategoryDistributionDto> GetCategoryDistributionAsync(CancellationToken ct = default)
+    {
+        var items = await _context.Inventories.AsNoTracking()
+            .Include(i => i.Product)
+                .ThenInclude(p => p.Category)
+            .Where(i => i.Product != null && i.Product.IsActive)
+            .GroupBy(i => new
+            {
+                CategoryId = i.Product.CategoryId,
+                CategoryName = i.Product.Category != null ? i.Product.Category.Name : "Khác"
+            })
+            .Select(g => new CategoryDistributionItem
+            {
+                CategoryId = g.Key.CategoryId,
+                CategoryName = g.Key.CategoryName,
+                TotalQuantity = g.Sum(x => x.Quantity),
+                TotalValue = g.Sum(x => (decimal)x.Quantity * x.Product.CostPrice)
+            })
+            .OrderByDescending(x => x.TotalValue)
+            .ToListAsync(ct);
+
+        var grandTotalValue = items.Sum(x => x.TotalValue);
+        var grandTotalQty = items.Sum(x => x.TotalQuantity);
+
+        foreach (var item in items)
+        {
+            item.Percentage = grandTotalValue > 0 ? Math.Round((double)(item.TotalValue / grandTotalValue * 100), 1) : 0;
+        }
+
+        return new CategoryDistributionDto
+        {
+            GrandTotalValue = grandTotalValue,
+            GrandTotalQuantity = grandTotalQty,
+            Items = items
+        };
+    }
+
+    public async Task<IEnumerable<RecentTransactionItem>> GetRecentTransactionsAsync(int limit = 6, CancellationToken ct = default)
+    {
+        var recentPOs = await _context.PurchaseOrders.AsNoTracking()
+            .Include(po => po.Supplier)
+            .Include(po => po.PurchaseOrderItems)
+            .OrderByDescending(po => po.CreatedAt)
+            .Take(limit)
+            .Select(po => new RecentTransactionItem
+            {
+                Id = po.Id.ToString(),
+                Code = po.POCode,
+                Type = "in",
+                PartnerName = po.Supplier != null ? po.Supplier.Name : "Nhà cung cấp",
+                ItemCount = po.PurchaseOrderItems.Count,
+                TotalAmount = po.TotalAmount,
+                CreatedAt = po.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        var recentOrders = await _context.Orders.AsNoTracking()
+            .Include(o => o.OrderItems)
+            .OrderByDescending(o => o.CreatedAt)
+            .Take(limit)
+            .Select(o => new RecentTransactionItem
+            {
+                Id = o.Id.ToString(),
+                Code = o.OrderCode,
+                Type = "out",
+                PartnerName = !string.IsNullOrWhiteSpace(o.RecipientName) ? o.RecipientName : "Khách hàng",
+                ItemCount = o.OrderItems.Count,
+                TotalAmount = o.TotalAmount,
+                CreatedAt = o.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        return recentPOs.Concat(recentOrders)
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(limit)
+            .ToList();
+    }
+
+    public async Task<(decimal InflowValue, int InflowQty, int InflowCount)> GetPeriodInflowStatsAsync(
+        DateTime? from, DateTime? to, CancellationToken ct = default)
+    {
+        var query = _context.PurchaseOrders.AsNoTracking()
+            .Include(po => po.PurchaseOrderItems)
+            .Where(po => po.Status == PurchaseOrderStatus.Received);
+
+        if (from.HasValue) query = query.Where(po => po.CreatedAt >= from.Value);
+        if (to.HasValue) query = query.Where(po => po.CreatedAt <= to.Value);
+
+        var list = await query.ToListAsync(ct);
+        var val = list.Sum(x => x.TotalAmount);
+        var qty = list.SelectMany(x => x.PurchaseOrderItems).Sum(i => i.Quantity);
+        var count = list.Count;
+
+        return (val, qty, count);
+    }
+
+    public async Task<(decimal OutflowValue, int OutflowQty, int OutflowCount, decimal GrossProfit)> GetPeriodOutflowStatsAsync(
+        DateTime? from, DateTime? to, CancellationToken ct = default)
+    {
+        var query = _context.Orders.AsNoTracking()
+            .Include(o => o.OrderItems)
+                .ThenInclude(oi => oi.Product)
+            .Where(o => o.Status == OrderStatus.Completed);
+
+        if (from.HasValue) query = query.Where(o => o.CreatedAt >= from.Value);
+        if (to.HasValue) query = query.Where(o => o.CreatedAt <= to.Value);
+
+        var list = await query.ToListAsync(ct);
+        var val = list.Sum(x => x.TotalAmount);
+        var qty = list.SelectMany(x => x.OrderItems).Sum(oi => oi.Quantity);
+        var count = list.Count;
+        var cogs = list.SelectMany(x => x.OrderItems)
+            .Sum(oi => (decimal)oi.Quantity * (oi.Product != null ? oi.Product.CostPrice : 0));
+        var profit = val - cogs;
+
+        return (val, qty, count, profit);
+    }
+
+    public async Task<(decimal TotalValue, int TotalQty, int TotalProducts, int SafeProducts, int LowProducts, int ZeroProducts)> GetCurrentInventoryValueStatsAsync(CancellationToken ct = default)
+    {
+        var raw = await _context.Inventories.AsNoTracking()
+            .Include(i => i.Product)
+            .Where(i => i.Product != null && i.Product.IsActive)
+            .Select(i => new { i.Quantity, i.MinimumStock, i.Product.CostPrice })
+            .ToListAsync(ct);
+
+        var totalVal = raw.Sum(x => (decimal)Math.Max(0, x.Quantity) * x.CostPrice);
+        var totalQty = raw.Sum(x => Math.Max(0, x.Quantity));
+        var totalProds = raw.Count;
+        var safe = raw.Count(x => x.Quantity > x.MinimumStock);
+        var low = raw.Count(x => x.Quantity <= x.MinimumStock && x.Quantity > 0);
+        var zero = raw.Count(x => x.Quantity <= 0);
+
+        return (totalVal, totalQty, totalProds, safe, low, zero);
+    }
 }

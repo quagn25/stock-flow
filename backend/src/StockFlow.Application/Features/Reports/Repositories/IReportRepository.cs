@@ -41,4 +41,12 @@ public interface IReportRepository
     Task<int> GetTotalCustomersCountAsync(CancellationToken ct = default);
     Task<int> GetTotalCompletedOrdersCountAsync(
         DateTime? from, DateTime? to, CancellationToken ct = default);
+
+    // XNT Warehouse Analytics
+    Task<MonthlyXntComboDto> GetMonthlyXntComboAsync(CancellationToken ct = default);
+    Task<CategoryDistributionDto> GetCategoryDistributionAsync(CancellationToken ct = default);
+    Task<IEnumerable<RecentTransactionItem>> GetRecentTransactionsAsync(int limit = 6, CancellationToken ct = default);
+    Task<(decimal InflowValue, int InflowQty, int InflowCount)> GetPeriodInflowStatsAsync(DateTime? from, DateTime? to, CancellationToken ct = default);
+    Task<(decimal OutflowValue, int OutflowQty, int OutflowCount, decimal GrossProfit)> GetPeriodOutflowStatsAsync(DateTime? from, DateTime? to, CancellationToken ct = default);
+    Task<(decimal TotalValue, int TotalQty, int TotalProducts, int SafeProducts, int LowProducts, int ZeroProducts)> GetCurrentInventoryValueStatsAsync(CancellationToken ct = default);
 }

@@ -25,4 +25,9 @@ public interface IReportService
 
     Task<Result<CustomerInsightsDto>> GetCustomerInsightsAsync(
         ReportDateRangeQuery query, int top = 10, CancellationToken ct = default);
+
+    // XNT Warehouse Analytics
+    Task<Result<MonthlyXntComboDto>> GetMonthlyXntComboAsync(CancellationToken ct = default);
+    Task<Result<CategoryDistributionDto>> GetCategoryDistributionAsync(CancellationToken ct = default);
+    Task<Result<IEnumerable<RecentTransactionItem>>> GetRecentTransactionsAsync(int limit = 6, CancellationToken ct = default);
 }

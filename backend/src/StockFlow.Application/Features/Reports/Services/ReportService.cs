@@ -161,4 +161,22 @@ public class ReportService : IReportService
 
         return Result.Success(dto);
     }
+
+    public async Task<Result<MonthlyXntComboDto>> GetMonthlyXntComboAsync(CancellationToken ct = default)
+    {
+        var result = await _reportRepository.GetMonthlyXntComboAsync(ct);
+        return Result.Success(result);
+    }
+
+    public async Task<Result<CategoryDistributionDto>> GetCategoryDistributionAsync(CancellationToken ct = default)
+    {
+        var result = await _reportRepository.GetCategoryDistributionAsync(ct);
+        return Result.Success(result);
+    }
+
+    public async Task<Result<IEnumerable<RecentTransactionItem>>> GetRecentTransactionsAsync(int limit = 6, CancellationToken ct = default)
+    {
+        var result = await _reportRepository.GetRecentTransactionsAsync(limit, ct);
+        return Result.Success(result);
+    }
 }
