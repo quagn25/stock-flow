@@ -179,4 +179,19 @@ public class ReportService : IReportService
         var result = await _reportRepository.GetRecentTransactionsAsync(limit, ct);
         return Result.Success(result);
     }
+
+    public async Task<Result<XntSummaryReportDto>> GetXntSummaryReportAsync(XntReportQuery query, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var from = query.FromDate ?? new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var to = query.ToDate ?? now;
+
+        if (from > to)
+        {
+            (from, to) = (to, from);
+        }
+
+        var result = await _reportRepository.GetXntSummaryReportAsync(from, to, query.CategoryId, query.SearchTerm, ct);
+        return Result.Success(result);
+    }
 }

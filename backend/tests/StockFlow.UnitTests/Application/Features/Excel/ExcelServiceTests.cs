@@ -101,4 +101,55 @@ public class ExcelServiceTests
         Assert.True(result.TotalRows >= 2); // 2 sample rows in template
         Assert.True(result.CreatedCount >= 2);
     }
+
+    [Fact]
+    public void ExportXntReportToExcel_GeneratesNonEmptyByteArray()
+    {
+        var report = new StockFlow.Application.Features.Reports.DTOs.XntSummaryReportDto
+        {
+            FromDate = System.DateTime.UtcNow.AddDays(-30),
+            ToDate = System.DateTime.UtcNow,
+            TotalProducts = 1,
+            TotalBeginningQuantity = 50,
+            TotalBeginningValue = 500000m,
+            TotalInflowQuantity = 100,
+            TotalInflowValue = 1000000m,
+            TotalOutflowQuantity = 80,
+            TotalOutflowValue = 800000m,
+            TotalOutflowRevenue = 1200000m,
+            TotalEndingQuantity = 70,
+            TotalEndingValue = 700000m,
+            TotalGrossProfit = 400000m,
+            AverageProfitMargin = 33.3,
+            Items = new List<StockFlow.Application.Features.Reports.DTOs.XntReportItemDto>
+            {
+                new()
+                {
+                    ProductId = 1,
+                    ProductCode = "SKU-01",
+                    ProductName = "Cải Bó Xôi Hữu Cơ",
+                    CategoryName = "Rau Củ Tươi",
+                    Unit = "Kg",
+                    CostPrice = 10000m,
+                    SellingPrice = 15000m,
+                    BeginningQuantity = 50,
+                    BeginningValue = 500000m,
+                    InflowQuantity = 100,
+                    InflowValue = 1000000m,
+                    OutflowQuantity = 80,
+                    OutflowValue = 800000m,
+                    OutflowRevenue = 1200000m,
+                    EndingQuantity = 70,
+                    EndingValue = 700000m,
+                    GrossProfit = 400000m,
+                    GrossProfitMargin = 33.3
+                }
+            }
+        };
+
+        var bytes = _service.ExportXntReportToExcel(report);
+
+        Assert.NotNull(bytes);
+        Assert.True(bytes.Length > 0);
+    }
 }

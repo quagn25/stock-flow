@@ -49,4 +49,5 @@ public interface IReportRepository
     Task<(decimal InflowValue, int InflowQty, int InflowCount)> GetPeriodInflowStatsAsync(DateTime? from, DateTime? to, CancellationToken ct = default);
     Task<(decimal OutflowValue, int OutflowQty, int OutflowCount, decimal GrossProfit)> GetPeriodOutflowStatsAsync(DateTime? from, DateTime? to, CancellationToken ct = default);
     Task<(decimal TotalValue, int TotalQty, int TotalProducts, int SafeProducts, int LowProducts, int ZeroProducts)> GetCurrentInventoryValueStatsAsync(CancellationToken ct = default);
+    Task<XntSummaryReportDto> GetXntSummaryReportAsync(DateTime fromDate, DateTime toDate, int? categoryId = null, string? searchTerm = null, CancellationToken ct = default);
 }

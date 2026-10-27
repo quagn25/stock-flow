@@ -10,6 +10,7 @@ using StockFlow.Application.Features.Categories.Repositories;
 using StockFlow.Application.Features.Excel.DTOs;
 using StockFlow.Application.Features.Inventory;
 using StockFlow.Application.Features.Products.Repositories;
+using StockFlow.Application.Features.Reports.DTOs;
 using StockFlow.Domain.Entities;
 using StockFlow.Domain.Enums;
 using DomainInventory = StockFlow.Domain.Entities.Inventory;
@@ -178,6 +179,184 @@ public class ExcelService(
         }
 
         worksheet.Columns().AdjustToContents();
+
+        using var ms = new MemoryStream();
+        workbook.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    public byte[] ExportXntReportToExcel(XntSummaryReportDto report)
+    {
+        using var workbook = new XLWorkbook();
+        var ws = workbook.Worksheets.Add("BaoCao_XNT");
+
+        // 1. Company and Report Header
+        ws.Cell(1, 1).Value = "HỆ THỐNG QUẢN LÝ KHO NÔNG SẢN STOCKFLOW / VEGIST";
+        ws.Range(1, 1, 1, 16).Merge();
+        ws.Cell(1, 1).Style.Font.Bold = true;
+        ws.Cell(1, 1).Style.Font.FontSize = 11;
+        ws.Cell(1, 1).Style.Font.FontColor = XLColor.FromHtml("#059669");
+
+        ws.Cell(2, 1).Value = "BÁO CÁO TỔNG HỢP XUẤT - NHẬP - TỒN (XNT)";
+        ws.Range(2, 1, 2, 16).Merge();
+        ws.Cell(2, 1).Style.Font.Bold = true;
+        ws.Cell(2, 1).Style.Font.FontSize = 16;
+        ws.Cell(2, 1).Style.Font.FontColor = XLColor.FromHtml("#0f172a");
+        ws.Cell(2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        ws.Cell(3, 1).Value = $"Kỳ báo cáo: Từ ngày {report.FromDate:dd/MM/yyyy} đến ngày {report.ToDate:dd/MM/yyyy}  |  Ngày lập: {DateTime.Now:dd/MM/yyyy HH:mm:ss}";
+        ws.Range(3, 1, 3, 16).Merge();
+        ws.Cell(3, 1).Style.Font.Italic = true;
+        ws.Cell(3, 1).Style.Font.FontSize = 10;
+        ws.Cell(3, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        // 2. Summary KPI Box (Row 5)
+        ws.Cell(5, 1).Value = $"TỒN ĐẦU KỲ: {report.TotalBeginningQuantity:N0} ({report.TotalBeginningValue:N0} ₫)  |  NHẬP KỲ: {report.TotalInflowQuantity:N0} ({report.TotalInflowValue:N0} ₫)  |  XUẤT KỲ: {report.TotalOutflowQuantity:N0} (Vốn: {report.TotalOutflowValue:N0} ₫ - DT: {report.TotalOutflowRevenue:N0} ₫)  |  TỒN CUỐI: {report.TotalEndingQuantity:N0} ({report.TotalEndingValue:N0} ₫)  |  LÃI GỘP: {report.TotalGrossProfit:N0} ₫ ({report.AverageProfitMargin}%)";
+        ws.Range(5, 1, 5, 16).Merge();
+        ws.Cell(5, 1).Style.Font.Bold = true;
+        ws.Cell(5, 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#ecfdf5");
+        ws.Cell(5, 1).Style.Font.FontColor = XLColor.FromHtml("#065f46");
+        ws.Cell(5, 1).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        ws.Cell(5, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        // 3. Multi-row Headers
+        void StyleGroupHeader(int startCol, int endCol, string title, string bgColor)
+        {
+            ws.Range(6, startCol, 6, endCol).Merge();
+            var c = ws.Cell(6, startCol);
+            c.Value = title;
+            c.Style.Font.Bold = true;
+            c.Style.Font.FontSize = 10;
+            c.Style.Font.FontColor = XLColor.White;
+            c.Style.Fill.BackgroundColor = XLColor.FromHtml(bgColor);
+            c.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            c.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        }
+
+        StyleGroupHeader(1, 5, "THÔNG TIN HÀNG HÓA", "#1e293b");
+        StyleGroupHeader(6, 7, "TỒN ĐẦU KỲ", "#2563eb");
+        StyleGroupHeader(8, 9, "NHẬP TRONG KỲ", "#059669");
+        StyleGroupHeader(10, 12, "XUẤT TRONG KỲ", "#ea580c");
+        StyleGroupHeader(13, 14, "TỒN CUỐI KỲ", "#4f46e5");
+        StyleGroupHeader(15, 16, "LÃI GỘP BÁN HÀNG", "#d97706");
+
+        string[] subHeaders = [
+            "STT", "Mã SKU", "Tên Sản Phẩm", "Danh Mục", "ĐVT",
+            "Số Lượng", "Thành Tiền (₫)",
+            "Số Lượng", "Thành Tiền (₫)",
+            "Số Lượng", "Giá Vốn (₫)", "Doanh Thu (₫)",
+            "Số Lượng", "Thành Tiền (₫)",
+            "Tiền Lãi (₫)", "Tỷ Suất (%)"
+        ];
+
+        for (int i = 0; i < subHeaders.Length; i++)
+        {
+            var cell = ws.Cell(7, i + 1);
+            cell.Value = subHeaders[i];
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontSize = 9.5;
+            cell.Style.Font.FontColor = XLColor.FromHtml("#334155");
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#f1f5f9");
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        }
+
+        // 4. Data Rows
+        int r = 8;
+        int stt = 1;
+        foreach (var item in report.Items)
+        {
+            ws.Cell(r, 1).Value = stt++;
+            ws.Cell(r, 2).Value = item.ProductCode;
+            ws.Cell(r, 3).Value = item.ProductName;
+            ws.Cell(r, 4).Value = item.CategoryName;
+            ws.Cell(r, 5).Value = item.Unit;
+
+            ws.Cell(r, 6).Value = item.BeginningQuantity;
+            ws.Cell(r, 7).Value = item.BeginningValue;
+
+            ws.Cell(r, 8).Value = item.InflowQuantity;
+            ws.Cell(r, 9).Value = item.InflowValue;
+
+            ws.Cell(r, 10).Value = item.OutflowQuantity;
+            ws.Cell(r, 11).Value = item.OutflowValue;
+            ws.Cell(r, 12).Value = item.OutflowRevenue;
+
+            ws.Cell(r, 13).Value = item.EndingQuantity;
+            ws.Cell(r, 14).Value = item.EndingValue;
+
+            ws.Cell(r, 15).Value = item.GrossProfit;
+            ws.Cell(r, 16).Value = item.GrossProfitMargin / 100.0;
+
+            ws.Cell(r, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(r, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(r, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            ws.Cell(r, 6).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 8).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 10).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 13).Style.NumberFormat.Format = "#,##0";
+
+            ws.Cell(r, 7).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 9).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 11).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 12).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 14).Style.NumberFormat.Format = "#,##0";
+            ws.Cell(r, 15).Style.NumberFormat.Format = "#,##0";
+
+            ws.Cell(r, 16).Style.NumberFormat.Format = "0.0%";
+
+            if (r % 2 == 1)
+            {
+                ws.Range(r, 1, r, 16).Style.Fill.BackgroundColor = XLColor.FromHtml("#f8fafc");
+            }
+
+            for (int col = 1; col <= 16; col++)
+            {
+                ws.Cell(r, col).Style.Border.OutsideBorder = XLBorderStyleValues.Hair;
+            }
+
+            r++;
+        }
+
+        // 5. Total Row
+        ws.Range(r, 1, r, 5).Merge();
+        var totCell = ws.Cell(r, 1);
+        totCell.Value = "TỔNG CỘNG";
+        totCell.Style.Font.Bold = true;
+        totCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        ws.Cell(r, 6).Value = report.TotalBeginningQuantity;
+        ws.Cell(r, 7).Value = report.TotalBeginningValue;
+        ws.Cell(r, 8).Value = report.TotalInflowQuantity;
+        ws.Cell(r, 9).Value = report.TotalInflowValue;
+        ws.Cell(r, 10).Value = report.TotalOutflowQuantity;
+        ws.Cell(r, 11).Value = report.TotalOutflowValue;
+        ws.Cell(r, 12).Value = report.TotalOutflowRevenue;
+        ws.Cell(r, 13).Value = report.TotalEndingQuantity;
+        ws.Cell(r, 14).Value = report.TotalEndingValue;
+        ws.Cell(r, 15).Value = report.TotalGrossProfit;
+        ws.Cell(r, 16).Value = report.AverageProfitMargin / 100.0;
+
+        ws.Cell(r, 6).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 7).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 8).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 9).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 10).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 11).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 12).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 13).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 14).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 15).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(r, 16).Style.NumberFormat.Format = "0.0%";
+
+        var totalRange = ws.Range(r, 1, r, 16);
+        totalRange.Style.Font.Bold = true;
+        totalRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#e2e8f0");
+        totalRange.Style.Border.TopBorder = XLBorderStyleValues.Thin;
+        totalRange.Style.Border.BottomBorder = XLBorderStyleValues.Double;
+
+        ws.Columns().AdjustToContents();
 
         using var ms = new MemoryStream();
         workbook.SaveAs(ms);

@@ -274,4 +274,67 @@ public class ReportServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal(2, result.Value.Count());
     }
+
+    [Fact]
+    public async Task GetXntSummaryReportAsync_ReturnsReportFromRepository()
+    {
+        var from = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
+        var to = new DateTime(2026, 10, 31, 23, 59, 59, DateTimeKind.Utc);
+        var query = new XntReportQuery { FromDate = from, ToDate = to };
+
+        var expected = new XntSummaryReportDto
+        {
+            FromDate = from,
+            ToDate = to,
+            TotalProducts = 1,
+            TotalBeginningQuantity = 10,
+            TotalBeginningValue = 100000m,
+            TotalInflowQuantity = 20,
+            TotalInflowValue = 200000m,
+            TotalOutflowQuantity = 15,
+            TotalOutflowValue = 150000m,
+            TotalOutflowRevenue = 225000m,
+            TotalEndingQuantity = 15,
+            TotalEndingValue = 150000m,
+            TotalGrossProfit = 75000m,
+            AverageProfitMargin = 33.3,
+            Items = new List<XntReportItemDto>
+            {
+                new()
+                {
+                    ProductId = 1,
+                    ProductCode = "SKU-01",
+                    ProductName = "Cải Bó Xôi",
+                    CategoryName = "Rau Củ",
+                    Unit = "Kg",
+                    CostPrice = 10000m,
+                    SellingPrice = 15000m,
+                    BeginningQuantity = 10,
+                    BeginningValue = 100000m,
+                    InflowQuantity = 20,
+                    InflowValue = 200000m,
+                    OutflowQuantity = 15,
+                    OutflowValue = 150000m,
+                    OutflowRevenue = 225000m,
+                    EndingQuantity = 15,
+                    EndingValue = 150000m,
+                    GrossProfit = 75000m,
+                    GrossProfitMargin = 33.3
+                }
+            }
+        };
+
+        _repoMock.Setup(r => r.GetXntSummaryReportAsync(from, to, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var result = await _service.GetXntSummaryReportAsync(query);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, result.Value.TotalProducts);
+        Assert.Equal(10, result.Value.TotalBeginningQuantity);
+        Assert.Equal(20, result.Value.TotalInflowQuantity);
+        Assert.Equal(15, result.Value.TotalOutflowQuantity);
+        Assert.Equal(15, result.Value.TotalEndingQuantity);
+        Assert.Equal(75000m, result.Value.TotalGrossProfit);
+    }
 }

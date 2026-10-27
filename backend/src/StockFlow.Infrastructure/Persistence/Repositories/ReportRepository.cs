@@ -433,4 +433,130 @@ public class ReportRepository : IReportRepository
 
         return (totalVal, totalQty, totalProds, safe, low, zero);
     }
+
+    public async Task<XntSummaryReportDto> GetXntSummaryReportAsync(
+        DateTime fromDate, DateTime toDate, int? categoryId = null, string? searchTerm = null, CancellationToken ct = default)
+    {
+        var prodQuery = _context.Products.AsNoTracking()
+            .Include(p => p.Category)
+            .Include(p => p.Inventory)
+            .Where(p => p.IsActive);
+
+        if (categoryId.HasValue && categoryId.Value > 0)
+        {
+            prodQuery = prodQuery.Where(p => p.CategoryId == categoryId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.Trim().ToLower();
+            prodQuery = prodQuery.Where(p => p.Name.ToLower().Contains(term) || p.SKU.ToLower().Contains(term));
+        }
+
+        var products = await prodQuery.ToListAsync(ct);
+        var productIds = products.Select(p => p.Id).ToList();
+
+        var txQuery = _context.InventoryTransactions.AsNoTracking()
+            .Where(t => productIds.Contains(t.ProductId) && t.CreatedAt >= fromDate);
+
+        var allTransactions = await txQuery.ToListAsync(ct);
+
+        var completedOrderSales = await _context.OrderItems.AsNoTracking()
+            .Where(oi => productIds.Contains(oi.ProductId) &&
+                         oi.Order.Status == OrderStatus.Completed &&
+                         oi.Order.CreatedAt >= fromDate &&
+                         oi.Order.CreatedAt <= toDate)
+            .GroupBy(oi => oi.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Revenue = g.Sum(x => x.SubTotal)
+            })
+            .ToDictionaryAsync(x => x.ProductId, ct);
+
+        var items = new List<XntReportItemDto>();
+
+        foreach (var p in products)
+        {
+            var pTxs = allTransactions.Where(t => t.ProductId == p.Id).ToList();
+
+            var postPeriodChange = pTxs.Where(t => t.CreatedAt > toDate).Sum(t => t.QuantityChange);
+            var currentStock = p.Inventory != null ? p.Inventory.Quantity : 0;
+            var endingQty = Math.Max(0, currentStock - postPeriodChange);
+
+            var inPeriodTxs = pTxs.Where(t => t.CreatedAt <= toDate).ToList();
+            var inflowQty = inPeriodTxs.Where(t => t.QuantityChange > 0).Sum(t => t.QuantityChange);
+            var outflowQty = Math.Abs(inPeriodTxs.Where(t => t.QuantityChange < 0).Sum(t => t.QuantityChange));
+
+            var beginningQty = endingQty - inflowQty + outflowQty;
+            if (beginningQty < 0) beginningQty = 0;
+
+            var cost = p.CostPrice;
+            var selling = p.SellingPrice;
+
+            var begVal = (decimal)beginningQty * cost;
+            var inVal = (decimal)inflowQty * cost;
+            var outCostVal = (decimal)outflowQty * cost;
+            var endVal = (decimal)endingQty * cost;
+
+            decimal outRevenue = 0;
+            if (completedOrderSales.TryGetValue(p.Id, out var salesInfo) && salesInfo.Revenue > 0)
+            {
+                outRevenue = salesInfo.Revenue;
+            }
+            else if (outflowQty > 0)
+            {
+                outRevenue = (decimal)outflowQty * selling;
+            }
+
+            var grossProfit = outRevenue - outCostVal;
+            var margin = outRevenue > 0 ? (double)(grossProfit / outRevenue * 100) : 0;
+
+            items.Add(new XntReportItemDto
+            {
+                ProductId = p.Id,
+                ProductCode = p.SKU,
+                ProductName = p.Name,
+                CategoryName = p.Category != null ? p.Category.Name : "Khác",
+                Unit = !string.IsNullOrWhiteSpace(p.Unit) ? p.Unit : "Kg",
+                CostPrice = cost,
+                SellingPrice = selling,
+                BeginningQuantity = beginningQty,
+                BeginningValue = begVal,
+                InflowQuantity = inflowQty,
+                InflowValue = inVal,
+                OutflowQuantity = outflowQty,
+                OutflowValue = outCostVal,
+                OutflowRevenue = outRevenue,
+                EndingQuantity = endingQty,
+                EndingValue = endVal,
+                GrossProfit = grossProfit,
+                GrossProfitMargin = Math.Round(margin, 1)
+            });
+        }
+
+        var report = new XntSummaryReportDto
+        {
+            FromDate = fromDate,
+            ToDate = toDate,
+            TotalProducts = items.Count,
+            TotalBeginningQuantity = items.Sum(x => x.BeginningQuantity),
+            TotalBeginningValue = items.Sum(x => x.BeginningValue),
+            TotalInflowQuantity = items.Sum(x => x.InflowQuantity),
+            TotalInflowValue = items.Sum(x => x.InflowValue),
+            TotalOutflowQuantity = items.Sum(x => x.OutflowQuantity),
+            TotalOutflowValue = items.Sum(x => x.OutflowValue),
+            TotalOutflowRevenue = items.Sum(x => x.OutflowRevenue),
+            TotalEndingQuantity = items.Sum(x => x.EndingQuantity),
+            TotalEndingValue = items.Sum(x => x.EndingValue),
+            TotalGrossProfit = items.Sum(x => x.GrossProfit),
+            Items = items.OrderBy(x => x.ProductName).ToList()
+        };
+
+        report.AverageProfitMargin = report.TotalOutflowRevenue > 0
+            ? Math.Round((double)(report.TotalGrossProfit / report.TotalOutflowRevenue * 100), 1)
+            : 0;
+
+        return report;
+    }
 }

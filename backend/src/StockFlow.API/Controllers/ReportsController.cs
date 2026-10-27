@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using StockFlow.Application.Features.Excel.Services;
 using StockFlow.Application.Features.Reports.DTOs;
 using StockFlow.Application.Features.Reports.Services;
 
@@ -13,10 +14,12 @@ namespace StockFlow.API.Controllers;
 public class ReportsController : ControllerBase
 {
     private readonly IReportService _reportService;
+    private readonly IExcelService _excelService;
 
-    public ReportsController(IReportService reportService)
+    public ReportsController(IReportService reportService, IExcelService excelService)
     {
         _reportService = reportService;
+        _excelService = excelService;
     }
 
     [HttpGet("revenue")]
@@ -87,5 +90,26 @@ public class ReportsController : ControllerBase
     {
         var result = await _reportService.GetRecentTransactionsAsync(limit, ct);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("xnt-summary")]
+    public async Task<IActionResult> GetXntSummary([FromQuery] XntReportQuery query, CancellationToken ct)
+    {
+        var result = await _reportService.GetXntSummaryReportAsync(query, ct);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    [HttpGet("xnt-summary/export-excel")]
+    public async Task<IActionResult> ExportXntExcel([FromQuery] XntReportQuery query, CancellationToken ct)
+    {
+        var result = await _reportService.GetXntSummaryReportAsync(query, ct);
+        if (!result.IsSuccess)
+        {
+            return BadRequest(result.Error);
+        }
+
+        var bytes = _excelService.ExportXntReportToExcel(result.Value);
+        var fileName = $"BaoCao_XNT_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
 }
