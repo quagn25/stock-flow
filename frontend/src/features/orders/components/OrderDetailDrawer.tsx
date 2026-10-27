@@ -1,5 +1,7 @@
-import React from 'react';
-import { Drawer, Descriptions, Divider, Spin } from 'antd';
+import React, { useState } from 'react';
+import { Drawer, Descriptions, Divider, Spin, Button } from 'antd';
+import { PrinterOutlined } from '@ant-design/icons';
+import WarehouseDocumentPrintModal from '../../../components/common/WarehouseDocumentPrintModal';
 import { useGetAdminOrderByIdQuery } from '../orderApi';
 import OrderStatusTag from './OrderStatusTag';
 import PaymentStatusTag from './PaymentStatusTag';
@@ -12,6 +14,7 @@ interface Props {
 }
 
 const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
+  const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
   const { data: order, isLoading, isError } = useGetAdminOrderByIdQuery(orderId as number, {
     skip: !orderId,
   });
@@ -33,6 +36,13 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
         <div>
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <OrderActions order={order} />
+            <Button
+              icon={<PrinterOutlined />}
+              onClick={() => setShowPrintModal(true)}
+              style={{ fontWeight: 600 }}
+            >
+              In Phiếu Xuất Kho
+            </Button>
           </div>
           <Descriptions title="Thông tin người nhận" bordered column={1} size="small">
             <Descriptions.Item label="Khách hàng">{order.customerName}</Descriptions.Item>
@@ -75,6 +85,33 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
             </div>
           </div>
         </div>
+      )}
+      {showPrintModal && order && (
+        <WarehouseDocumentPrintModal
+          visible={showPrintModal}
+          onClose={() => setShowPrintModal(false)}
+          type="outbound"
+          documentCode={order.orderCode}
+          documentDate={order.createdAt}
+          partnerName={order.recipientName || order.customerName}
+          partnerPhone={order.recipientPhone}
+          partnerAddress={order.shippingAddress}
+          reason="Xuất kho giao hàng cho khách hàng theo đơn hàng trực tuyến"
+          items={(order.items || []).map((i) => ({
+            id: i.id,
+            sku: i.productSku,
+            name: i.productName,
+            unit: 'Kg',
+            quantityOrder: i.quantity,
+            quantityActual: i.quantity,
+            unitPrice: i.unitPrice,
+            subTotal: i.subTotal,
+          }))}
+          subTotal={order.subTotal}
+          shippingFee={order.shippingFee}
+          discountAmount={order.discountAmount}
+          totalAmount={order.totalAmount}
+        />
       )}
     </Drawer>
   );

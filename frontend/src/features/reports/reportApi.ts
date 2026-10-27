@@ -11,6 +11,8 @@ import type {
   MonthlyXntComboDto,
   CategoryDistributionDto,
   RecentTransactionItem,
+  XntReportQuery,
+  XntSummaryReportDto,
 } from './types';
 
 export const reportApi = api.injectEndpoints({
@@ -83,6 +85,14 @@ export const reportApi = api.injectEndpoints({
       query: (limit) => `/reports/recent-transactions?limit=${limit || 6}`,
       providesTags: ['Order', 'PurchaseOrder'],
     }),
+
+    getXntSummaryReport: builder.query<XntSummaryReportDto, XntReportQuery>({
+      query: (params) => ({
+        url: '/reports/xnt-summary',
+        params,
+      }),
+      providesTags: ['Order', 'PurchaseOrder', 'Inventory', 'Product'],
+    }),
   }),
 });
 
@@ -97,4 +107,5 @@ export const {
   useGetMonthlyXntComboQuery,
   useGetCategoryDistributionQuery,
   useGetRecentTransactionsQuery,
+  useGetXntSummaryReportQuery,
 } = reportApi;

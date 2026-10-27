@@ -158,3 +158,50 @@ export interface RecentTransactionItem {
   totalAmount: number;
   createdAt: string;
 }
+
+// 9. XNT Detailed Balance Report
+export interface XntReportQuery {
+  fromDate?: string;
+  toDate?: string;
+  categoryId?: number;
+  searchTerm?: string;
+}
+
+export interface XntReportItemDto {
+  productId: number;
+  productCode: string;
+  productName: string;
+  categoryName: string;
+  unit: string;
+  costPrice: number;
+  sellingPrice: number;
+  beginningQuantity: number;
+  beginningValue: number;
+  inflowQuantity: number;
+  inflowValue: number;
+  outflowQuantity: number;
+  outflowValue: number;
+  outflowRevenue: number;
+  endingQuantity: number;
+  endingValue: number;
+  grossProfit: number;
+  grossProfitMargin: number;
+}
+
+export interface XntSummaryReportDto {
+  fromDate: string;
+  toDate: string;
+  totalProducts: number;
+  totalBeginningQuantity: number;
+  totalBeginningValue: number;
+  totalInflowQuantity: number;
+  totalInflowValue: number;
+  totalOutflowQuantity: number;
+  totalOutflowValue: number;
+  totalOutflowRevenue: number;
+  totalEndingQuantity: number;
+  totalEndingValue: number;
+  totalGrossProfit: number;
+  averageProfitMargin: number;
+  items: XntReportItemDto[];
+}

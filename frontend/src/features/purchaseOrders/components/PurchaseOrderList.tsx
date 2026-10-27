@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { Table, Tag, Button, Space, Input, Select, message, Popconfirm } from 'antd';
-import { EditOutlined, FileDoneOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
+import {
+  EditOutlined,
+  FileDoneOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  PrinterOutlined,
+} from '@ant-design/icons';
 import { 
   useGetPurchaseOrdersQuery,
   useConfirmPurchaseOrderMutation,
@@ -10,6 +16,7 @@ import {
 import { useGetSuppliersQuery } from '../../suppliers/supplierApi';
 import { PurchaseOrderStatus } from '../types';
 import type { PurchaseOrderDto } from '../types';
+import WarehouseDocumentPrintModal from '../../../components/common/WarehouseDocumentPrintModal';
 import dayjs from 'dayjs';
 
 const { Search } = Input;
@@ -24,6 +31,7 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [supplierId, setSupplierId] = useState<number | undefined>(undefined);
   const [status, setStatus] = useState<PurchaseOrderStatus | undefined>(undefined);
+  const [selectedPOForPrint, setSelectedPOForPrint] = useState<PurchaseOrderDto | null>(null);
 
   const { data: pos, isLoading, isFetching } = useGetPurchaseOrdersQuery({ searchTerm, supplierId, status });
   const { data: suppliers } = useGetSuppliersQuery({ isActive: true });
@@ -127,6 +135,13 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
               <Button size="small" danger icon={<CloseCircleOutlined />}>Hủy</Button>
             </Popconfirm>
           )}
+          <Button
+            size="small"
+            icon={<PrinterOutlined />}
+            onClick={() => setSelectedPOForPrint(record)}
+          >
+            In phiếu
+          </Button>
         </Space>
       ),
     },
@@ -176,6 +191,29 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
         loading={isLoading || isFetching}
         pagination={{ pageSize: 10 }}
       />
+
+      {selectedPOForPrint && (
+        <WarehouseDocumentPrintModal
+          visible={!!selectedPOForPrint}
+          onClose={() => setSelectedPOForPrint(null)}
+          type="inbound"
+          documentCode={selectedPOForPrint.poCode}
+          documentDate={selectedPOForPrint.receivedDate || selectedPOForPrint.createdAt}
+          partnerName={selectedPOForPrint.supplierName}
+          items={(selectedPOForPrint.items || []).map((i) => ({
+            id: i.productId,
+            sku: i.sku,
+            name: i.productName,
+            unit: 'Kg',
+            quantityOrder: i.quantity,
+            quantityActual: i.quantity,
+            unitPrice: i.unitCost,
+            subTotal: i.subTotal,
+          }))}
+          subTotal={selectedPOForPrint.totalAmount}
+          totalAmount={selectedPOForPrint.totalAmount}
+        />
+      )}
     </Space>
   );
 };

@@ -53,6 +53,7 @@ const CustomerDetailPage = lazy(() => import('./features/customers/pages/Custome
 const CustomerProfilePage = lazy(() => import('./features/customers/pages/CustomerProfilePage'));
 const CustomerAddressPage = lazy(() => import('./features/customers/pages/CustomerAddressPage'));
 const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage'));
+const XntReportPage = lazy(() => import('./features/reports/pages/XntReportPage'));
 
 // 4. Common Error Pages
 const Forbidden = lazy(() => import('./components/common/Forbidden'));
@@ -218,6 +219,14 @@ function App() {
               element={
                 <Suspense fallback={<TablePageSkeleton />}>
                   <ReviewManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="reports/xnt"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <XntReportPage />
                 </Suspense>
               }
             />

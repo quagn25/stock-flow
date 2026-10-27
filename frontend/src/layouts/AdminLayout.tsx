@@ -13,6 +13,7 @@ import {
   ShopOutlined,
   FileTextOutlined,
   BarChartOutlined,
+  CalculatorOutlined,
   StarOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -70,6 +71,7 @@ const AdminLayout: React.FC = () => {
     if (path.startsWith('/admin/suppliers')) return 'suppliers';
     if (path.startsWith('/admin/purchase-orders')) return 'purchase-orders';
     if (path.startsWith('/admin/reviews')) return 'reviews';
+    if (path.startsWith('/admin/reports/xnt')) return 'reports-xnt';
     if (path.startsWith('/admin/reports')) return 'reports';
     return 'dashboard';
   }, [location.pathname]);
@@ -148,9 +150,32 @@ const AdminLayout: React.FC = () => {
       label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>PHÂN TÍCH & BÁO CÁO</span> : null,
       children: [
         {
+          key: 'reports-xnt',
+          icon: <CalculatorOutlined style={{ fontSize: 16, color: '#10b981' }} />,
+          label: (
+            <Link to="/admin/reports/xnt" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>Báo cáo XNT</span>
+              {!collapsed && (
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    padding: '1px 5px',
+                    borderRadius: 4,
+                    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                    color: '#34d399',
+                    fontWeight: 700,
+                  }}
+                >
+                  XNT
+                </span>
+              )}
+            </Link>
+          ),
+        },
+        {
           key: 'reports',
           icon: <BarChartOutlined style={{ fontSize: 16 }} />,
-          label: <Link to="/admin/reports">Báo cáo & Phân tích</Link>,
+          label: <Link to="/admin/reports">Báo cáo Doanh thu</Link>,
         },
       ],
     },
