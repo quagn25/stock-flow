@@ -4,9 +4,9 @@ import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import { useLoginMutation, useGoogleLoginMutation } from '../authApi';
 import { useAppDispatch } from '../../../store/hooks';
 import { setCredentials } from '../authSlice';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import type { LoginRequest } from '../types';
-import { ArrowRightOutlined, MailOutlined, LockOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, MailOutlined, LockOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import AuthLayout from '../../../layouts/AuthLayout';
 import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
@@ -19,15 +19,37 @@ export const LoginPage: React.FC = () => {
   const [googleLogin, { isLoading: isGoogleLoading }] = useGoogleLoginMutation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isDark } = useTheme();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Điều hướng thông minh sau khi đăng nhập thành công
+  const handleRedirectAfterLogin = (roles: string[]) => {
+    const fromLocation = (location.state as any)?.from;
+    const fromPath = typeof fromLocation === 'string' ? fromLocation : fromLocation?.pathname;
+
+    // Nếu người dùng trước đó bị chặn khi truy cập một route cụ thể
+    if (fromPath && !['/login', '/register', '/forgot-password', '/reset-password', '/403'].includes(fromPath)) {
+      navigate(fromPath, { replace: true });
+      return;
+    }
+
+    // Mặc định phân luồng theo vai trò người dùng
+    if (roles.includes('Admin')) {
+      navigate('/admin', { replace: true });
+    } else if (roles.includes('Staff')) {
+      navigate('/staff', { replace: true });
+    } else {
+      navigate('/', { replace: true });
+    }
+  };
 
   const onFinish = async (values: LoginRequest) => {
     try {
       setErrorMsg(null);
       const result = await login(values).unwrap();
       dispatch(setCredentials(result));
-      navigate('/');
+      handleRedirectAfterLogin(result.roles || []);
     } catch (err) {
       const error = err as { data?: { description?: string; message?: string } };
       if (error?.data?.description) {
@@ -53,7 +75,7 @@ export const LoginPage: React.FC = () => {
         rememberMe,
       }).unwrap();
       dispatch(setCredentials(result));
-      navigate('/');
+      handleRedirectAfterLogin(result.roles || []);
     } catch (err) {
       const error = err as { data?: { description?: string; message?: string } };
       if (error?.data?.description) {
@@ -66,6 +88,8 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const redirectReason = (location.state as any)?.reason;
+
   return (
     <AuthLayout
       titlePrefix="Đăng nhập"
@@ -75,6 +99,21 @@ export const LoginPage: React.FC = () => {
       heroSubtitle="Gia nhập cùng hàng ngàn khách hàng tin chọn nông sản và thực phẩm hữu cơ Vegist mỗi ngày."
       heroImage="https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80"
     >
+      {redirectReason === 'checkout' && (
+        <Alert
+          message="Vui lòng đăng nhập tài khoản để tiến hành đặt hàng."
+          type="info"
+          showIcon
+          icon={<InfoCircleOutlined />}
+          style={{
+            marginBottom: 20,
+            borderRadius: 10,
+            border: '1px solid #bfdbfe',
+            backgroundColor: isDark ? '#172554' : '#eff6ff',
+          }}
+        />
+      )}
+
       {errorMsg && (
         <Alert
           message={errorMsg}
@@ -108,7 +147,7 @@ export const LoginPage: React.FC = () => {
           style={{ marginBottom: 18 }}
         >
           <Input
-            placeholder="ban@example.com hoặc 0912..."
+            placeholder="admin@stockflow.vn hoặc 0912..."
             prefix={<MailOutlined style={{ color: STOREFRONT_COLORS.textMuted, marginRight: 6 }} />}
             style={{
               height: 46,

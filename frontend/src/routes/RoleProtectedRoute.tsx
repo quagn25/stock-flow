@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../store/hooks';
 
 interface RoleProtectedRouteProps {
@@ -8,10 +8,11 @@ interface RoleProtectedRouteProps {
 
 export const RoleProtectedRoute: React.FC<RoleProtectedRouteProps> = ({ allowedRoles }) => {
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const location = useLocation();
 
-  if (!isAuthenticated) {
-    // Không đăng nhập -> Đẩy ra trang login
-    return <Navigate to="/login" replace />;
+  if (!isAuthenticated || !user) {
+    // Không đăng nhập hoặc chưa có thông tin user -> Chuyển về login kèm location để quay lại
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   // Admin có quyền cao nhất nên luôn được bypass kiểm tra quyền

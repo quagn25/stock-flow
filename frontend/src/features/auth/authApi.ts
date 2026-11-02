@@ -1,6 +1,14 @@
 import { api } from '../../store/api';
 import type { AuthResponse, LoginRequest, RegisterRequest } from './types';
 
+export interface CurrentUserResponse {
+  id: string;
+  email: string;
+  fullName: string;
+  roles: string[];
+  phoneNumber?: string;
+}
+
 export const authApi = api.injectEndpoints({
   endpoints: (builder) => ({
     login: builder.mutation<AuthResponse, LoginRequest>({
@@ -45,6 +53,9 @@ export const authApi = api.injectEndpoints({
         body: data,
       }),
     }),
+    getMe: builder.query<CurrentUserResponse, void>({
+      query: () => '/auth/me',
+    }),
   }),
 });
 
@@ -55,4 +66,5 @@ export const {
   useForgotPasswordMutation,
   useResetPasswordMutation,
   useGoogleLoginMutation,
+  useGetMeQuery,
 } = authApi;

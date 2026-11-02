@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAppSelector } from './store/hooks';
 
 // Error Boundary & Skeleton Loaders
@@ -63,9 +63,9 @@ const NotFoundPage = lazy(() => import('./pages/Error/NotFoundPage'));
 const PublicRoute = () => {
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
 
-  if (isAuthenticated) {
-    if (user?.roles?.includes('Admin')) return <Navigate to="/admin" replace />;
-    if (user?.roles?.includes('Staff')) return <Navigate to="/staff" replace />;
+  if (isAuthenticated && user) {
+    if (user.roles?.includes('Admin')) return <Navigate to="/admin" replace />;
+    if (user.roles?.includes('Staff')) return <Navigate to="/staff" replace />;
     return <Navigate to="/" replace />;
   }
 
@@ -74,9 +74,12 @@ const PublicRoute = () => {
 
 // CustomerAuthGuard: Bảo vệ các trang yêu cầu khách hàng đăng nhập (Orders, Profile, Addresses)
 const CustomerAuthGuard = () => {
-  const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const location = useLocation();
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
 
   return <Outlet />;
 };
