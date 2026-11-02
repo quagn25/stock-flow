@@ -12,12 +12,14 @@ namespace StockFlow.UnitTests.API.Controllers;
 public class AuthControllerTests
 {
     private readonly Mock<IAuthService> _authServiceMock;
+    private readonly Mock<IIdentityService> _identityServiceMock;
     private readonly AuthController _controller;
 
     public AuthControllerTests()
     {
         _authServiceMock = new Mock<IAuthService>();
-        _controller = new AuthController(_authServiceMock.Object);
+        _identityServiceMock = new Mock<IIdentityService>();
+        _controller = new AuthController(_authServiceMock.Object, _identityServiceMock.Object);
     }
 
     [Fact]
@@ -49,21 +51,18 @@ public class AuthControllerTests
 
         // Assert
         Assert.IsType<OkObjectResult>(result);
-        
-        // Mấu chốt: Xác nhận AuthService phải được gọi bằng ID lấy từ Token
         _authServiceMock.Verify(s => s.ChangePasswordAsync(userIdFromToken, request), Times.Once);
     }
 
     [Fact]
-    public async Task ChangePassword_ShouldReturnUnauthorized_WhenTokenHasNoUserId()
+    public async Task ChangePassword_ShouldReturnUnauthorized_WhenNoUserIdInToken()
     {
-        // Trường hợp AccessToken bị hỏng / thiếu claim UserId
         // Arrange
         _controller.ControllerContext = new ControllerContext
         {
-            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal() }
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal() } // Không có claim gì
         };
-        
+
         var request = new ChangePasswordRequest("Old123!", "New123!", "New123!");
 
         // Act
@@ -74,7 +73,29 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task Logout_ShouldReturnOk_WhenAuthorized()
+    public async Task ChangePassword_ShouldReturnBadRequest_WhenServiceFails()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) };
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth")) }
+        };
+
+        var request = new ChangePasswordRequest("WrongOldPass!", "New123!", "New123!");
+        _authServiceMock.Setup(s => s.ChangePasswordAsync(userId, request))
+            .ReturnsAsync(Error.Validation("Auth.WrongPassword", "Mật khẩu cũ không chính xác."));
+
+        // Act
+        var result = await _controller.ChangePassword(request);
+
+        // Assert
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task Logout_ShouldUseUserIdFromTokenClaim()
     {
         // Arrange
         var userIdFromToken = Guid.NewGuid();
@@ -112,5 +133,73 @@ public class AuthControllerTests
 
         // Assert
         Assert.IsType<UnauthorizedResult>(result);
+    }
+
+    [Fact]
+    public async Task GetCurrentUser_ShouldReturnOk_WhenUserExists()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) };
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth")) }
+        };
+
+        var userDto = new IdentityUserDto(
+            userId,
+            "admin@stockflow.vn",
+            "Quản trị viên",
+            true,
+            false,
+            new List<string> { "Admin" },
+            "0988888888");
+
+        _identityServiceMock.Setup(s => s.GetUserByIdAsync(userId))
+            .ReturnsAsync(userDto);
+
+        // Act
+        var result = await _controller.GetCurrentUser();
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        Assert.NotNull(okResult.Value);
+    }
+
+    [Fact]
+    public async Task GetCurrentUser_ShouldReturnUnauthorized_WhenNoUserIdInToken()
+    {
+        // Arrange
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal() }
+        };
+
+        // Act
+        var result = await _controller.GetCurrentUser();
+
+        // Assert
+        Assert.IsType<UnauthorizedResult>(result);
+    }
+
+    [Fact]
+    public async Task GetCurrentUser_ShouldReturnNotFound_WhenUserDoesNotExist()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) };
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth")) }
+        };
+
+        _identityServiceMock.Setup(s => s.GetUserByIdAsync(userId))
+            .ReturnsAsync(Error.NotFound("Auth.UserNotFound", "Không tìm thấy người dùng."));
+
+        // Act
+        var result = await _controller.GetCurrentUser();
+
+        // Assert
+        Assert.IsType<NotFoundObjectResult>(result);
     }
 }

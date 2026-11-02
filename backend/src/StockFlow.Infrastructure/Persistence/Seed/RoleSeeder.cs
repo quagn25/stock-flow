@@ -21,4 +21,29 @@ public static class RoleSeeder
             }
         }
     }
+
+    public static async Task SeedAdminUserAsync(UserManager<User> userManager)
+    {
+        const string adminEmail = "admin@stockflow.vn";
+        var adminUser = await userManager.FindByEmailAsync(adminEmail);
+        if (adminUser == null)
+        {
+            adminUser = new User
+            {
+                Id = Guid.NewGuid(),
+                UserName = adminEmail,
+                Email = adminEmail,
+                EmailConfirmed = true,
+                FullName = "Quản trị viên Hệ thống",
+                PhoneNumber = "0988888888",
+                IsActive = true
+            };
+
+            var createResult = await userManager.CreateAsync(adminUser, "Admin@123456");
+            if (createResult.Succeeded)
+            {
+                await userManager.AddToRoleAsync(adminUser, "Admin");
+            }
+        }
+    }
 }

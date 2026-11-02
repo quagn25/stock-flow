@@ -47,6 +47,9 @@ try
         var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<StockFlow.Infrastructure.Identity.Role>>();
         await RoleSeeder.SeedRolesAsync(roleManager);
 
+        var userManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<StockFlow.Infrastructure.Identity.User>>();
+        await RoleSeeder.SeedAdminUserAsync(userManager);
+
         // Chỉ nạp dữ liệu mẫu khi có cờ --seed truyền từ dòng lệnh (Chạy 1 lần duy nhất)
         if (args.Contains("--seed"))
         {

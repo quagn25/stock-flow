@@ -13,10 +13,12 @@ namespace StockFlow.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IIdentityService _identityService;
 
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService, IIdentityService identityService)
     {
         _authService = authService;
+        _identityService = identityService;
     }
 
     [HttpPost("register")]
@@ -83,6 +85,29 @@ public class AuthController : ControllerBase
         var result = await _authService.ResetPasswordAsync(request);
         if (result.IsFailure) return BadRequest(result.Error);
         return Ok(new { Message = "Mật khẩu của bạn đã được đặt lại thành công." });
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetCurrentUser()
+    {
+        var userIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdString, out var userId))
+            return Unauthorized();
+
+        var result = await _identityService.GetUserByIdAsync(userId);
+        if (result.IsFailure)
+            return NotFound(result.Error);
+
+        var user = result.Value;
+        return Ok(new
+        {
+            Id = user.Id,
+            Email = user.Email,
+            FullName = user.FullName,
+            Roles = user.Roles,
+            PhoneNumber = user.PhoneNumber
+        });
     }
 
     [Authorize]
