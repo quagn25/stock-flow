@@ -1,6 +1,7 @@
 import React from 'react';
-import { Drawer, Button, Typography, InputNumber, Empty } from 'antd';
+import { Drawer, Button, Typography, InputNumber, Empty, message } from 'antd';
 import { ShoppingCartOutlined, DeleteOutlined, ArrowRightOutlined } from '@ant-design/icons';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { setCartDrawerOpen, setCheckoutOpen, updateQuantity, removeFromCart } from '../cartSlice';
 import { useTheme } from '../../../context/ThemeContext';
@@ -9,7 +10,10 @@ const { Text } = Typography;
 
 export const CartDrawer: React.FC = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { items, isDrawerOpen } = useAppSelector((state) => state.cart);
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const { isDark } = useTheme();
 
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -21,6 +25,11 @@ export const CartDrawer: React.FC = () => {
 
   const handleProceedCheckout = () => {
     dispatch(setCartDrawerOpen(false));
+    if (!isAuthenticated) {
+      message.info('Vui lòng đăng nhập tài khoản để tiến hành đặt hàng.');
+      navigate('/login', { state: { from: location, reason: 'checkout' } });
+      return;
+    }
     dispatch(setCheckoutOpen(true));
   };
 

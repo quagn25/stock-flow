@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Breadcrumb,
   Button,
@@ -45,7 +45,9 @@ export const ProductDetailPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = screens.md === false;
   const dispatch = useAppDispatch();
-  const { user } = useAppSelector((state) => state.auth);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const { triggerFlyToCart } = useFlyToCart();
 
   const productId = Number(id);
@@ -128,6 +130,11 @@ export const ProductDetailPage: React.FC = () => {
         quantity,
       })
     );
+    if (!isAuthenticated) {
+      message.info('Vui lòng đăng nhập tài khoản để tiến hành đặt hàng.');
+      navigate('/login', { state: { from: location, reason: 'checkout' } });
+      return;
+    }
     dispatch(setCheckoutOpen(true));
   };
 
@@ -888,7 +895,7 @@ export const ProductDetailPage: React.FC = () => {
                           <p style={{ color: isDark ? '#94a3b8' : '#666666', fontSize: 14, marginBottom: 16 }}>
                             Bạn cần đăng nhập tài khoản khách hàng để gửi đánh giá và nhận điểm tích lũy.
                           </p>
-                          <Link to="/login">
+                          <Link to="/login" state={{ from: location, reason: 'review' }}>
                             <Button
                               type="primary"
                               style={{
