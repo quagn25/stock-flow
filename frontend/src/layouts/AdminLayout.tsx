@@ -62,6 +62,7 @@ const AdminLayout: React.FC = () => {
   const selectedKey = useMemo(() => {
     const path = location.pathname;
     if (path === '/admin') return 'dashboard';
+    if (path.startsWith('/admin/pos')) return 'pos';
     if (path.startsWith('/admin/orders')) return 'orders';
     if (path.startsWith('/admin/customers')) return 'customers';
     if (path.startsWith('/admin/payments')) return 'payments';
@@ -92,6 +93,20 @@ const AdminLayout: React.FC = () => {
       type: 'group',
       label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>COMMERCE</span> : null,
       children: [
+        {
+          key: 'pos',
+          icon: <ShopOutlined style={{ fontSize: 16, color: '#10b981' }} />,
+          label: (
+            <Link to="/admin/pos" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>Bán hàng POS</span>
+              {!collapsed && (
+                <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '18px', padding: '0 6px', borderRadius: 4 }}>
+                  Quầy
+                </Tag>
+              )}
+            </Link>
+          ),
+        },
         {
           key: 'orders',
           icon: <ShoppingCartOutlined style={{ fontSize: 16 }} />,

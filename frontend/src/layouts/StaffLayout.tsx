@@ -51,6 +51,7 @@ const StaffLayout: React.FC = () => {
   const selectedKey = useMemo(() => {
     const path = location.pathname;
     if (path === '/staff') return 'dashboard';
+    if (path.startsWith('/staff/pos')) return 'pos';
     if (path.startsWith('/staff/products')) return 'products';
     if (path.startsWith('/staff/categories')) return 'categories';
     if (path.startsWith('/staff/inventory')) return 'inventory';
@@ -60,6 +61,26 @@ const StaffLayout: React.FC = () => {
   }, [location.pathname]);
 
   const menuItems: MenuItem[] = [
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>BÁN HÀNG</span> : null,
+      children: [
+        {
+          key: 'pos',
+          icon: <ShopOutlined style={{ fontSize: 16, color: '#10b981' }} />,
+          label: (
+            <Link to="/staff/pos" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>Bán hàng POS</span>
+              {!collapsed && (
+                <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '18px', padding: '0 6px', borderRadius: 4 }}>
+                  Quầy
+                </Tag>
+              )}
+            </Link>
+          ),
+        },
+      ],
+    },
     {
       type: 'group',
       label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>TỔNG QUAN</span> : null,

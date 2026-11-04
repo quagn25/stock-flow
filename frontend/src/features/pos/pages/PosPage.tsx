@@ -1,0 +1,795 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Card,
+  Input,
+  Button,
+  Radio,
+  Tag,
+  Space,
+  Badge,
+  Spin,
+  Empty,
+  message,
+  Tooltip,
+  InputNumber,
+  Row,
+  Col,
+} from 'antd';
+import {
+  BarcodeOutlined,
+  SearchOutlined,
+  ShoppingCartOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+  MinusOutlined,
+  ClearOutlined,
+  DollarOutlined,
+  QrcodeOutlined,
+  PrinterOutlined,
+  UserOutlined,
+  PhoneOutlined,
+  FullscreenOutlined,
+  FullscreenExitOutlined,
+  ThunderboltFilled,
+} from '@ant-design/icons';
+import { useGetProductsQuery } from '../../products/productApi';
+import { useGetInventoryListQuery } from '../../inventory/inventoryApi';
+import { useGetCategoriesQuery } from '../../categories/categoryApi';
+import { usePosCheckoutMutation } from '../posApi';
+import { ReceiptPrintModal } from '../components/ReceiptPrintModal';
+import { VietQrModal } from '../components/VietQrModal';
+import type { PosCartItem, PosCheckoutResponseDto } from '../types';
+import type { ProductDto } from '../../products/types';
+import { useAppSelector } from '../../../store/hooks';
+
+export const PosPage: React.FC = () => {
+  const { user } = useAppSelector((state) => state.auth);
+
+  // Queries
+  const { data: products = [], isLoading: isLoadingProducts } = useGetProductsQuery({ isActive: true });
+  const { data: inventoryData, isLoading: isLoadingInventory } = useGetInventoryListQuery({ pageSize: 500 });
+  const { data: categories = [] } = useGetCategoriesQuery();
+  const [checkoutMutation, { isLoading: isCheckingOut }] = usePosCheckoutMutation();
+
+  // State
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | 'all'>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [cart, setCart] = useState<PosCartItem[]>([]);
+  const [customerName, setCustomerName] = useState('Khách lẻ');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'BankTransfer'>('Cash');
+  const [customerPaidAmount, setCustomerPaidAmount] = useState<number>(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Modals
+  const [lastCompletedOrder, setLastCompletedOrder] = useState<PosCheckoutResponseDto | null>(null);
+  const [isReceiptModalVisible, setIsReceiptModalVisible] = useState(false);
+  const [isQrModalVisible, setIsQrModalVisible] = useState(false);
+
+  const barcodeInputRef = useRef<any>(null);
+
+  // Map inventory by productId
+  const inventoryMap = useMemo(() => {
+    const map = new Map<number, number>();
+    if (inventoryData?.items) {
+      inventoryData.items.forEach((item) => {
+        map.set(item.productId, item.quantity);
+      });
+    }
+    return map;
+  }, [inventoryData]);
+
+  // Filter products by category and search
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      const matchCategory = selectedCategoryId === 'all' || p.categoryId === selectedCategoryId;
+      const term = searchTerm.trim().toLowerCase();
+      const matchSearch =
+        !term ||
+        p.name.toLowerCase().includes(term) ||
+        p.sku.toLowerCase().includes(term) ||
+        (p.barcode && p.barcode.toLowerCase().includes(term));
+      return matchCategory && matchSearch;
+    });
+  }, [products, selectedCategoryId, searchTerm]);
+
+  // Financial calculations
+  const subTotal = useMemo(() => {
+    return cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  }, [cart]);
+
+  const totalAmount = useMemo(() => {
+    const calculated = subTotal - discountAmount;
+    return calculated > 0 ? calculated : 0;
+  }, [subTotal, discountAmount]);
+
+  // When total changes, if in Cash mode and paid amount was equal to previous total, keep it synced
+  useEffect(() => {
+    if (paymentMethod === 'BankTransfer') {
+      setCustomerPaidAmount(totalAmount);
+    }
+  }, [totalAmount, paymentMethod]);
+
+  const changeAmount = useMemo(() => {
+    if (paymentMethod === 'BankTransfer') return 0;
+    return customerPaidAmount > totalAmount ? customerPaidAmount - totalAmount : 0;
+  }, [customerPaidAmount, totalAmount, paymentMethod]);
+
+  // Handle adding product to cart
+  const handleAddToCart = (product: ProductDto) => {
+    const available = inventoryMap.get(product.id) ?? 0;
+    if (available <= 0) {
+      message.warning(`Sản phẩm "${product.name}" đã hết hàng trong kho!`);
+      return;
+    }
+
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        if (existing.quantity >= available) {
+          message.warning(`Đã đạt giới hạn tồn kho (${available} ${product.unit || 'sản phẩm'})!`);
+          return prev;
+        }
+        return prev.map((item) =>
+          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      } else {
+        return [
+          ...prev,
+          {
+            product,
+            quantity: 1,
+            unitPrice: product.sellingPrice,
+            availableStock: available,
+          },
+        ];
+      }
+    });
+  };
+
+  // Stepper quantity update
+  const handleUpdateQuantity = (productId: number, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.product.id === productId) {
+            const nextQty = item.quantity + delta;
+            const available = inventoryMap.get(productId) ?? 0;
+            if (nextQty > available) {
+              message.warning(`Kho chỉ còn ${available} ${item.product.unit || 'sản phẩm'}!`);
+              return item;
+            }
+            return nextQty > 0 ? { ...item, quantity: nextQty } : null;
+          }
+          return item;
+        })
+        .filter(Boolean) as PosCartItem[]
+    );
+  };
+
+  // Remove single item
+  const handleRemoveItem = (productId: number) => {
+    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+  };
+
+  // Clear entire cart
+  const handleClearCart = () => {
+    setCart([]);
+    setDiscountAmount(0);
+    setCustomerPaidAmount(0);
+    setCustomerName('Khách lẻ');
+    setCustomerPhone('');
+  };
+
+  // Barcode / Enter search keydown
+  const handleBarcodeSubmit = () => {
+    const raw = searchTerm.trim();
+    if (!raw) return;
+
+    // Direct match barcode or SKU
+    const match = products.find(
+      (p) => (p.barcode && p.barcode.toLowerCase() === raw.toLowerCase()) || p.sku.toLowerCase() === raw.toLowerCase()
+    );
+
+    if (match) {
+      handleAddToCart(match);
+      setSearchTerm('');
+      message.success(`Đã thêm nhanh: ${match.name}`);
+    } else {
+      // If only 1 product in filtered list, add it!
+      if (filteredProducts.length === 1) {
+        handleAddToCart(filteredProducts[0]);
+        setSearchTerm('');
+        message.success(`Đã thêm: ${filteredProducts[0].name}`);
+      }
+    }
+  };
+
+  // Execute checkout
+  const handlePerformCheckout = async (transactionCode?: string) => {
+    if (cart.length === 0) {
+      message.error('Vui lòng chọn ít nhất 1 sản phẩm vào đơn!');
+      return;
+    }
+
+    if (paymentMethod === 'Cash' && customerPaidAmount < totalAmount) {
+      message.error(`Số tiền khách đưa không đủ (còn thiếu ${(totalAmount - customerPaidAmount).toLocaleString('vi-VN')} đ)!`);
+      return;
+    }
+
+    try {
+      const payload = {
+        customerName: customerName.trim() || 'Khách lẻ',
+        customerPhone: customerPhone.trim() || undefined,
+        items: cart.map((i) => ({
+          productId: i.product.id,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+        })),
+        paymentMethod,
+        customerPaidAmount: paymentMethod === 'Cash' ? customerPaidAmount : totalAmount,
+        discountAmount,
+        transactionCode,
+      };
+
+      const result = await checkoutMutation(payload).unwrap();
+      message.success('Thanh toán thành công!');
+      setLastCompletedOrder(result);
+      setIsReceiptModalVisible(true);
+      setIsQrModalVisible(false);
+      handleClearCart();
+    } catch (err: any) {
+      message.error(err?.data?.description || err?.data?.message || 'Lỗi khi thanh toán đơn POS!');
+    }
+  };
+
+  // Toggle fullscreen
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    }
+  };
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        barcodeInputRef.current?.focus();
+      } else if (e.key === 'F8') {
+        e.preventDefault();
+        if (paymentMethod === 'BankTransfer') {
+          setIsQrModalVisible(true);
+        } else {
+          handlePerformCheckout();
+        }
+      } else if (e.key === 'F9') {
+        if (lastCompletedOrder) {
+          e.preventDefault();
+          setIsReceiptModalVisible(true);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [cart, totalAmount, paymentMethod, customerPaidAmount, lastCompletedOrder]);
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: 'calc(100vh - 100px)',
+        background: '#f1f5f9',
+        margin: '-24px',
+        overflow: 'hidden',
+      }}
+    >
+      {/* 1. POS Top Bar */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          padding: '10px 20px',
+          background: '#0f172a',
+          color: '#ffffff',
+          boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div
+            style={{
+              background: '#10b981',
+              width: 34,
+              height: 34,
+              borderRadius: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 800,
+              fontSize: 18,
+            }}
+          >
+            <ThunderboltFilled />
+          </div>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>StockFlow POS Lite</div>
+            <div style={{ fontSize: 11, color: '#94a3b8' }}>Điểm bán hàng siêu tốc tại quầy</div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <Tag color="cyan" style={{ margin: 0, padding: '4px 10px', borderRadius: 6 }}>
+            Thu ngân: <strong>{user?.fullName || 'Thu ngân'}</strong>
+          </Tag>
+          <Space>
+            <Button
+              size="small"
+              icon={<PrinterOutlined />}
+              disabled={!lastCompletedOrder}
+              onClick={() => setIsReceiptModalVisible(true)}
+              style={{ background: '#1e293b', borderColor: '#334155', color: '#e2e8f0' }}
+            >
+              In lại bill gần nhất (F9)
+            </Button>
+            <Button
+              size="small"
+              icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+              onClick={toggleFullscreen}
+              style={{ background: '#1e293b', borderColor: '#334155', color: '#e2e8f0' }}
+            >
+              {isFullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
+            </Button>
+          </Space>
+        </div>
+      </div>
+
+      {/* 2. Main POS Workspace: 2-Column Split */}
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        {/* LEFT COLUMN: Catalog & Products Grid (60%) */}
+        <div
+          style={{
+            flex: 6,
+            display: 'flex',
+            flexDirection: 'column',
+            borderRight: '1px solid #cbd5e1',
+            background: '#f8fafc',
+            overflow: 'hidden',
+          }}
+        >
+          {/* Search & Barcode scan bar */}
+          <div style={{ padding: '12px 16px', background: '#ffffff', borderBottom: '1px solid #e2e8f0' }}>
+            <Row gutter={12}>
+              <Col span={24}>
+                <Input
+                  ref={barcodeInputRef}
+                  autoFocus
+                  placeholder="Quét mã vạch Barcode hoặc gõ tên sản phẩm, mã SKU... (Phím tắt: F2)"
+                  prefix={<BarcodeOutlined style={{ fontSize: 18, color: '#10b981' }} />}
+                  suffix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onPressEnter={handleBarcodeSubmit}
+                  allowClear
+                  size="large"
+                  style={{ borderRadius: 8, boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
+                />
+              </Col>
+            </Row>
+
+            {/* Category horizontal filter pills */}
+            <div
+              style={{
+                display: 'flex',
+                gap: 8,
+                marginTop: 10,
+                overflowX: 'auto',
+                paddingBottom: 4,
+                scrollbarWidth: 'none',
+              }}
+            >
+              <Button
+                type={selectedCategoryId === 'all' ? 'primary' : 'default'}
+                shape="round"
+                size="small"
+                style={{
+                  background: selectedCategoryId === 'all' ? '#10b981' : '#ffffff',
+                  borderColor: selectedCategoryId === 'all' ? '#10b981' : '#cbd5e1',
+                }}
+                onClick={() => setSelectedCategoryId('all')}
+              >
+                Tất cả ({products.length})
+              </Button>
+              {categories.map((c) => (
+                <Button
+                  key={c.id}
+                  type={selectedCategoryId === c.id ? 'primary' : 'default'}
+                  shape="round"
+                  size="small"
+                  style={{
+                    background: selectedCategoryId === c.id ? '#10b981' : '#ffffff',
+                    borderColor: selectedCategoryId === c.id ? '#10b981' : '#cbd5e1',
+                  }}
+                  onClick={() => setSelectedCategoryId(c.id)}
+                >
+                  {c.name}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* Product Cards Grid */}
+          <div style={{ flex: 1, padding: 16, overflowY: 'auto' }}>
+            {isLoadingProducts || isLoadingInventory ? (
+              <div style={{ textAlign: 'center', padding: '60px 0' }}>
+                <Spin size="large" tip="Đang tải danh mục hàng hóa..." />
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <Empty description="Không tìm thấy sản phẩm nào phù hợp" style={{ marginTop: 60 }} />
+            ) : (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
+                  gap: 12,
+                }}
+              >
+                {filteredProducts.map((p) => {
+                  const stock = inventoryMap.get(p.id) ?? 0;
+                  const isOutOfStock = stock <= 0;
+                  const inCartQty = cart.find((i) => i.product.id === p.id)?.quantity ?? 0;
+
+                  return (
+                    <Card
+                      key={p.id}
+                      hoverable={!isOutOfStock}
+                      onClick={() => !isOutOfStock && handleAddToCart(p)}
+                      style={{
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        opacity: isOutOfStock ? 0.6 : 1,
+                        cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                        borderColor: inCartQty > 0 ? '#10b981' : '#e2e8f0',
+                        boxShadow: inCartQty > 0 ? '0 0 0 2px rgba(16, 185, 129, 0.2)' : 'none',
+                        transition: 'all 0.2s',
+                        display: 'flex',
+                        flexDirection: 'column',
+                      }}
+                      styles={{ body: { padding: '10px', display: 'flex', flexDirection: 'column', flex: 1 } }}
+                      cover={
+                        <div style={{ height: 110, position: 'relative', background: '#f1f5f9', overflow: 'hidden' }}>
+                          <img
+                            alt={p.name}
+                            src={p.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=300'}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          />
+                          {inCartQty > 0 && (
+                            <Badge
+                              count={inCartQty}
+                              style={{
+                                position: 'absolute',
+                                top: 8,
+                                right: 8,
+                                backgroundColor: '#10b981',
+                                fontWeight: 700,
+                              }}
+                            />
+                          )}
+                          <Tag
+                            color={isOutOfStock ? 'error' : stock <= 5 ? 'warning' : 'default'}
+                            style={{
+                              position: 'absolute',
+                              bottom: 6,
+                              left: 6,
+                              margin: 0,
+                              fontSize: 10,
+                              lineHeight: '18px',
+                              padding: '0 4px',
+                              background: 'rgba(255,255,255,0.92)',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {isOutOfStock ? 'Hết hàng' : `Kho: ${stock} ${p.unit || ''}`}
+                          </Tag>
+                        </div>
+                      }
+                    >
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 13,
+                          lineHeight: '1.3',
+                          height: 34,
+                          overflow: 'hidden',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          marginBottom: 4,
+                        }}
+                      >
+                        {p.name}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
+                        <span style={{ fontSize: 11, color: '#64748b' }}>{p.sku}</span>
+                        <span style={{ fontWeight: 700, fontSize: 13, color: '#10b981' }}>
+                          {p.sellingPrice.toLocaleString('vi-VN')} đ
+                        </span>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: Ticket, Order Details & Payment (40%) */}
+        <div
+          style={{
+            flex: 4,
+            display: 'flex',
+            flexDirection: 'column',
+            background: '#ffffff',
+            boxShadow: '-2px 0 6px rgba(0,0,0,0.03)',
+            overflow: 'hidden',
+          }}
+        >
+          {/* Customer Bar */}
+          <div
+            style={{
+              padding: '12px 16px',
+              borderBottom: '1px solid #e2e8f0',
+              background: '#f8fafc',
+              display: 'flex',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            <Input
+              prefix={<UserOutlined style={{ color: '#94a3b8' }} />}
+              placeholder="Tên khách hàng"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              style={{ flex: 1 }}
+              size="middle"
+            />
+            <Input
+              prefix={<PhoneOutlined style={{ color: '#94a3b8' }} />}
+              placeholder="Số điện thoại"
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              style={{ width: 140 }}
+              size="middle"
+            />
+            {cart.length > 0 && (
+              <Tooltip title="Làm mới giỏ">
+                <Button icon={<ClearOutlined />} onClick={handleClearCart} danger />
+              </Tooltip>
+            )}
+          </div>
+
+          {/* Cart Items List */}
+          <div style={{ flex: 1, overflowY: 'auto', padding: '8px 16px' }}>
+            {cart.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '60px 16px', color: '#94a3b8' }}>
+                <ShoppingCartOutlined style={{ fontSize: 48, marginBottom: 12, opacity: 0.5 }} />
+                <div style={{ fontSize: 14, fontWeight: 500 }}>Chưa có sản phẩm nào trong giỏ</div>
+                <div style={{ fontSize: 12 }}>Bấm vào sản phẩm bên trái hoặc quét mã barcode để thêm</div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {cart.map((item) => (
+                  <div
+                    key={item.product.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '8px 12px',
+                      background: '#f8fafc',
+                      borderRadius: 8,
+                      border: '1px solid #f1f5f9',
+                    }}
+                  >
+                    <div style={{ flex: 1, marginRight: 8 }}>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{item.product.name}</div>
+                      <div style={{ fontSize: 11, color: '#64748b' }}>
+                        {item.unitPrice.toLocaleString('vi-VN')} đ / {item.product.unit || 'món'}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Button
+                        size="small"
+                        icon={<MinusOutlined />}
+                        onClick={() => handleUpdateQuantity(item.product.id, -1)}
+                      />
+                      <span style={{ minWidth: 24, textAlign: 'center', fontWeight: 700 }}>
+                        {item.quantity}
+                      </span>
+                      <Button
+                        size="small"
+                        icon={<PlusOutlined />}
+                        onClick={() => handleUpdateQuantity(item.product.id, 1)}
+                      />
+                    </div>
+
+                    <div style={{ width: 85, textAlign: 'right', fontWeight: 700, color: '#111827', marginLeft: 8 }}>
+                      {(item.unitPrice * item.quantity).toLocaleString('vi-VN')} đ
+                    </div>
+
+                    <Button
+                      type="text"
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      onClick={() => handleRemoveItem(item.product.id)}
+                      style={{ marginLeft: 4 }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Payment & Checkout Summary Section */}
+          <div
+            style={{
+              padding: '16px',
+              borderTop: '1px solid #e2e8f0',
+              background: '#ffffff',
+            }}
+          >
+            {/* Subtotal & Discount row */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 13 }}>
+              <span style={{ color: '#64748b' }}>Tạm tính ({cart.reduce((s, i) => s + i.quantity, 0)} món):</span>
+              <strong style={{ fontSize: 14 }}>{subTotal.toLocaleString('vi-VN')} đ</strong>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <span style={{ color: '#64748b', fontSize: 13 }}>Chiết khấu (VND):</span>
+              <InputNumber
+                min={0}
+                max={subTotal}
+                step={5000}
+                value={discountAmount}
+                onChange={(val) => setDiscountAmount(val || 0)}
+                style={{ width: 140 }}
+                formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+              />
+            </div>
+
+            {/* Total Highlight */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '10px 14px',
+                background: '#ecfdf5',
+                borderRadius: 8,
+                border: '1px solid #a7f3d0',
+                marginBottom: 12,
+              }}
+            >
+              <span style={{ fontSize: 15, fontWeight: 700, color: '#065f46' }}>KHÁCH PHẢI TRẢ:</span>
+              <span style={{ fontSize: 22, fontWeight: 800, color: '#059669' }}>
+                {totalAmount.toLocaleString('vi-VN')} đ
+              </span>
+            </div>
+
+            {/* Payment Method Switcher */}
+            <Radio.Group
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)}
+              buttonStyle="solid"
+              style={{ width: '100%', marginBottom: 12, display: 'flex' }}
+            >
+              <Radio.Button value="Cash" style={{ flex: 1, textAlign: 'center', height: 38, lineHeight: '36px' }}>
+                <DollarOutlined /> Tiền mặt
+              </Radio.Button>
+              <Radio.Button value="BankTransfer" style={{ flex: 1, textAlign: 'center', height: 38, lineHeight: '36px' }}>
+                <QrcodeOutlined /> Chuyển khoản VietQR
+              </Radio.Button>
+            </Radio.Group>
+
+            {/* Cash details: Quick buttons & Change */}
+            {paymentMethod === 'Cash' && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+                  <Button size="small" onClick={() => setCustomerPaidAmount(totalAmount)}>
+                    Đủ tiền
+                  </Button>
+                  <Button size="small" onClick={() => setCustomerPaidAmount((prev) => prev + 50000)}>
+                    +50k
+                  </Button>
+                  <Button size="small" onClick={() => setCustomerPaidAmount((prev) => prev + 100000)}>
+                    +100k
+                  </Button>
+                  <Button size="small" onClick={() => setCustomerPaidAmount((prev) => prev + 200000)}>
+                    +200k
+                  </Button>
+                  <Button size="small" onClick={() => setCustomerPaidAmount((prev) => prev + 500000)}>
+                    +500k
+                  </Button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 13, color: '#64748b' }}>Tiền khách đưa:</span>
+                  <InputNumber
+                    min={0}
+                    step={10000}
+                    value={customerPaidAmount}
+                    onChange={(val) => setCustomerPaidAmount(val || 0)}
+                    style={{ width: 140, fontWeight: 700 }}
+                    formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                  <span style={{ color: '#64748b' }}>Tiền thối lại:</span>
+                  <strong style={{ fontSize: 15, color: changeAmount > 0 ? '#2563eb' : '#64748b' }}>
+                    {changeAmount.toLocaleString('vi-VN')} đ
+                  </strong>
+                </div>
+              </div>
+            )}
+
+            {/* Big Action Button */}
+            <Button
+              type="primary"
+              size="large"
+              block
+              disabled={cart.length === 0}
+              loading={isCheckingOut}
+              onClick={() => {
+                if (paymentMethod === 'BankTransfer') {
+                  setIsQrModalVisible(true);
+                } else {
+                  handlePerformCheckout();
+                }
+              }}
+              style={{
+                height: 48,
+                fontSize: 16,
+                fontWeight: 700,
+                background: '#10b981',
+                borderColor: '#10b981',
+                boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
+              }}
+            >
+              {paymentMethod === 'Cash' ? 'THANH TOÁN & IN BILL (F8)' : 'TẠO MÃ VIETQR QUẦY (F8)'}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Modals */}
+      <ReceiptPrintModal
+        visible={isReceiptModalVisible}
+        order={lastCompletedOrder}
+        onClose={() => setIsReceiptModalVisible(false)}
+      />
+
+      <VietQrModal
+        visible={isQrModalVisible}
+        amount={totalAmount}
+        customerName={customerName}
+        loading={isCheckingOut}
+        onConfirm={(txCode) => handlePerformCheckout(txCode)}
+        onCancel={() => setIsQrModalVisible(false)}
+      />
+    </div>
+  );
+};
+
+export default PosPage;
