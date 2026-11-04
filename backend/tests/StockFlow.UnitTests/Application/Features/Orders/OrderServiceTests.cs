@@ -171,4 +171,52 @@ public class OrderServiceTests
         Assert.Equal(OrderStatus.Cancelled, order.Status);
         _mediatorMock.Verify(m => m.Publish(It.IsAny<OrderCancelledEvent>(), default), Times.Once);
     }
+    [Fact]
+    public async Task UpdateShippingDetailsAsync_WithValidDetails_UpdatesOrderAndReturnsSuccess()
+    {
+        // Arrange
+        var order = new Order("ORD-1", 1, "Nguyễn Văn An", "0901234567", "123 Minh Khai");
+        _orderRepoMock.Setup(repo => repo.GetByIdWithDetailsAsync(1))
+            .ReturnsAsync(order);
+
+        var request = new UpdateShippingDetailsRequest
+        {
+            CarrierName = "GHTK",
+            TrackingCode = "GHTK123456789",
+            EstimatedDeliveryDate = DateTime.UtcNow.AddDays(2),
+            ShippingNotes = "Giao giờ hành chính"
+        };
+
+        // Act
+        var result = await _orderService.UpdateShippingDetailsAsync(1, request, Guid.NewGuid());
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("GHTK", order.CarrierName);
+        Assert.Equal("GHTK123456789", order.TrackingCode);
+        Assert.Equal("Giao giờ hành chính", order.ShippingNotes);
+        _orderRepoMock.Verify(repo => repo.Update(order), Times.Once);
+        _unitOfWorkMock.Verify(uow => uow.SaveChangesAsync(default), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateShippingDetailsAsync_WhenOrderNotFound_ReturnsNotFoundError()
+    {
+        // Arrange
+        _orderRepoMock.Setup(repo => repo.GetByIdWithDetailsAsync(999))
+            .ReturnsAsync((Order?)null);
+
+        var request = new UpdateShippingDetailsRequest
+        {
+            CarrierName = "GHN",
+            TrackingCode = "GHN999"
+        };
+
+        // Act
+        var result = await _orderService.UpdateShippingDetailsAsync(999, request, Guid.NewGuid());
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Contains("NotFound", result.Error.Code);
+    }
 }

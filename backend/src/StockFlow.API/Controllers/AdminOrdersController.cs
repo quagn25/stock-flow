@@ -12,7 +12,7 @@ namespace StockFlow.API.Controllers
 {
     [Route("api/admin/orders")]
     [ApiController]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Staff")]
     public class AdminOrdersController : ControllerBase
     {
         private readonly IOrderService _orderService;
@@ -107,6 +107,15 @@ namespace StockFlow.API.Controllers
         public async Task<IActionResult> CancelOrder(long id)
         {
             var result = await _orderService.UpdateOrderStatusAsync(id, OrderStatus.Cancelled, GetUserId());
+
+            if (result.IsSuccess)
+                return Ok(result.Value);
+            return HandleError(result.Error);
+        }
+        [HttpPatch("{id}/shipping")]
+        public async Task<IActionResult> UpdateShipping(long id, [FromBody] UpdateShippingDetailsRequest request)
+        {
+            var result = await _orderService.UpdateShippingDetailsAsync(id, request, GetUserId());
 
             if (result.IsSuccess)
                 return Ok(result.Value);

@@ -19,6 +19,12 @@ namespace StockFlow.Application.Features.Orders.DTOs
         public string RecipientPhone { get; set; } = string.Empty;
         public string ShippingAddress { get; set; } = string.Empty;
 
+        // Thông tin vận chuyển (Giai đoạn 2)
+        public string? CarrierName { get; set; }
+        public string? TrackingCode { get; set; }
+        public DateTime? EstimatedDeliveryDate { get; set; }
+        public string? ShippingNotes { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public List<OrderItemDto> Items { get; set; } = new();

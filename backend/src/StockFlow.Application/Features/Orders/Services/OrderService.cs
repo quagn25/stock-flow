@@ -231,5 +231,24 @@ namespace StockFlow.Application.Features.Orders.Services
                 return Error.Conflict("Inventory.ConcurrencyConflict", "Dữ liệu tồn kho đã bị thay đổi bởi giao dịch khác. Vui lòng thử lại.");
             }
         }
+
+        public async Task<Result<OrderDto>> UpdateShippingDetailsAsync(long id, UpdateShippingDetailsRequest request, Guid currentUserId)
+        {
+            var order = await _orderRepository.GetByIdWithDetailsAsync(id);
+            if (order == null)
+                return Error.NotFound("Order.NotFound", "Không tìm thấy đơn hàng.");
+
+            order.UpdateShippingDetails(
+                request.CarrierName,
+                request.TrackingCode,
+                request.EstimatedDeliveryDate,
+                request.ShippingNotes
+            );
+
+            _orderRepository.Update(order);
+            await _unitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<OrderDto>(order);
+        }
     }
 }
