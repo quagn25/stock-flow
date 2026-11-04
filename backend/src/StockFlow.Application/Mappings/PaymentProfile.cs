@@ -27,6 +27,7 @@ public class PaymentProfile : Profile
             switch (method)
             {
                 case PaymentMethod.COD:
+                case PaymentMethod.Cash:
                     actions.Add("confirm-cod");
                     actions.Add("mark-failed");
                     break;

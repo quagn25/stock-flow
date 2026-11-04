@@ -10,6 +10,7 @@ using StockFlow.Application.Features.Categories.Services;
 using StockFlow.Application.Features.Customers.Services;
 using StockFlow.Application.Features.Dashboard.Services;
 using StockFlow.Application.Features.Orders.Services;
+using StockFlow.Application.Features.Pos.Services;
 using StockFlow.Application.Features.Products.Services;
 using StockFlow.Application.Features.PurchaseOrders.Services;
 using StockFlow.Application.Features.Suppliers.Services;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IPosService, PosService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<StockFlow.Application.Features.Inventory.IInventoryService, StockFlow.Application.Features.Inventory.Services.InventoryService>();
         services.AddScoped<StockFlow.Application.Features.Payments.Services.IPaymentService, StockFlow.Application.Features.Payments.Services.PaymentService>();

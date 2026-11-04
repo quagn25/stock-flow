@@ -20,7 +20,7 @@ namespace StockFlow.Domain.Entities
         // Navigation Properties đã được trả lại!
         public Customer Customer { get; private set; } = null!;
         public ICollection<OrderItem> OrderItems { get; private set; } = new List<OrderItem>();
-        public Payment Payment {get; private set; } = null!;
+        public Payment Payment { get; private set; } = null!;
 
         private Order() { }
 
@@ -86,6 +86,12 @@ namespace StockFlow.Domain.Entities
         public void Complete()
         {
             if (Status != OrderStatus.Shipped) throw new InvalidOperationException("Can only complete shipped orders");
+            Status = OrderStatus.Completed;
+        }
+
+        public void CompletePosOrder()
+        {
+            if (Status == OrderStatus.Cancelled) throw new InvalidOperationException("Cannot complete cancelled orders");
             Status = OrderStatus.Completed;
         }
 
