@@ -17,6 +17,12 @@ namespace StockFlow.Domain.Entities
         public string RecipientPhone { get; private set; } = string.Empty;
         public string ShippingAddress { get; private set; } = string.Empty;
 
+        // Thông tin vận chuyển & Logistics (Giai đoạn 2)
+        public string? CarrierName { get; private set; }
+        public string? TrackingCode { get; private set; }
+        public DateTime? EstimatedDeliveryDate { get; private set; }
+        public string? ShippingNotes { get; private set; }
+
         // Navigation Properties đã được trả lại!
         public Customer Customer { get; private set; } = null!;
         public ICollection<OrderItem> OrderItems { get; private set; } = new List<OrderItem>();
@@ -63,6 +69,14 @@ namespace StockFlow.Domain.Entities
         public void SetPayment(Payment payment)
         {
             Payment = payment;
+        }
+
+        public void UpdateShippingDetails(string? carrierName, string? trackingCode, DateTime? estimatedDeliveryDate = null, string? shippingNotes = null)
+        {
+            CarrierName = string.IsNullOrWhiteSpace(carrierName) ? null : carrierName.Trim();
+            TrackingCode = string.IsNullOrWhiteSpace(trackingCode) ? null : trackingCode.Trim();
+            EstimatedDeliveryDate = estimatedDeliveryDate;
+            ShippingNotes = string.IsNullOrWhiteSpace(shippingNotes) ? null : shippingNotes.Trim();
         }
 
         public void Confirm()

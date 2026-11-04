@@ -1,5 +1,5 @@
 export type OrderStatus = 'Pending' | 'Confirmed' | 'Processing' | 'Shipped' | 'Completed' | 'Cancelled';
-export type PaymentMethod = 'COD' | 'VNPay' | 'MoMo' | 'BankTransfer';
+export type PaymentMethod = 'COD' | 'VNPay' | 'MoMo' | 'BankTransfer' | 'Cash';
 export type PaymentStatus = 'Pending' | 'Paid' | 'Failed' | 'Refunded';
 
 export interface PaymentDto {
@@ -34,11 +34,25 @@ export interface OrderDto {
   recipientName: string;
   recipientPhone: string;
   shippingAddress: string;
+
+  // Logistics & Tracking (Giai đoạn 2)
+  carrierName?: string;
+  trackingCode?: string;
+  estimatedDeliveryDate?: string;
+  shippingNotes?: string;
+
   createdAt: string;
   updatedAt?: string;
   payment?: PaymentDto;
   items: OrderItemDto[];
   allowedActions: string[];
+}
+
+export interface UpdateShippingDetailsRequest {
+  carrierName?: string;
+  trackingCode?: string;
+  estimatedDeliveryDate?: string;
+  shippingNotes?: string;
 }
 
 export interface OrderListQuery {
@@ -76,4 +90,3 @@ export interface CreateOrderRequest {
   note?: string;
   items: CreateOrderItemRequest[];
 }
-

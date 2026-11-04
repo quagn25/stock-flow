@@ -1,5 +1,5 @@
 import { api } from '../../store/api';
-import type { CreateOrderRequest, OrderDto, OrderListQuery, PagedList } from './types';
+import type { CreateOrderRequest, OrderDto, OrderListQuery, PagedList, UpdateShippingDetailsRequest } from './types';
 
 export const orderApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -65,6 +65,14 @@ export const orderApi = api.injectEndpoints({
         'InventoryTransaction',
       ],
     }),
+    updateShippingDetails: builder.mutation<OrderDto, { id: number; data: UpdateShippingDetailsRequest }>({
+      query: ({ id, data }) => ({
+        url: `/admin/orders/${id}/shipping`,
+        method: 'PATCH',
+        body: data,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [{ type: 'Order', id }, 'Order'],
+    }),
     createOrder: builder.mutation<OrderDto, CreateOrderRequest>({
       query: (data) => ({
         url: '/orders',
@@ -101,6 +109,7 @@ export const {
   useShipOrderMutation,
   useCompleteOrderMutation,
   useCancelOrderMutation,
+  useUpdateShippingDetailsMutation,
   useCreateOrderMutation,
   useGetMyOrdersQuery,
   useGetMyOrderByIdQuery,

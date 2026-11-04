@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import {
+  message,
   Card,
   Tabs,
   Tag,
@@ -157,8 +158,56 @@ export const CustomerOrdersPage: React.FC = () => {
                         {order.payment.status === 'Paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
                       </Tag>
                     )}
+                    {order.carrierName && (
+                      <Tag
+                        color="blue"
+                        icon={<CarOutlined />}
+                        style={{ borderRadius: 6, padding: '2px 8px', fontSize: 12 }}
+                      >
+                        {order.carrierName}
+                      </Tag>
+                    )}
                   </Space>
                 </div>
+
+                {/* Tracking & Carrier Info */}
+                {order.trackingCode && (
+                  <div
+                    style={{
+                      background: isDark ? '#1e293b' : '#eff6ff',
+                      padding: '10px 14px',
+                      borderRadius: 10,
+                      marginTop: 12,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: 12.5,
+                      border: isDark ? '1px solid #334155' : '1px solid #bfdbfe',
+                    }}
+                  >
+                    <div>
+                      <span style={{ color: '#64748b' }}>Mã vận đơn ({order.carrierName || 'Vận chuyển'}): </span>
+                      <strong style={{ fontFamily: 'monospace', color: '#1d4ed8', fontSize: 13 }}>
+                        {order.trackingCode}
+                      </strong>
+                      {order.estimatedDeliveryDate && (
+                        <span style={{ marginLeft: 12, color: '#64748b' }}>
+                          (Dự kiến giao: {dayjs(order.estimatedDeliveryDate).format('DD/MM/YYYY')})
+                        </span>
+                      )}
+                    </div>
+                    <Button
+                      size="small"
+                      type="link"
+                      onClick={() => {
+                        navigator.clipboard.writeText(order.trackingCode || '');
+                        message.success('Đã sao chép mã vận đơn!');
+                      }}
+                    >
+                      Sao chép mã
+                    </Button>
+                  </div>
+                )}
 
                 {/* Body card: Danh sách món hàng */}
                 <div style={{ padding: '16px 0' }}>

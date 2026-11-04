@@ -56,6 +56,23 @@ const OrderTable: React.FC<Props> = ({ orders, loading, pagination, onChange, on
       sorter: true,
     },
     {
+      title: 'Vận chuyển',
+      key: 'shipping',
+      render: (_, record) =>
+        record.carrierName || record.trackingCode ? (
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600 }}>{record.carrierName || 'Vận chuyển'}</div>
+            {record.trackingCode && (
+              <span style={{ fontSize: 11, color: '#2563eb', fontFamily: 'monospace' }}>
+                {record.trackingCode}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span style={{ fontSize: 11, color: '#94a3b8' }}>Chưa gán</span>
+        ),
+    },
+    {
       title: 'Ngày tạo',
       dataIndex: 'createdAt',
       key: 'createdAt',
@@ -84,7 +101,6 @@ const OrderTable: React.FC<Props> = ({ orders, loading, pagination, onChange, on
       loading={loading}
       pagination={pagination}
       onChange={onChange}
-      scroll={{ x: 1000 }}
     />
   );
 };
