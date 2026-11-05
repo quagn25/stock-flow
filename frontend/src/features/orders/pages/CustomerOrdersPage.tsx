@@ -291,6 +291,11 @@ export const CustomerOrdersPage: React.FC = () => {
                     <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 2 }}>
                       Thành tiền ({order.items?.length || 0} món):
                     </Text>
+                    {order.discountAmount > 0 && (
+                      <div style={{ fontSize: 12, color: '#0D9468', marginBottom: 2 }}>
+                        Voucher {order.couponCode ? `(${order.couponCode})` : ''}: -{order.discountAmount.toLocaleString('vi-VN')} ₫
+                      </div>
+                    )}
                     <Text
                       strong
                       style={{

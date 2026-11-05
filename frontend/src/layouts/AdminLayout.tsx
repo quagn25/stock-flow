@@ -15,6 +15,7 @@ import {
   BarChartOutlined,
   CalculatorOutlined,
   StarOutlined,
+  GiftOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   LogoutOutlined,
@@ -64,6 +65,7 @@ const AdminLayout: React.FC = () => {
     if (path === '/admin') return 'dashboard';
     if (path.startsWith('/admin/pos')) return 'pos';
     if (path.startsWith('/admin/orders')) return 'orders';
+    if (path.startsWith('/admin/coupons')) return 'coupons';
     if (path.startsWith('/admin/customers')) return 'customers';
     if (path.startsWith('/admin/payments')) return 'payments';
     if (path.startsWith('/admin/products')) return 'products';
@@ -111,6 +113,11 @@ const AdminLayout: React.FC = () => {
           key: 'orders',
           icon: <ShoppingCartOutlined style={{ fontSize: 16 }} />,
           label: <Link to="/admin/orders">Đơn hàng</Link>,
+        },
+        {
+          key: 'coupons',
+          icon: <GiftOutlined style={{ fontSize: 16, color: '#f59e0b' }} />,
+          label: <Link to="/admin/coupons">Khuyến mãi</Link>,
         },
         {
           key: 'customers',

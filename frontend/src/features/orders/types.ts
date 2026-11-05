@@ -31,6 +31,7 @@ export interface OrderDto {
   shippingFee: number;
   discountAmount: number;
   totalAmount: number;
+  couponCode?: string;
   recipientName: string;
   recipientPhone: string;
   shippingAddress: string;
@@ -88,5 +89,6 @@ export interface CreateOrderRequest {
   customerAddressId: number;
   paymentMethod: PaymentMethod;
   note?: string;
+  couponCode?: string;
   items: CreateOrderItemRequest[];
 }

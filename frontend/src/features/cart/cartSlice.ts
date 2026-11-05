@@ -1,7 +1,8 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { CartItem, CartState } from './types';
+import type { CartItem, CartState, AppliedCouponInfo } from './types';
 
 const CART_STORAGE_KEY = 'stockflow_customer_cart';
+const COUPON_STORAGE_KEY = 'stockflow_applied_coupon';
 
 const loadCartFromStorage = (): CartItem[] => {
   try {
@@ -13,6 +14,16 @@ const loadCartFromStorage = (): CartItem[] => {
   }
 };
 
+const loadCouponFromStorage = (): AppliedCouponInfo | null => {
+  try {
+    const raw = localStorage.getItem(COUPON_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
 const saveCartToStorage = (items: CartItem[]) => {
   try {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
@@ -21,10 +32,23 @@ const saveCartToStorage = (items: CartItem[]) => {
   }
 };
 
+const saveCouponToStorage = (coupon: AppliedCouponInfo | null) => {
+  try {
+    if (coupon) {
+      localStorage.setItem(COUPON_STORAGE_KEY, JSON.stringify(coupon));
+    } else {
+      localStorage.removeItem(COUPON_STORAGE_KEY);
+    }
+  } catch (e) {
+    console.error('Failed to save coupon to localStorage', e);
+  }
+};
+
 const initialState: CartState = {
   items: loadCartFromStorage(),
   isDrawerOpen: false,
   isCheckoutOpen: false,
+  appliedCoupon: loadCouponFromStorage(),
 };
 
 export const cartSlice = createSlice({
@@ -65,7 +89,9 @@ export const cartSlice = createSlice({
 
     clearCart: (state) => {
       state.items = [];
+      state.appliedCoupon = null;
       saveCartToStorage(state.items);
+      saveCouponToStorage(null);
     },
 
     setCartDrawerOpen: (state, action: PayloadAction<boolean>) => {
@@ -74,6 +100,16 @@ export const cartSlice = createSlice({
 
     setCheckoutOpen: (state, action: PayloadAction<boolean>) => {
       state.isCheckoutOpen = action.payload;
+    },
+
+    applyCoupon: (state, action: PayloadAction<AppliedCouponInfo>) => {
+      state.appliedCoupon = action.payload;
+      saveCouponToStorage(action.payload);
+    },
+
+    removeCoupon: (state) => {
+      state.appliedCoupon = null;
+      saveCouponToStorage(null);
     },
   },
 });
@@ -85,6 +121,8 @@ export const {
   clearCart,
   setCartDrawerOpen,
   setCheckoutOpen,
+  applyCoupon,
+  removeCoupon,
 } = cartSlice.actions;
 
 export default cartSlice.reducer;

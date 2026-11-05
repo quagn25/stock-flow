@@ -55,6 +55,7 @@ const CustomerAddressPage = lazy(() => import('./features/customers/pages/Custom
 const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage'));
 const XntReportPage = lazy(() => import('./features/reports/pages/XntReportPage'));
 const PosPage = lazy(() => import('./features/pos/pages/PosPage'));
+const CouponManagementPage = lazy(() => import('./features/coupons/pages/CouponManagementPage'));
 
 // 4. Common Error Pages
 const Forbidden = lazy(() => import('./components/common/Forbidden'));
@@ -199,6 +200,14 @@ function App() {
               element={
                 <Suspense fallback={<TablePageSkeleton />}>
                   <OrderManagementPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="coupons"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <CouponManagementPage />
                 </Suspense>
               }
             />
@@ -427,3 +436,4 @@ function App() {
 }
 
 export default App;
+

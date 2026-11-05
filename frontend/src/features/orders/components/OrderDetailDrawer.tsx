@@ -147,8 +147,8 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
             <div>Tạm tính: {order.subTotal.toLocaleString('vi-VN')} đ</div>
             <div>Phí vận chuyển: {order.shippingFee.toLocaleString('vi-VN')} đ</div>
             {order.discountAmount > 0 && (
-              <div style={{ color: 'red' }}>
-                Giảm giá: -{order.discountAmount.toLocaleString('vi-VN')} đ
+              <div style={{ color: '#0D9468' }}>
+                Giảm giá Voucher {order.couponCode ? `(${order.couponCode})` : ''}: -{order.discountAmount.toLocaleString('vi-VN')} đ
               </div>
             )}
             <div style={{ fontSize: '1.2em', marginTop: 8, color: '#16a34a' }}>
