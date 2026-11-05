@@ -24,6 +24,7 @@ namespace StockFlow.Application.Features.Orders.Services
         private readonly IMapper _mapper;
         private readonly IMediator _mediator;
         private readonly IValidator<CreateOrderRequest> _createOrderValidator;
+        private readonly IRepository<Coupon, int>? _couponRepository;
 
         public OrderService(
             IOrderRepository orderRepository,
@@ -33,7 +34,8 @@ namespace StockFlow.Application.Features.Orders.Services
             IUnitOfWork unitOfWork,
             IMapper mapper,
             IMediator mediator,
-            IValidator<CreateOrderRequest> createOrderValidator)
+            IValidator<CreateOrderRequest> createOrderValidator,
+            IRepository<Coupon, int>? couponRepository = null)
         {
             _orderRepository = orderRepository;
             _customerRepository = customerRepository;
@@ -43,6 +45,7 @@ namespace StockFlow.Application.Features.Orders.Services
             _mapper = mapper;
             _mediator = mediator;
             _createOrderValidator = createOrderValidator;
+            _couponRepository = couponRepository;
         }
 
         public async Task<Result<OrderDto>> CreateOrderAsync(Guid userId, CreateOrderRequest request)
@@ -95,7 +98,30 @@ namespace StockFlow.Application.Features.Orders.Services
                 order.AddItem(product.Id, itemReq.Quantity, product.SellingPrice);
             }
 
-            order.CalculateTotal();
+            decimal discountAmount = 0;
+            string? appliedCouponCode = null;
+
+            if (!string.IsNullOrWhiteSpace(request.CouponCode))
+            {
+                if (_couponRepository == null)
+                    return Error.Validation("Coupon.Unavailable", "Hệ thống mã giảm giá tạm thời không khả dụng.");
+
+                var cleanCode = request.CouponCode.Trim().ToUpperInvariant();
+                var coupon = await _couponRepository.FirstOrDefaultAsync(c => c.Code == cleanCode);
+                if (coupon == null)
+                    return Error.NotFound("Coupon.NotFound", "Mã giảm giá không tồn tại hoặc đã bị xóa.");
+
+                decimal currentSubtotal = order.OrderItems.Sum(x => x.SubTotal);
+                if (!coupon.IsValid(currentSubtotal, out var err))
+                    return Error.Validation("Coupon.Invalid", err ?? "Mã giảm giá không hợp lệ.");
+
+                discountAmount = coupon.CalculateDiscount(currentSubtotal);
+                appliedCouponCode = coupon.Code;
+                coupon.IncrementUsage();
+                _couponRepository.Update(coupon);
+            }
+
+            order.CalculateTotal(shippingFee: 0, discountAmount: discountAmount, couponCode: appliedCouponCode);
 
             var paymentToAdd = new Payment(0, request.PaymentMethod, order.TotalAmount);
             var initialPaymentEvent = new PaymentEvent(

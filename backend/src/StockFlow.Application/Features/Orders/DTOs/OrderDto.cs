@@ -14,6 +14,7 @@ namespace StockFlow.Application.Features.Orders.DTOs
         public decimal ShippingFee { get; set; }
         public decimal DiscountAmount { get; set; }
         public decimal TotalAmount { get; set; }
+        public string? CouponCode { get; set; }
 
         public string RecipientName { get; set; } = string.Empty;
         public string RecipientPhone { get; set; } = string.Empty;

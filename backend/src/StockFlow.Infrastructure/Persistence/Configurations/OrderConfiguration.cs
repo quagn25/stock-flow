@@ -28,6 +28,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.ShippingFee).HasPrecision(18, 2).IsRequired();
         builder.Property(o => o.DiscountAmount).HasPrecision(18, 2).IsRequired();
         builder.Property(o => o.TotalAmount).HasPrecision(18, 2).IsRequired();
+        builder.Property(o => o.CouponCode).HasMaxLength(50);
 
         // Snapshot thông tin địa chỉ
         builder.Property(o => o.RecipientName).IsRequired().HasMaxLength(100);

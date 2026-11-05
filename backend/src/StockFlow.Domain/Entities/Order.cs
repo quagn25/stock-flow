@@ -12,6 +12,7 @@ namespace StockFlow.Domain.Entities
         public decimal ShippingFee { get; private set; }
         public decimal DiscountAmount { get; private set; }
         public decimal TotalAmount { get; private set; }
+        public string? CouponCode { get; private set; }
 
         public string RecipientName { get; private set; } = string.Empty;
         public string RecipientPhone { get; private set; } = string.Empty;
@@ -57,11 +58,15 @@ namespace StockFlow.Domain.Entities
             OrderItems.Add(item);
         }
 
-        public void CalculateTotal(decimal shippingFee = 0, decimal discountAmount = 0)
+        public void CalculateTotal(decimal shippingFee = 0, decimal discountAmount = 0, string? couponCode = null)
         {
             SubTotal = OrderItems.Sum(x => x.SubTotal);
             ShippingFee = shippingFee;
             DiscountAmount = discountAmount;
+            if (!string.IsNullOrWhiteSpace(couponCode))
+            {
+                CouponCode = couponCode.Trim().ToUpperInvariant();
+            }
             TotalAmount = SubTotal + ShippingFee - DiscountAmount;
             if (TotalAmount < 0) TotalAmount = 0;
         }

@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPosService, PosService>();
+        services.AddScoped<StockFlow.Application.Features.Coupons.Services.ICouponService, StockFlow.Application.Features.Coupons.Services.CouponService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<StockFlow.Application.Features.Inventory.IInventoryService, StockFlow.Application.Features.Inventory.Services.InventoryService>();
         services.AddScoped<StockFlow.Application.Features.Payments.Services.IPaymentService, StockFlow.Application.Features.Payments.Services.PaymentService>();
