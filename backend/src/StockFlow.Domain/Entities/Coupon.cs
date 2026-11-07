@@ -140,6 +140,14 @@ public class Coupon : BaseEntity<int>
         TimesUsed++;
     }
 
+    public void DecrementUsage()
+    {
+        if (TimesUsed > 0)
+        {
+            TimesUsed--;
+        }
+    }
+
     public void ToggleActive()
     {
         IsActive = !IsActive;

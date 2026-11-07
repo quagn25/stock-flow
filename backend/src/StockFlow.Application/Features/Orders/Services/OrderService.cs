@@ -230,6 +230,15 @@ namespace StockFlow.Application.Features.Orders.Services
                         break;
                     case OrderStatus.Cancelled:
                         order.Cancel();
+                        if (!string.IsNullOrWhiteSpace(order.CouponCode) && _couponRepository != null)
+                        {
+                            var coupon = await _couponRepository.FirstOrDefaultAsync(c => c.Code == order.CouponCode);
+                            if (coupon != null)
+                            {
+                                coupon.DecrementUsage();
+                                _couponRepository.Update(coupon);
+                            }
+                        }
                         if (currentStatus == OrderStatus.Confirmed || currentStatus == OrderStatus.Processing || currentStatus == OrderStatus.Shipped)
                         {
                             await _mediator.Publish(new OrderCancelledEvent(order, currentUserId));

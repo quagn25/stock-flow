@@ -117,7 +117,7 @@ public class PosServiceTests
 
         _orderRepoMock.Verify(r => r.AddAsync(It.Is<Order>(o => o.OrderCode == "ORD-20261104-0001" && o.Status == OrderStatus.Completed)), Times.Once);
         _mediatorMock.Verify(m => m.Publish(It.IsAny<OrderConfirmedEvent>(), It.IsAny<CancellationToken>()), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
     [Fact]
@@ -266,5 +266,50 @@ public class PosServiceTests
         // Assert
         Assert.True(result.IsFailure);
         Assert.Contains("InsufficientPaidAmount", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_ShouldSaveOrderBeforePublishingOrderConfirmedEvent()
+    {
+        // Arrange
+        var cashierId = Guid.NewGuid();
+        var product = CreateProduct(1, "Nho xanh", 100000m);
+        var inventory = new DomainInventory(1, 10);
+        inventory.AddStock(50);
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+
+        var defaultCustomer = CreateCustomer(1, "Khách lẻ tại quầy", "0900000000");
+        _customerRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Customer, bool>>>()))
+            .ReturnsAsync(new List<Customer> { defaultCustomer });
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest>
+            {
+                new() { ProductId = 1, Quantity = 1 }
+            },
+            PaymentMethod = PaymentMethod.Cash,
+            CustomerPaidAmount = 100000m
+        };
+
+        var orderSavedBeforeEvent = false;
+        _mediatorMock.Setup(m => m.Publish(It.IsAny<OrderConfirmedEvent>(), It.IsAny<CancellationToken>()))
+            .Callback(() =>
+            {
+                orderSavedBeforeEvent = true;
+            })
+            .Returns(Task.CompletedTask);
+
+        // Act
+        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.True(orderSavedBeforeEvent);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 }

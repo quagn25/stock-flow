@@ -89,10 +89,16 @@ public class InventoryRepository : IInventoryRepository
             dbQuery = dbQuery.Where(it => it.Type == query.Type.Value);
 
         if (query.FromDate.HasValue)
-            dbQuery = dbQuery.Where(it => it.CreatedAt >= query.FromDate.Value);
+        {
+            var startOfDay = query.FromDate.Value.Date;
+            dbQuery = dbQuery.Where(it => it.CreatedAt >= startOfDay);
+        }
 
         if (query.ToDate.HasValue)
-            dbQuery = dbQuery.Where(it => it.CreatedAt <= query.ToDate.Value);
+        {
+            var endOfDay = query.ToDate.Value.Date.AddDays(1).AddTicks(-1);
+            dbQuery = dbQuery.Where(it => it.CreatedAt <= endOfDay);
+        }
 
         if (query.CreatedByUserId.HasValue)
             dbQuery = dbQuery.Where(it => it.CreatedByUserId == query.CreatedByUserId.Value);

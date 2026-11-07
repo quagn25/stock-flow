@@ -198,6 +198,8 @@ public class PosService : IPosService
         try
         {
             await _orderRepository.AddAsync(order);
+            await _unitOfWork.SaveChangesAsync();
+
             await _mediator.Publish(new OrderConfirmedEvent(order, cashierUserId));
             await _unitOfWork.SaveChangesAsync();
         }

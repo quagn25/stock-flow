@@ -30,6 +30,10 @@ export const WishlistPage: React.FC = () => {
   const items = useAppSelector(selectWishlistItems);
 
   const handleAddToCart = (product: ProductDto) => {
+    if (!product.isActive) {
+      message.warning(`Sản phẩm "${product.name}" hiện đang tạm ngừng kinh doanh`);
+      return;
+    }
     dispatch(
       addToCart({
         item: {
@@ -122,10 +126,16 @@ export const WishlistPage: React.FC = () => {
       title: 'Tình trạng',
       key: 'status',
       width: 120,
-      render: () => (
-        <Tag color="success" style={{ borderRadius: 4, padding: '2px 8px' }}>
-          Còn hàng
-        </Tag>
+      render: (_: unknown, record: ProductDto) => (
+        record.isActive ? (
+          <Tag color="success" style={{ borderRadius: 4, padding: '2px 8px' }}>
+            Còn hàng
+          </Tag>
+        ) : (
+          <Tag color="error" style={{ borderRadius: 4, padding: '2px 8px' }}>
+            Ngừng bán
+          </Tag>
+        )
       ),
     },
     {
@@ -139,7 +149,11 @@ export const WishlistPage: React.FC = () => {
             type="primary"
             icon={<ShoppingCartOutlined />}
             size="middle"
-            style={{ background: '#10b981', borderColor: '#10b981' }}
+            disabled={!record.isActive}
+            style={{
+              background: record.isActive ? '#10b981' : undefined,
+              borderColor: record.isActive ? '#10b981' : undefined,
+            }}
             onClick={() => handleAddToCart(record)}
           >
             Thêm giỏ hàng

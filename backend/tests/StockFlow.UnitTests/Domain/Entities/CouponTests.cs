@@ -154,4 +154,24 @@ public class CouponTests
         Assert.True(isValid);
         Assert.Null(error);
     }
+
+    [Fact]
+    public void DecrementUsage_Should_Decrease_TimesUsed_And_Not_Fall_Below_Zero()
+    {
+        var coupon = new Coupon("TESTDEC", DiscountType.Percentage, 10);
+        Assert.Equal(0, coupon.TimesUsed);
+
+        // Cannot fall below 0
+        coupon.DecrementUsage();
+        Assert.Equal(0, coupon.TimesUsed);
+
+        // Increment to 2
+        coupon.IncrementUsage();
+        coupon.IncrementUsage();
+        Assert.Equal(2, coupon.TimesUsed);
+
+        // Decrement back to 1
+        coupon.DecrementUsage();
+        Assert.Equal(1, coupon.TimesUsed);
+    }
 }

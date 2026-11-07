@@ -219,4 +219,42 @@ public class OrderServiceTests
         Assert.True(result.IsFailure);
         Assert.Contains("NotFound", result.Error.Code);
     }
+
+    [Fact]
+    public async Task UpdateOrderStatusAsync_WhenCancelled_ShouldDecrementCouponUsage_IfCouponApplied()
+    {
+        // Arrange
+        var couponRepoMock = new Mock<IRepository<Coupon, int>>();
+        var coupon = new Coupon("DISCOUNT10", DiscountType.Percentage, 10, usageLimit: 5);
+        coupon.IncrementUsage(); // TimesUsed = 1
+
+        couponRepoMock.Setup(r => r.FirstOrDefaultAsync(It.IsAny<Expression<Func<Coupon, bool>>>()))
+            .ReturnsAsync(coupon);
+
+        var orderServiceWithCoupon = new OrderService(
+            _orderRepoMock.Object,
+            _customerRepoMock.Object,
+            _productRepoMock.Object,
+            _inventoryRepoMock.Object,
+            _unitOfWorkMock.Object,
+            _mapper,
+            _mediatorMock.Object,
+            _validatorMock.Object,
+            couponRepoMock.Object);
+
+        var order = new Order("ORD-TEST-001", 1, "Nguyễn Văn A", "0901234567", "Hà Nội");
+        order.CalculateTotal(0, 10000, "DISCOUNT10");
+
+        _orderRepoMock.Setup(r => r.GetByIdWithDetailsAsync(10))
+            .ReturnsAsync(order);
+
+        // Act
+        var result = await orderServiceWithCoupon.UpdateOrderStatusAsync(10, OrderStatus.Cancelled, Guid.NewGuid());
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+        Assert.Equal(0, coupon.TimesUsed);
+        couponRepoMock.Verify(r => r.Update(coupon), Times.Once);
+    }
 }
