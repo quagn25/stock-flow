@@ -16,6 +16,7 @@ import {
   PhoneOutlined,
   MailOutlined,
   HeartOutlined,
+  HeartFilled,
   VerticalAlignTopOutlined,
   MenuOutlined,
   SmileOutlined,
@@ -28,6 +29,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { logout } from '../features/auth/authSlice';
 import { useLogoutMutation } from '../features/auth/authApi';
 import { setCartDrawerOpen } from '../features/cart/cartSlice';
+import { selectWishlistCount } from '../features/wishlist/wishlistSlice';
 import CartDrawer from '../features/cart/components/CartDrawer';
 import CheckoutModal from '../features/cart/components/CheckoutModal';
 import { useTheme } from '../context/ThemeContext';
@@ -44,6 +46,7 @@ const CustomerLayoutContent: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, refreshToken } = useAppSelector((state) => state.auth);
   const cartItems = useAppSelector((state) => state.cart.items);
+  const wishlistCount = useAppSelector(selectWishlistCount);
   const [logoutApi] = useLogoutMutation();
 
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || searchParams.get('search') || '');
@@ -147,6 +150,11 @@ const CustomerLayoutContent: React.FC = () => {
               { type: 'divider' as const },
             ]
           : []),
+        {
+          key: 'wishlist',
+          icon: <HeartOutlined style={{ color: '#ef4444' }} />,
+          label: <Link to="/wishlist">Sản phẩm yêu thích {wishlistCount > 0 ? `(${wishlistCount})` : ''}</Link>,
+        },
         {
           key: 'my-orders',
           icon: <ShoppingOutlined />,
@@ -747,9 +755,9 @@ const CustomerLayoutContent: React.FC = () => {
                 </div>
               </Dropdown>
 
-              {/* Wishlist Icon with count badge 0 */}
-              <a
-                href="/#trending-products"
+              {/* Wishlist Icon with count badge */}
+              <Link
+                to="/wishlist"
                 style={{
                   color: isDark ? '#f1f5f9' : '#222222',
                   fontSize: 16,
@@ -760,18 +768,18 @@ const CustomerLayoutContent: React.FC = () => {
                 }}
                 aria-label="Wishlist"
               >
-                <HeartOutlined />
+                {wishlistCount > 0 ? <HeartFilled style={{ color: '#ef4444' }} /> : <HeartOutlined />}
                 <span
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
                     marginLeft: 4,
-                    color: isDark ? '#94a3b8' : '#777777',
+                    color: wishlistCount > 0 ? '#ef4444' : isDark ? '#94a3b8' : '#777777',
                   }}
                 >
-                  0
+                  {wishlistCount}
                 </span>
-              </a>
+              </Link>
 
               {/* Shopping Bag Cart Icon with count badge */}
               <div
@@ -1212,7 +1220,7 @@ const CustomerLayoutContent: React.FC = () => {
               <li><Link to="/profile" style={{ color: 'inherit', textDecoration: 'none' }}>My account</Link></li>
               <li><span onClick={() => dispatch(setCartDrawerOpen(true))} style={{ cursor: 'pointer' }}>My cart</span></li>
               <li><Link to="/orders" style={{ color: 'inherit', textDecoration: 'none' }}>Order history</Link></li>
-              <li><span style={{ cursor: 'pointer' }}>My wishlist</span></li>
+              <li><Link to="/wishlist" style={{ color: 'inherit', textDecoration: 'none' }}>Sản phẩm yêu thích (Wishlist)</Link></li>
               <li><Link to="/addresses" style={{ color: 'inherit', textDecoration: 'none' }}>My address</Link></li>
             </ul>
           </div>

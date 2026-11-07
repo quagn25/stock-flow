@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { message } from 'antd';
 import {
   HeartOutlined,
   HeartFilled,
@@ -7,6 +8,8 @@ import {
   ShoppingOutlined,
 } from '@ant-design/icons';
 import { useTheme } from '../../context/ThemeContext';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { toggleWishlist } from '../../features/wishlist/wishlistSlice';
 import type { ProductDto } from '../../features/products/types';
 import { StarRating } from './StarRating';
 import { STOREFRONT_COLORS } from './tokens';
@@ -28,7 +31,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   variant = 'standard',
   discountPercent = 15,
-  isWishlisted = false,
+  isWishlisted: isWishlistedProp,
   onToggleWishlist,
   onAddToCart,
   onQuickView,
@@ -37,7 +40,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   style,
 }) => {
   const { isDark } = useTheme();
+  const dispatch = useAppDispatch();
   const [isHovered, setIsHovered] = useState(false);
+
+  const reduxWishlisted = useAppSelector((state) =>
+    state.wishlist?.items.some((item) => item.id === product.id)
+  );
+  const isWishlisted = isWishlistedProp !== undefined ? isWishlistedProp : Boolean(reduxWishlisted);
+
+  const handleToggleWishlist = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onToggleWishlist) {
+      onToggleWishlist(product.id, e);
+    } else {
+      dispatch(toggleWishlist(product));
+      if (!isWishlisted) {
+        message.success(`Đã thêm "${product.name}" vào danh sách yêu thích`);
+      } else {
+        message.info(`Đã bỏ "${product.name}" khỏi danh sách yêu thích`);
+      }
+    }
+  };
 
   const formatMoney = (val: number) => {
     return new Intl.NumberFormat('vi-VN').format(val) + ' ₫';
@@ -147,15 +170,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleWishlist?.(product.id, e);
-              }}
+              onClick={handleToggleWishlist}
               style={actionBtnStyle(isWishlisted)}
               title="Add to wishlist"
             >
               {isWishlisted ? (
-                <HeartFilled style={{ color: STOREFRONT_COLORS.primary }} />
+                <HeartFilled style={{ color: '#ef4444' }} />
               ) : (
                 <HeartOutlined />
               )}
@@ -199,15 +219,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleWishlist?.(product.id, e);
-              }}
+              onClick={handleToggleWishlist}
               style={actionBtnStyle(isWishlisted)}
               title="Wishlist"
             >
               {isWishlisted ? (
-                <HeartFilled style={{ color: STOREFRONT_COLORS.primary }} />
+                <HeartFilled style={{ color: '#ef4444' }} />
               ) : (
                 <HeartOutlined />
               )}

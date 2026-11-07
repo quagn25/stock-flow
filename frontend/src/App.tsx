@@ -56,6 +56,10 @@ const ReportsPage = lazy(() => import('./features/reports/pages/ReportsPage'));
 const XntReportPage = lazy(() => import('./features/reports/pages/XntReportPage'));
 const PosPage = lazy(() => import('./features/pos/pages/PosPage'));
 const CouponManagementPage = lazy(() => import('./features/coupons/pages/CouponManagementPage'));
+const AdminProfilePage = lazy(() => import('./features/admin/pages/AdminProfilePage'));
+const StoreSettingsPage = lazy(() => import('./features/admin/pages/StoreSettingsPage'));
+const StaffProfilePage = lazy(() => import('./features/staff/pages/StaffProfilePage'));
+const WishlistPage = lazy(() => import('./features/wishlist/pages/WishlistPage'));
 
 // 4. Common Error Pages
 const Forbidden = lazy(() => import('./components/common/Forbidden'));
@@ -251,11 +255,27 @@ function App() {
                 </Suspense>
               }
             />
-<Route
+            <Route
               path="reports"
               element={
                 <Suspense fallback={<TablePageSkeleton />}>
                   <ReportsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="settings"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <StoreSettingsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="profile"
+              element={
+                <Suspense fallback={<DetailPageSkeleton />}>
+                  <AdminProfilePage />
                 </Suspense>
               }
             />
@@ -329,6 +349,14 @@ function App() {
                 </Suspense>
               }
             />
+            <Route
+              path="profile"
+              element={
+                <Suspense fallback={<DetailPageSkeleton />}>
+                  <StaffProfilePage />
+                </Suspense>
+              }
+            />
           </Route>
         </Route>
 
@@ -348,6 +376,14 @@ function App() {
             element={
               <Suspense fallback={<TablePageSkeleton />}>
                 <ShopPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="wishlist"
+            element={
+              <Suspense fallback={<TablePageSkeleton />}>
+                <WishlistPage />
               </Suspense>
             }
           />
