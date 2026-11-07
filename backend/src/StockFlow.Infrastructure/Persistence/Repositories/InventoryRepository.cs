@@ -73,6 +73,15 @@ public class InventoryRepository : IInventoryRepository
             .AsNoTracking()
             .AsQueryable();
 
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim().ToLower();
+            dbQuery = dbQuery.Where(it =>
+                it.Product.Name.ToLower().Contains(term) ||
+                it.Product.SKU.ToLower().Contains(term) ||
+                (it.Note != null && it.Note.ToLower().Contains(term)));
+        }
+
         if (query.ProductId.HasValue)
             dbQuery = dbQuery.Where(it => it.ProductId == query.ProductId.Value);
 
@@ -112,7 +121,10 @@ public class InventoryRepository : IInventoryRepository
                 QuantityAfter = it.QuantityAfter,
                 Note = it.Note,
                 CreatedByUserId = it.CreatedByUserId,
-                // CreatedByUserName = it.CreatedByUser.FullName // Requires joining with User if needed, skipped for now or joined later
+                CreatedByUserName = _context.Users
+                    .Where(u => u.Id == it.CreatedByUserId)
+                    .Select(u => u.FullName)
+                    .FirstOrDefault() ?? "Hệ thống",
                 OrderId = it.OrderId,
                 PurchaseOrderId = it.PurchaseOrderId,
                 CreatedAt = it.CreatedAt
