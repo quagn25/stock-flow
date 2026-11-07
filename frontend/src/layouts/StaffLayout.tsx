@@ -4,6 +4,7 @@ import type { MenuProps } from 'antd';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   DashboardOutlined,
+  ShoppingCartOutlined,
   ShoppingOutlined,
   TagsOutlined,
   InboxOutlined,
@@ -52,6 +53,7 @@ const StaffLayout: React.FC = () => {
     const path = location.pathname;
     if (path === '/staff') return 'dashboard';
     if (path.startsWith('/staff/pos')) return 'pos';
+    if (path.startsWith('/staff/orders')) return 'orders';
     if (path.startsWith('/staff/products')) return 'products';
     if (path.startsWith('/staff/categories')) return 'categories';
     if (path.startsWith('/staff/inventory')) return 'inventory';
@@ -78,6 +80,11 @@ const StaffLayout: React.FC = () => {
               )}
             </Link>
           ),
+        },
+        {
+          key: 'orders',
+          icon: <ShoppingCartOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/orders">Xử lý Đơn hàng</Link>,
         },
       ],
     },

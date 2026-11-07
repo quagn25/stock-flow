@@ -321,6 +321,14 @@ function App() {
                 </Suspense>
               }
             />
+            <Route
+              path="orders"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <OrderManagementPage />
+                </Suspense>
+              }
+            />
           </Route>
         </Route>
 
