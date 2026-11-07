@@ -16,13 +16,16 @@ export interface InventoryTransactionDto {
   id: number;
   productId: number;
   productName: string;
-  sku: string;
-  type: string; // 'Import' | 'Sale' | 'OrderCancellationRestock' | 'ManualIssue' | 'AdjustmentIn' | 'AdjustmentOut'
+  sku?: string;
+  productSKU?: string;
+  type: string | number; // 'Import' | 'Sale' | 'OrderCancellationRestock' | 'ManualIssue' | 'AdjustmentIn' | 'AdjustmentOut'
+  typeName?: string;
   quantityChange: number;
   quantityAfter: number;
   createdAt: string;
   createdByUserId: string;
-  createdByUserFullName: string | null;
+  createdByUserName?: string;
+  createdByUserFullName?: string | null;
   orderId: number | null;
   purchaseOrderId: number | null;
   note: string | null;
@@ -47,8 +50,9 @@ export interface InventoryListQuery extends PaginationQuery {
 }
 
 export interface InventoryTransactionQuery extends PaginationQuery {
+  search?: string;
   productId?: number;
-  type?: string;
+  type?: string | number;
   fromDate?: string;
   toDate?: string;
   createdByUserId?: string;
