@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { Modal, Button, Radio, Space } from 'antd';
 import { PrinterOutlined, CloseOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import type { PosCheckoutResponseDto } from '../types';
+import { getStoreSettings } from '../../settings/storeSettings';
 
 interface ReceiptPrintModalProps {
   visible: boolean;
@@ -16,6 +17,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
 }) => {
   const [paperSize, setPaperSize] = useState<'k80' | 'a5'>('k80');
   const printContentRef = useRef<HTMLDivElement>(null);
+  const storeSettings = useMemo(() => getStoreSettings(), []);
 
   if (!order) return null;
 
@@ -96,11 +98,11 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 12 }}>
           <h2 style={{ margin: '0 0 4px 0', fontSize: 16, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-            VEGIST ORGANIC MART
+            {storeSettings.storeName}
           </h2>
-          <div style={{ fontSize: 11, color: '#475569' }}>Nông sản sạch chuẩn VietGAP & GlobalGAP</div>
-          <div style={{ fontSize: 11, color: '#475569' }}>123 Nguyễn Thị Minh Khai, P. Bến Thành, Q.1, TP.HCM</div>
-          <div style={{ fontSize: 11, color: '#475569' }}>Hotline: 1900 6868 - 0901.234.567</div>
+          <div style={{ fontSize: 11, color: '#475569' }}>{storeSettings.slogan}</div>
+          <div style={{ fontSize: 11, color: '#475569' }}>{storeSettings.address}</div>
+          <div style={{ fontSize: 11, color: '#475569' }}>Hotline: {storeSettings.hotline}</div>
           <div style={{ marginTop: 8, fontWeight: 700, fontSize: 14 }}>HÓA ĐƠN BÁN LẺ</div>
         </div>
 
@@ -179,9 +181,8 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
 
         {/* Footer */}
         <div style={{ textAlign: 'center', marginTop: 12, borderTop: '1px dashed #94a3b8', paddingTop: 8, fontSize: 11 }}>
-          <div style={{ fontWeight: 700 }}>CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!</div>
-          <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Quý khách vui lòng kiểm tra hàng trước khi rời quầy</div>
-          <div style={{ fontSize: 10, color: '#64748b' }}>Đổi trả trong vòng 24h đối với hàng tươi sống có hóa đơn</div>
+          <div style={{ fontWeight: 700 }}>{storeSettings.receiptFooter}</div>
+          <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{storeSettings.returnPolicy}</div>
           <div style={{ marginTop: 6, fontSize: 10, letterSpacing: 2 }}>* * * * * * * * * * * *</div>
         </div>
       </div>

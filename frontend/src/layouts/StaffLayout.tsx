@@ -59,6 +59,7 @@ const StaffLayout: React.FC = () => {
     if (path.startsWith('/staff/inventory')) return 'inventory';
     if (path.startsWith('/staff/suppliers')) return 'suppliers';
     if (path.startsWith('/staff/purchase-orders')) return 'purchase-orders';
+    if (path.startsWith('/staff/profile')) return 'profile';
     return 'dashboard';
   }, [location.pathname]);
 
@@ -136,6 +137,17 @@ const StaffLayout: React.FC = () => {
         },
       ],
     },
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>TÀI KHOẢN</span> : null,
+      children: [
+        {
+          key: 'profile',
+          icon: <UserOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/profile">Hồ sơ cá nhân</Link>,
+        },
+      ],
+    },
   ];
 
   const userInitials = useMemo(() => {
@@ -167,7 +179,7 @@ const StaffLayout: React.FC = () => {
     {
       key: 'profile',
       icon: <UserOutlined />,
-      label: <Link to="/profile">Hồ sơ cá nhân</Link>,
+      label: <Link to="/staff/profile">Hồ sơ cá nhân</Link>,
     },
     { type: 'divider' },
     {

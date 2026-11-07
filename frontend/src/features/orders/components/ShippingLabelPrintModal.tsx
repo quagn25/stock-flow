@@ -1,7 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { Modal, Button, Tag } from 'antd';
 import { PrinterOutlined, CloseOutlined, CarOutlined } from '@ant-design/icons';
 import type { OrderDto } from '../types';
+import { getStoreSettings } from '../../settings/storeSettings';
 
 interface ShippingLabelPrintModalProps {
   visible: boolean;
@@ -15,6 +16,7 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
   onClose,
 }) => {
   const printContentRef = useRef<HTMLDivElement>(null);
+  const storeSettings = useMemo(() => getStoreSettings(), []);
 
   if (!order) return null;
 
@@ -108,9 +110,9 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
           {/* FROM */}
           <div style={{ width: '42%', borderRight: '1px dashed #000000', paddingRight: '6px' }}>
             <div style={{ fontWeight: 800, fontSize: '10px', textTransform: 'uppercase' }}>Người gửi:</div>
-            <div style={{ fontWeight: 800, fontSize: '11px' }}>VEGIST ORGANIC MART</div>
-            <div>Hotline: 1900 6868</div>
-            <div style={{ fontSize: '9.5px', color: '#333' }}>123 Nguyễn Thị Minh Khai, P. Bến Thành, Q.1, TP.HCM</div>
+            <div style={{ fontWeight: 800, fontSize: '11px' }}>{storeSettings.storeName}</div>
+            <div>Hotline: {storeSettings.hotline}</div>
+            <div style={{ fontSize: '9.5px', color: '#333' }}>{storeSettings.address}</div>
           </div>
 
           {/* TO */}

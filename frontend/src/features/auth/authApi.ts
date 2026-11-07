@@ -1,5 +1,5 @@
 import { api } from '../../store/api';
-import type { AuthResponse, LoginRequest, RegisterRequest } from './types';
+import type { AuthResponse, ChangePasswordRequest, LoginRequest, RegisterRequest } from './types';
 
 export interface CurrentUserResponse {
   id: string;
@@ -55,6 +55,14 @@ export const authApi = api.injectEndpoints({
     }),
     getMe: builder.query<CurrentUserResponse, void>({
       query: () => '/auth/me',
+      providesTags: ['CurrentUser'],
+    }),
+    changePassword: builder.mutation<{ message: string }, ChangePasswordRequest>({
+      query: (data) => ({
+        url: '/auth/change-password',
+        method: 'POST',
+        body: data,
+      }),
     }),
   }),
 });
@@ -67,4 +75,5 @@ export const {
   useResetPasswordMutation,
   useGoogleLoginMutation,
   useGetMeQuery,
+  useChangePasswordMutation,
 } = authApi;

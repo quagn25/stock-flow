@@ -39,3 +39,9 @@ export interface GoogleLoginRequest {
   rememberMe?: boolean;
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+

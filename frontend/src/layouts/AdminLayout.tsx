@@ -23,6 +23,7 @@ import {
   DownOutlined,
   SunOutlined,
   MoonOutlined,
+  SettingOutlined,
 } from '@ant-design/icons';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { logout } from '../features/auth/authSlice';
@@ -76,6 +77,8 @@ const AdminLayout: React.FC = () => {
     if (path.startsWith('/admin/reviews')) return 'reviews';
     if (path.startsWith('/admin/reports/xnt')) return 'reports-xnt';
     if (path.startsWith('/admin/reports')) return 'reports';
+    if (path.startsWith('/admin/settings')) return 'settings';
+    if (path.startsWith('/admin/profile')) return 'profile';
     return 'dashboard';
   }, [location.pathname]);
 
@@ -201,6 +204,22 @@ const AdminLayout: React.FC = () => {
         },
       ],
     },
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>HỆ THỐNG</span> : null,
+      children: [
+        {
+          key: 'settings',
+          icon: <SettingOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/admin/settings">Cài đặt Cửa hàng</Link>,
+        },
+        {
+          key: 'profile',
+          icon: <UserOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/admin/profile">Hồ sơ Quản trị</Link>,
+        },
+      ],
+    },
   ];
 
   const userInitials = useMemo(() => {
@@ -232,7 +251,12 @@ const AdminLayout: React.FC = () => {
     {
       key: 'profile',
       icon: <UserOutlined />,
-      label: <Link to="/profile">Hồ sơ cá nhân</Link>,
+      label: <Link to="/admin/profile">Hồ sơ cá nhân</Link>,
+    },
+    {
+      key: 'settings',
+      icon: <SettingOutlined />,
+      label: <Link to="/admin/settings">Cài đặt Cửa hàng</Link>,
     },
     { type: 'divider' },
     {
