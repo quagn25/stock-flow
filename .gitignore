@@ -5,6 +5,17 @@
 
 # dotenv files
 .env
+.env.local
+.env.*.local
+!.env.example
+*.env
+
+# Local application settings / secrets (Never commit real credentials)
+appsettings.Local.json
+appsettings.*.local.json
+**/appsettings.Local.json
+**/appsettings.*.local.json
+!**/appsettings.Local.example.json
 
 # User-specific files
 *.rsuser
@@ -481,6 +492,12 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
- #   I g n o r e   a p p s e t t i n g s . D e v e l o p m e n t . j s o n 
- a p p s e t t i n g s . D e v e l o p m e n t . j s o n  
- 
+# Ignore appsettings.Development.json
+appsettings.Development.json
+
+.agents/*
+AGENTS.md
+.vscodecsdt/*
+
+screenshots/*
+.impeccable/*

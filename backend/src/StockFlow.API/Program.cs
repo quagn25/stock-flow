@@ -1,34 +1,83 @@
 using Microsoft.EntityFrameworkCore;
+
+using Serilog;
+
+using StockFlow.API.Extensions;
+using StockFlow.Application;
+using StockFlow.Infrastructure;
 using StockFlow.Infrastructure.Persistence;
+using StockFlow.Infrastructure.Persistence.Seed;
 
-var builder = WebApplication.CreateBuilder(args);
+using static StockFlow.Infrastructure.Persistence.Seed.ProductSeeder;
 
-// Add services to the container.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (string.IsNullOrEmpty(connectionString))
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
+
+try
 {
-    throw new InvalidOperationException("Không tìm thấy DefaultConnection. Hãy kiểm tra lại User Secrets hoặc appsettings!");
+    Log.Information("Starting StockFlow API...");
+
+    var builder = WebApplication.CreateBuilder(args);
+
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+    if (builder.Environment.IsDevelopment())
+    {
+        builder.Configuration.AddUserSecrets<Program>(optional: true);
+    }
+
+    builder.Host.UseSerilog((context, services, loggerConfig) =>
+        loggerConfig
+            .ReadFrom.Configuration(context.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext());
+
+    builder.Services.Configure<StockFlow.Application.Features.Payments.Providers.PaymentGatewayOptions>(
+        builder.Configuration.GetSection("PaymentGateways"));
+
+    builder.Services
+        .AddApplication()                                    // Application layer
+        .AddInfrastructure(builder.Configuration)            // Infrastructure layer
+        .AddApiServices(builder.Configuration);              // API layer
+
+    var app = builder.Build();
+
+    using (var scope = app.Services.CreateScope())
+    {
+        var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<StockFlow.Infrastructure.Identity.Role>>();
+        await RoleSeeder.SeedRolesAsync(roleManager);
+
+        var userManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<StockFlow.Infrastructure.Identity.User>>();
+        await RoleSeeder.SeedAdminUserAsync(userManager);
+
+        // Chỉ nạp dữ liệu mẫu khi có cờ --seed truyền từ dòng lệnh (Chạy 1 lần duy nhất)
+        if (args.Contains("--seed"))
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Log.Information(">>> [Seed Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
+            await dbContext.Database.MigrateAsync();
+
+            Log.Information(">>> [Seed Mode] Đang nạp danh mục và 36 sản phẩm mẫu...");
+            await ProductSeeder.SeedProductsAsync(dbContext);
+            Log.Information(">>> [Seed Mode] Hoàn tất nạp dữ liệu vào Database!");
+        }
+    }
+
+    if (app.Environment.IsDevelopment())
+        app.UseSwaggerWithUI();
+
+    app.UseApiMiddleware();
+    app.MapControllers();
+
+    app.Run();
 }
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString))
-        .UseSnakeCaseNamingConvention());
-    
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+catch (Exception ex)
 {
-    app.MapOpenApi();
+    Log.Fatal(ex, "Application terminated unexpectedly.");
+}
+finally
+{
+    Log.CloseAndFlush();
 }
 
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+public partial class Program { }

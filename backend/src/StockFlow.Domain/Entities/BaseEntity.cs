@@ -6,7 +6,9 @@ public abstract class BaseEntity<TId>
 
     public DateTime CreatedAt { get; protected set; }
 
-    public DateTime? UpdatedAt { get; protected set; }
+    // internal set → cho phép Infrastructure (AppDbContext) ghi UpdatedAt
+    // mà không để public (không để ngoài solution ghi được)
+    public DateTime? UpdatedAt { get; internal set; }
 
     protected BaseEntity()
     {

@@ -1,0 +1,474 @@
+import React, { useState, useMemo } from 'react';
+import { Layout, Menu, Button, Avatar, Dropdown, Space, Tag, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  DashboardOutlined,
+  ShoppingCartOutlined,
+  ShoppingOutlined,
+  TagsOutlined,
+  InboxOutlined,
+  ShopOutlined,
+  FileTextOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  LogoutOutlined,
+  EyeOutlined,
+  DownOutlined,
+  UserOutlined,
+  SunOutlined,
+  MoonOutlined,
+} from '@ant-design/icons';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { logout } from '../features/auth/authSlice';
+import { useLogoutMutation } from '../features/auth/authApi';
+import { useTheme } from '../context/ThemeContext';
+import NotificationBell from '../components/NotificationBell';
+
+const { Header, Sider, Content } = Layout;
+
+type MenuItem = Required<MenuProps>['items'][number];
+
+const StaffLayout: React.FC = () => {
+  const [collapsed, setCollapsed] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, refreshToken } = useAppSelector((state) => state.auth);
+  const [logoutApi] = useLogoutMutation();
+
+  const handleLogout = async () => {
+    try {
+      await logoutApi({ refreshToken }).unwrap();
+    } catch {
+      // Ignore network errors during logout
+    } finally {
+      dispatch(logout());
+      navigate('/login');
+    }
+  };
+
+  const selectedKey = useMemo(() => {
+    const path = location.pathname;
+    if (path === '/staff') return 'dashboard';
+    if (path.startsWith('/staff/pos')) return 'pos';
+    if (path.startsWith('/staff/orders')) return 'orders';
+    if (path.startsWith('/staff/products')) return 'products';
+    if (path.startsWith('/staff/categories')) return 'categories';
+    if (path.startsWith('/staff/inventory')) return 'inventory';
+    if (path.startsWith('/staff/suppliers')) return 'suppliers';
+    if (path.startsWith('/staff/purchase-orders')) return 'purchase-orders';
+    if (path.startsWith('/staff/profile')) return 'profile';
+    return 'dashboard';
+  }, [location.pathname]);
+
+  const menuItems: MenuItem[] = [
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>BÁN HÀNG</span> : null,
+      children: [
+        {
+          key: 'pos',
+          icon: <ShopOutlined style={{ fontSize: 16, color: '#10b981' }} />,
+          label: (
+            <Link to="/staff/pos" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>Bán hàng POS</span>
+              {!collapsed && (
+                <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '18px', padding: '0 6px', borderRadius: 4 }}>
+                  Quầy
+                </Tag>
+              )}
+            </Link>
+          ),
+        },
+        {
+          key: 'orders',
+          icon: <ShoppingCartOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/orders">Xử lý Đơn hàng</Link>,
+        },
+      ],
+    },
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>TỔNG QUAN</span> : null,
+      children: [
+        {
+          key: 'dashboard',
+          icon: <DashboardOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff">Dashboard</Link>,
+        },
+      ],
+    },
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>VẬN HÀNH KHO</span> : null,
+      children: [
+        {
+          key: 'inventory',
+          icon: <InboxOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/inventory">Quản lý kho</Link>,
+        },
+        {
+          key: 'purchase-orders',
+          icon: <FileTextOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/purchase-orders">Đơn nhập hàng (PO)</Link>,
+        },
+        {
+          key: 'suppliers',
+          icon: <ShopOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/suppliers">Nhà cung cấp</Link>,
+        },
+      ],
+    },
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>DANH MỤC & SẢN PHẨM</span> : null,
+      children: [
+        {
+          key: 'products',
+          icon: <ShoppingOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/products">Sản phẩm</Link>,
+        },
+        {
+          key: 'categories',
+          icon: <TagsOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/categories">Danh mục</Link>,
+        },
+      ],
+    },
+    {
+      type: 'group',
+      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>TÀI KHOẢN</span> : null,
+      children: [
+        {
+          key: 'profile',
+          icon: <UserOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/staff/profile">Hồ sơ cá nhân</Link>,
+        },
+      ],
+    },
+  ];
+
+  const userInitials = useMemo(() => {
+    if (!user?.fullName) return 'ST';
+    const parts = user.fullName.trim().split(' ');
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+    return user.fullName.slice(0, 2).toUpperCase();
+  }, [user?.fullName]);
+
+  const profileMenuItems: MenuProps['items'] = [
+    {
+      key: 'user-info',
+      disabled: true,
+      label: (
+        <div style={{ padding: '4px 0', cursor: 'default' }}>
+          <div style={{ fontWeight: 600, color: '#1e293b' }}>{user?.fullName || 'Staff Member'}</div>
+          <div style={{ fontSize: 12, color: '#64748b' }}>{user?.email || 'staff@stockflow.vn'}</div>
+        </div>
+      ),
+    },
+    { type: 'divider' },
+    {
+      key: 'storefront',
+      icon: <EyeOutlined />,
+      label: <Link to="/">Xem Storefront (Khách hàng)</Link>,
+    },
+    {
+      key: 'profile',
+      icon: <UserOutlined />,
+      label: <Link to="/staff/profile">Hồ sơ cá nhân</Link>,
+    },
+    { type: 'divider' },
+    {
+      key: 'logout',
+      icon: <LogoutOutlined style={{ color: '#ef4444' }} />,
+      danger: true,
+      label: 'Đăng xuất',
+      onClick: handleLogout,
+    },
+  ];
+
+  return (
+    <Layout style={{ minHeight: '100vh', background: '#f8fafc' }}>
+      {/* Sider Navigation */}
+      <Sider
+        collapsible
+        collapsed={collapsed}
+        onCollapse={(value) => setCollapsed(value)}
+        trigger={null}
+        width={260}
+        collapsedWidth={80}
+        theme="dark"
+        style={{
+          overflow: 'auto',
+          height: '100vh',
+          position: 'fixed',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          zIndex: 100,
+          backgroundColor: '#0c1524',
+          borderRight: '1px solid #1e293b',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        {/* Brand Header */}
+        <div
+          style={{
+            height: 64,
+            padding: collapsed ? '0' : '0 20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            gap: 12,
+            borderBottom: '1px solid #1e293b',
+            transition: 'all 0.3s',
+          }}
+        >
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 12px rgba(2, 132, 199, 0.25)',
+              flexShrink: 0,
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M2 12L12 17L22 12M2 7L12 12L22 7M12 2L2 7L12 12L22 7Z" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </div>
+
+          {!collapsed && (
+            <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 17, fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.4px' }}>
+                  StockFlow
+                </span>
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    backgroundColor: 'rgba(2, 132, 199, 0.15)',
+                    color: '#38bdf8',
+                    padding: '1px 6px',
+                    borderRadius: 4,
+                    letterSpacing: '0.05em',
+                  }}
+                >
+                  STAFF
+                </span>
+              </div>
+              <span style={{ fontSize: 10, fontWeight: 600, color: '#64748b', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                Operations Console
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Navigation Menu */}
+        <div style={{ flex: 1, padding: '12px 8px', overflowY: 'auto' }}>
+          <Menu
+            theme="dark"
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            items={menuItems}
+            style={{
+              backgroundColor: 'transparent',
+              borderRight: 'none',
+              fontSize: 13.5,
+              fontWeight: 500,
+            }}
+          />
+        </div>
+
+        {/* Sidebar Footer User Profile */}
+        <div
+          style={{
+            padding: collapsed ? '16px 8px' : '16px 14px',
+            borderTop: '1px solid #1e293b',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: collapsed ? 'center' : 'space-between',
+            gap: 10,
+            backgroundColor: 'rgba(15, 23, 42, 0.5)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <Avatar
+              style={{
+                background: 'linear-gradient(135deg, #0284c7 0%, #3b82f6 100%)',
+                color: '#ffffff',
+                fontWeight: 700,
+                fontSize: 13,
+                flexShrink: 0,
+              }}
+            >
+              {userInitials}
+            </Avatar>
+            {!collapsed && (
+              <div style={{ overflow: 'hidden', lineHeight: 1.2 }}>
+                <div style={{ color: '#f8fafc', fontSize: 13, fontWeight: 600, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                  {user?.fullName || 'Nhân viên'}
+                </div>
+                <Tag color="blue" style={{ margin: '4px 0 0 0', fontSize: 10, padding: '0 6px', borderRadius: 4, lineHeight: '16px' }}>
+                  Staff
+                </Tag>
+              </div>
+            )}
+          </div>
+
+          {!collapsed && (
+            <Tooltip title="Đăng xuất">
+              <Button
+                type="text"
+                size="small"
+                icon={<LogoutOutlined style={{ color: '#94a3b8', fontSize: 15 }} />}
+                onClick={handleLogout}
+                style={{
+                  color: '#94a3b8',
+                  borderRadius: 6,
+                }}
+              />
+            </Tooltip>
+          )}
+        </div>
+      </Sider>
+
+      {/* Main Layout Area */}
+      <Layout style={{ marginLeft: collapsed ? 80 : 260, transition: 'all 0.2s', minHeight: '100vh', background: isDark ? '#090d16' : '#f8fafc' }}>
+        <Header
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 90,
+            width: '100%',
+            height: 64,
+            padding: '0 24px',
+            background: isDark ? '#0f172a' : '#ffffff',
+            borderBottom: isDark ? '1px solid #1e293b' : '1px solid #e2e8f0',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            boxShadow: isDark ? '0 1px 3px rgba(0, 0, 0, 0.2)' : '0 1px 3px rgba(0, 0, 0, 0.02)',
+          }}
+        >
+          <Space orientation="horizontal" size={16} align="center">
+            <Button
+              type="text"
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
+              style={{
+                fontSize: 16,
+                width: 38,
+                height: 38,
+                borderRadius: 8,
+                color: isDark ? '#94a3b8' : '#475569',
+              }}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ color: isDark ? '#64748b' : '#94a3b8', fontSize: 13 }}>Vận hành Kho & Hàng</span>
+              <span style={{ color: isDark ? '#334155' : '#cbd5e1' }}>/</span>
+              <span style={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 600, fontSize: 14 }}>
+                {selectedKey.toUpperCase()}
+              </span>
+            </div>
+          </Space>
+
+          <Space orientation="horizontal" size={16} align="center">
+            <Tooltip title="Mở trang Storefront">
+              <Button
+                type="default"
+                icon={<EyeOutlined />}
+                onClick={() => navigate('/')}
+                style={{
+                  borderRadius: 8,
+                  borderColor: isDark ? '#334155' : '#e2e8f0',
+                  color: isDark ? '#cbd5e1' : '#334155',
+                  backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                  fontWeight: 500,
+                  fontSize: 13,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                Storefront
+              </Button>
+            </Tooltip>
+
+            {/* Light / Dark Mode Toggle */}
+            <Tooltip title={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}>
+              <Button
+                type="text"
+                aria-label="Toggle theme"
+                icon={isDark ? <SunOutlined style={{ color: '#fbbf24', fontSize: 16 }} /> : <MoonOutlined style={{ color: '#64748b', fontSize: 16 }} />}
+                onClick={toggleTheme}
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              />
+            </Tooltip>
+
+            <NotificationBell />
+
+            <Dropdown menu={{ items: profileMenuItems }} placement="bottomRight" trigger={['click']}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  padding: '4px 8px',
+                  borderRadius: 8,
+                  transition: 'background 0.2s',
+                }}
+              >
+                <Avatar
+                  style={{
+                    background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    width: 32,
+                    height: 32,
+                    lineHeight: '32px',
+                  }}
+                >
+                  {userInitials}
+                </Avatar>
+                <DownOutlined style={{ fontSize: 10, color: '#94a3b8' }} />
+              </div>
+            </Dropdown>
+          </Space>
+        </Header>
+
+        <Content
+          style={{
+            margin: 0,
+            padding: '24px 28px',
+            minHeight: 'calc(100vh - 64px)',
+            background: isDark ? '#090d16' : '#f8fafc',
+          }}
+        >
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
+  );
+};
+
+export default StaffLayout;

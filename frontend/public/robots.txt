@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /shop
+Allow: /products/
+Allow: /about
+Allow: /contact
+Allow: /blogs
+Disallow: /admin/
+Disallow: /staff/
+Disallow: /profile
+Disallow: /addresses
+Disallow: /orders
+
+Sitemap: https://vegist.stockflow.vn/sitemap.xml

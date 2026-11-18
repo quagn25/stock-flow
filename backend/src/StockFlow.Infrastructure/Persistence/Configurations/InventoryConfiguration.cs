@@ -18,6 +18,9 @@ public class InventoryConfiguration : IEntityTypeConfiguration<Inventory>
         // Unique Index: Mỗi sản phẩm chỉ có 1 bản ghi tồn kho tương ứng
         builder.HasIndex(i => i.ProductId).IsUnique();
 
+        // Concurrency token
+        builder.Property(i => i.Version).IsRowVersion();
+
         // Quan hệ 1-1 với Product
         builder.HasOne(i => i.Product)
             .WithOne(p => p.Inventory)

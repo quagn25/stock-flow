@@ -1,54 +1,88 @@
+using StockFlow.Domain.Enums;
+
 namespace StockFlow.Domain.Entities
 {
-    public class Payment : BaseEntity<int>
+    public class Payment : BaseEntity<long>
     {
-        public int OrderId { get; private set; }
-        public string Method { get; private set; } = string.Empty;
-        public string Status { get; private set; } = string.Empty;
+        public long OrderId { get; private set; }
+        public PaymentMethod Method { get; private set; }
+        public PaymentStatus Status { get; private set; }
         public decimal Amount { get; private set; }
-        public string? TransactionCode { get; private set; } 
+        public string? TransactionCode { get; private set; }
         public DateTime? PaidAt { get; private set; }
+        public string? FailureReason { get; private set; }
+        public string? RefundReference { get; private set; }
+        public DateTime? RefundedAt { get; private set; }
 
-        // Navigation property trỏ về Order
         public Order Order { get; private set; } = null!;
+        public ICollection<PaymentEvent> Events { get; private set; } = new List<PaymentEvent>();
 
-        // Constructor rỗng cho EF Core
         private Payment() { }
 
-        // Constructor để tạo mới Payment
-        public Payment(int orderId, string method, decimal amount, string? transactionCode = null)
+        public Payment(long orderId, PaymentMethod method, decimal amount)
         {
-            if (orderId <= 0) throw new ArgumentException("Invalid OrderId", nameof(orderId));
-            if (string.IsNullOrWhiteSpace(method)) throw new ArgumentException("Payment method is required", nameof(method));
+            if (orderId < 0) throw new ArgumentException("Invalid OrderId", nameof(orderId));
             if (amount <= 0) throw new ArgumentException("Amount must be greater than zero", nameof(amount));
 
             OrderId = orderId;
             Method = method;
             Amount = amount;
-            TransactionCode = transactionCode;
-            
-            Status = "Pending"; // Mặc định khi mới tạo là Chờ thanh toán
+            Status = PaymentStatus.Pending;
         }
 
-        // --- CÁC HÀM XỬ LÝ NGHIỆP VỤ (BEHAVIOR) ---
-
-        public void MarkAsPaid(string? transactionCode = null)
+        public void MarkAsPaid(string? transactionCode = null, DateTime? paidAt = null)
         {
-            if (Status == "Completed") 
+            if (Status == PaymentStatus.Paid)
                 throw new InvalidOperationException("This payment is already marked as completed.");
 
-            Status = "Completed";
-            PaidAt = DateTime.UtcNow;
-            
-            if (!string.IsNullOrWhiteSpace(transactionCode))
+            if (Status != PaymentStatus.Pending)
+                throw new InvalidOperationException($"Cannot transition payment from {Status} to Paid.");
+
+            if ((Method == PaymentMethod.BankTransfer || Method == PaymentMethod.VNPay || Method == PaymentMethod.MoMo)
+                && string.IsNullOrWhiteSpace(transactionCode))
             {
-                TransactionCode = transactionCode;
+                throw new ArgumentException("Transaction code is required for non-COD payment methods.", nameof(transactionCode));
             }
+
+            Status = PaymentStatus.Paid;
+            PaidAt = paidAt ?? DateTime.UtcNow;
+
+            if (!string.IsNullOrWhiteSpace(transactionCode))
+                TransactionCode = transactionCode;
         }
 
-        public void MarkAsFailed()
+        public void MarkAsFailed(string? reason = null)
         {
-            Status = "Failed";
+            if (Status != PaymentStatus.Pending)
+                throw new InvalidOperationException($"Cannot transition payment from {Status} to Failed.");
+
+            Status = PaymentStatus.Failed;
+            FailureReason = reason;
+        }
+
+        public void MarkAsPaidFromFailed(string transactionCode, string? note = null, DateTime? paidAt = null)
+        {
+            if (Status != PaymentStatus.Failed)
+                throw new InvalidOperationException($"Cannot recover payment with status {Status}. Expected Failed.");
+            if (string.IsNullOrWhiteSpace(transactionCode))
+                throw new ArgumentException("Transaction code is required when recovering payment.", nameof(transactionCode));
+            Status = PaymentStatus.Paid;
+            TransactionCode = transactionCode;
+            PaidAt = paidAt ?? DateTime.UtcNow;
+            FailureReason = note;
+        }
+
+        public void MarkAsRefunded(string refundReference, DateTime? refundedAt = null)
+        {
+            if (Status != PaymentStatus.Paid)
+                throw new InvalidOperationException($"Cannot refund payment with status {Status}. Only Paid payments can be refunded.");
+
+            if (string.IsNullOrWhiteSpace(refundReference))
+                throw new ArgumentException("Refund reference is required.", nameof(refundReference));
+
+            Status = PaymentStatus.Refunded;
+            RefundReference = refundReference;
+            RefundedAt = refundedAt ?? DateTime.UtcNow;
         }
     }
 }

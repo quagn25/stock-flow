@@ -1,0 +1,122 @@
+import React from 'react';
+import { Modal, Button, QRCode, Typography, Alert } from 'antd';
+import { QrcodeOutlined, CheckCircleOutlined, CloseOutlined } from '@ant-design/icons';
+
+const { Text } = Typography;
+
+interface VietQrModalProps {
+  visible: boolean;
+  amount: number;
+  customerName?: string;
+  onConfirm: (transactionCode: string) => void;
+  onCancel: () => void;
+  loading: boolean;
+}
+
+export const VietQrModal: React.FC<VietQrModalProps> = ({
+  visible,
+  amount,
+  customerName,
+  onConfirm,
+  onCancel,
+  loading,
+}) => {
+  const accountNo = '0901234567';
+  const accountName = 'STOCKFLOW VEGIST MART';
+  const bankName = 'MBBank (Ngân hàng Quân Đội)';
+  const transferContent = `POS ${Date.now().toString().slice(-6)}`;
+
+  // Quick VietQR deep-link / standard QR payload
+  const qrString = `2|99|${accountNo}|${accountName}|0|0|${amount}|${transferContent}`;
+  const vietQrImageUrl = `https://img.vietqr.io/image/MB-${accountNo}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountName)}`;
+
+  return (
+    <Modal
+      open={visible}
+      onCancel={onCancel}
+      width={460}
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <QrcodeOutlined style={{ color: '#10b981', fontSize: 20 }} />
+          <span>Thanh toán Chuyển khoản VietQR tại quầy</span>
+        </div>
+      }
+      footer={[
+        <Button key="cancel" icon={<CloseOutlined />} onClick={onCancel} disabled={loading}>
+          Quay lại (Esc)
+        </Button>,
+        <Button
+          key="confirm"
+          type="primary"
+          icon={<CheckCircleOutlined />}
+          style={{ background: '#10b981', borderColor: '#10b981' }}
+          loading={loading}
+          onClick={() => onConfirm(transferContent)}
+        >
+          Xác nhận đã nhận đủ tiền (Enter)
+        </Button>,
+      ]}
+      styles={{ body: { textAlign: 'center', padding: '12px 16px' } }}
+    >
+      <Alert
+        message="Quét mã QR bằng App Ngân hàng bất kỳ"
+        description={customerName ? `Khách hàng: ${customerName}` : 'Mã QR tự động điền số tiền và nội dung chuyển khoản.'}
+        type="info"
+        showIcon
+        style={{ marginBottom: 16, textAlign: 'left' }}
+      />
+
+      <div
+        style={{
+          display: 'inline-block',
+          padding: 12,
+          background: '#ffffff',
+          borderRadius: 12,
+          border: '2px solid #10b981',
+          boxShadow: '0 4px 12px rgba(16, 185, 129, 0.15)',
+          marginBottom: 16,
+        }}
+      >
+        <img
+          src={vietQrImageUrl}
+          alt="VietQR"
+          style={{ width: 220, height: 'auto', display: 'block', borderRadius: 8 }}
+          onError={(e) => {
+            // Fallback to AntD native QRCode if external image fails
+            (e.target as HTMLElement).style.display = 'none';
+            const fallback = document.getElementById('qr-fallback');
+            if (fallback) fallback.style.display = 'block';
+          }}
+        />
+        <div id="qr-fallback" style={{ display: 'none' }}>
+          <QRCode value={qrString} size={220} />
+        </div>
+      </div>
+
+      <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: 8, textAlign: 'left' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+          <Text type="secondary">Số tiền thanh toán:</Text>
+          <Text strong style={{ fontSize: 18, color: '#10b981' }}>
+            {amount.toLocaleString('vi-VN')} đ
+          </Text>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
+          <Text type="secondary">Ngân hàng thụ hưởng:</Text>
+          <Text strong>{bankName}</Text>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
+          <Text type="secondary">Số tài khoản:</Text>
+          <Text strong copyable>{accountNo}</Text>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 13 }}>
+          <Text type="secondary">Chủ tài khoản:</Text>
+          <Text strong>{accountName}</Text>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+          <Text type="secondary">Nội dung CK:</Text>
+          <Text strong copyable style={{ color: '#2563eb' }}>{transferContent}</Text>
+        </div>
+      </div>
+    </Modal>
+  );
+};

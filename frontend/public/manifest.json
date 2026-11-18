@@ -1,0 +1,17 @@
+{
+  "short_name": "Vegist",
+  "name": "Vegist StockFlow — Thực Phẩm & Nông Sản Hữu Cơ Tươi Sạch",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "64x64 32x32 24x24 16x16 192x192 512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#F0FDF4",
+  "theme_color": "#6CA027",
+  "display": "standalone",
+  "orientation": "portrait"
+}

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+
 namespace StockFlow.Infrastructure.Identity;
 
 public class User : IdentityUser<Guid>
@@ -11,7 +12,12 @@ public class User : IdentityUser<Guid>
 
     public DateTime? UpdatedAt { get; set; }
 
+    public string? RefreshToken { get; set; }
+    public DateTime? RefreshTokenExpiryTime { get; set; }
+
     public ICollection<UserRole> UserRoles { get; set; }
         = new List<UserRole>();
-    
+
+    public ICollection<UserRefreshToken> RefreshTokens { get; set; }
+        = new List<UserRefreshToken>();
 }

@@ -28,16 +28,23 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.ShippingFee).HasPrecision(18, 2).IsRequired();
         builder.Property(o => o.DiscountAmount).HasPrecision(18, 2).IsRequired();
         builder.Property(o => o.TotalAmount).HasPrecision(18, 2).IsRequired();
+        builder.Property(o => o.CouponCode).HasMaxLength(50);
 
         // Snapshot thông tin địa chỉ
         builder.Property(o => o.RecipientName).IsRequired().HasMaxLength(100);
         builder.Property(o => o.RecipientPhone).IsRequired().HasMaxLength(20);
         builder.Property(o => o.ShippingAddress).IsRequired().HasMaxLength(300);
 
+        // Thông tin vận chuyển (Giai đoạn 2)
+        builder.Property(o => o.CarrierName).HasMaxLength(100);
+        builder.Property(o => o.TrackingCode).HasMaxLength(100);
+        builder.Property(o => o.ShippingNotes).HasMaxLength(500);
+
         // Indexes
         builder.HasIndex(o => o.OrderCode).IsUnique();
         builder.HasIndex(o => o.CustomerId);
         builder.HasIndex(o => o.Status);
+        builder.HasIndex(o => o.TrackingCode);
         builder.HasIndex(o => o.CreatedAt);
 
         // Quan hệ 1-N với Customer

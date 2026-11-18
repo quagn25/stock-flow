@@ -35,5 +35,17 @@ public class InventoryTransactionConfiguration : IEntityTypeConfiguration<Invent
             .WithMany()
             .HasForeignKey(it => it.CreatedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Quan hệ với Order
+        builder.HasOne(it => it.Order)
+            .WithMany()
+            .HasForeignKey(it => it.OrderId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Quan hệ với PurchaseOrder
+        builder.HasOne(it => it.PurchaseOrder)
+            .WithMany()
+            .HasForeignKey(it => it.PurchaseOrderId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

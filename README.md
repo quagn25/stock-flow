@@ -5,7 +5,7 @@
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Web%20API-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/aspnet/core/)
 [![Entity Framework Core](https://img.shields.io/badge/EF%20Core-10-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
-[![SQL Server](https://img.shields.io/badge/SQL%20Server-Database-CC2927?logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/sql-server)
+[![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![GitHub Actions](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](https://github.com/features/actions)
 
@@ -171,7 +171,7 @@ Planned reports include:
 | Web Framework | **ASP.NET Core Web API** |
 | API Style | **RESTful HTTP API** |
 | ORM | **Entity Framework Core** |
-| Database | **SQL Server** |
+| Database | **MySQL (Pomelo.EntityFrameworkCore.MySql)** |
 | Authentication | **ASP.NET Core Identity + JWT** |
 | Validation | **FluentValidation** |
 | Logging | **Serilog** |
@@ -225,7 +225,7 @@ The codebase is organized into four main layers:
                            │ implementations
 ┌──────────────────────────┴──────────────────────────────┐
 │                   INFRASTRUCTURE                        │
-│ EF Core • SQL Server • Identity • Payment • Email      │
+│ EF Core • MySQL • Identity • Payment • Email           │
 │ Storage • Redis • External service integrations         │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -662,8 +662,12 @@ Orders keep the recipient information used at the time of purchase. A future cha
 `Inventories` stores the current state, while `InventoryTransactions` records why that state changed.
 
 #### Soft deactivation
-
 Products and other business records can be deactivated using status/active flags rather than being physically deleted when historical references must remain valid.
+
+#### Primary Key Strategy & Naming Conventions
+- Database uses **snake_case** for tables and columns (e.g., `user_roles`, `order_items`) by leveraging `UseSnakeCaseNamingConvention()`.
+- Master data and catalog entities (e.g., `Categories`, `Products`, `Customers`) use `int` for their Primary Key to optimize indexing and storage.
+- Transactional and rapidly growing entities (e.g., `Orders`, `Payments`, `InventoryTransactions`, `PurchaseOrders`) use `long` (bigint) for their Primary Key to ensure long-term scalability.
 
 ### Entity Relationship Diagram
 
@@ -1055,84 +1059,6 @@ refactor: simplify order repository
 
 ## 17. Roadmap
 
-### Phase 1 — Foundation
-
-- [ ] Solution structure
-- [ ] Clean Architecture skeleton
-- [ ] Modular boundaries
-- [ ] Domain entities
-- [ ] Database schema
-- [ ] EF Core configuration
-- [ ] Initial migrations
-
-### Phase 2 — Catalog
-
-- [ ] Categories
-- [ ] Products
-- [ ] Suppliers
-- [ ] Supplier-product relationships
-- [ ] Pagination/filtering/sorting
-
-### Phase 3 — Identity & Security
-
-- [ ] Registration
-- [ ] Login
-- [ ] JWT authentication
-- [ ] Refresh tokens
-- [ ] Role-based authorization
-- [ ] Password reset
-- [ ] Email verification
-
-### Phase 4 — Sales
-
-- [ ] Customers
-- [ ] Addresses
-- [ ] Orders
-- [ ] Order items
-- [ ] Order status workflow
-- [ ] Cancellation rules
-
-### Phase 5 — Inventory & Procurement
-
-- [ ] Inventory tracking
-- [ ] Stock reservation
-- [ ] Inventory transactions
-- [ ] Purchase orders
-- [ ] Stock receiving
-- [ ] Concurrency handling
-
-### Phase 6 — Payments & Notifications
-
-- [ ] Payment abstraction
-- [ ] COD
-- [ ] VNPay / MoMo / Stripe integration
-- [ ] Payment callback/webhook validation
-- [ ] Email notifications
-- [ ] Background jobs
-
-### Phase 7 — Production Readiness
-
-- [ ] Structured logging
-- [ ] Health checks
-- [ ] Rate limiting
-- [ ] Redis caching
-- [ ] Unit tests
-- [ ] Integration tests
-- [ ] Docker Compose
-- [ ] CI pipeline
-- [ ] Production deployment
-
-### Phase 8 — Analytics & Documentation
-
-- [ ] Revenue reports
-- [ ] Top-product reports
-- [ ] Low-stock reports
-- [ ] ERD documentation
-- [ ] Architecture documentation
-- [ ] Postman collection
-- [ ] Public API demo
-
----
 
 ## 18. Getting Started
 
@@ -1141,57 +1067,103 @@ refactor: simplify order repository
 Install:
 
 - .NET 10 SDK
-- SQL
+- Node.js (v20+ LTS) & npm
+- MySQL (v8.0+ or MariaDB)
 - Git
 - Visual Studio / VS Code / JetBrains Rider
-- Docker Desktop *(optional at the beginning)*
+- Docker Desktop *(optional)*
 
-### Clone
+### Clone Repository
 
 ```bash
 git clone <your-repository-url>
-cd StockFlow
+cd stock-flow
 ```
 
-### Restore
+---
+
+### Environment & Secrets Setup (Cấu hình Môi trường & Bảo mật)
+#### 1. Cấu hình Frontend (React / Vite)
+
+1. Di chuyển vào thư mục `frontend`:
+   ```bash
+   cd frontend
+   ```
+2. Tạo file `.env` từ file mẫu `.env.example`:
+   ```bash
+   cp .env.example .env
+   ```
+   *File `.env` đã được cấu hình sẵn `VITE_API_URL=http://localhost:5075/api`. Nếu muốn test Google Sign-In, bạn có thể điền `VITE_GOOGLE_CLIENT_ID` của mình vào đây.*
+3. Cài đặt packages và khởi chạy Frontend:
+   ```bash
+   npm install
+   npm run dev
+   ```
+   *Ứng dụng giao diện sẽ chạy tại `http://localhost:5173`.*
+
+---
+
+#### 2. Cấu hình Backend (ASP.NET Core Web API)
+
+Mỗi developer có thể chọn **1 trong 2 cách** để cấu hình key/mật khẩu trên máy local của mình:
+
+##### Cách A: Dùng .NET User Secrets (Khuyên dùng - Bảo mật tuyệt đối)
 
 ```bash
-dotnet restore
+cd backend/src/StockFlow.API
+
+# 1. Cấu hình chuỗi kết nối MySQL trên máy bạn
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Port=3306;Database=StockFlowDb;Uid=root;Pwd=mat_khau_mysql_cua_ban;"
+
+# 2. Cấu hình khóa bí mật JWT (tối thiểu 32 ký tự)
+dotnet user-secrets set "Jwt:SecretKey" "mat_khau_jwt_super_secret_cua_ban_123456789_!@#"
+
+# 3.  Cấu hình Google Client ID nếu muốn test tính năng Google Login
+dotnet user-secrets set "Authentication:Google:ClientId" "your-client-id.apps.googleusercontent.com"
 ```
 
-### Build
+Xem lại danh sách secret đã lưu:
+```bash
+dotnet user-secrets list
+```
+
+##### Cách B: Dùng file `appsettings.Local.json` (Dành cho dev thích cấu hình bằng file JSON)
+Hệ thống đã hỗ trợ nạp cấu hình từ file `appsettings.Local.json` (file này đã được `.gitignore` bảo vệ, **không bao giờ bị đẩy lên GitHub**):
+
+1. Di chuyển vào thư mục `backend/src/StockFlow.API`:
+   ```bash
+   cd backend/src/StockFlow.API
+   ```
+2. Sao chép file mẫu `appsettings.Local.example.json` thành `appsettings.Local.json`:
+   ```bash
+   cp appsettings.Local.example.json appsettings.Local.json
+   ```
+3. Mở file `appsettings.Local.json` và điền thông tin thật của bạn (mật khẩu MySQL, JWT Secret, Google Client ID...). Khi khởi chạy, ASP.NET Core sẽ tự động nạp các giá trị này đè lên `appsettings.json`.
+
+---
+
+### Khởi chạy Backend & Migration Database
+
+1. Apply EF Core Migrations để tự động tạo cơ sở dữ liệu:
+   ```bash
+   cd backend/src/StockFlow.API
+   dotnet ef database update --project ../StockFlow.Infrastructure
+   ```
+2. Khởi chạy API server:
+   ```bash
+   dotnet run
+   ```
+   *Swagger UI sẽ khả dụng tại: `http://localhost:5075/swagger`.*
+
+### Chạy Tests (Kiểm thử hệ thống)
 
 ```bash
-dotnet build
+# Chạy toàn bộ 173 test cases Backend (Unit Tests & Integration Tests)
+dotnet test backend/
+
+# Chạy test Frontend (Vitest)
+npm --prefix frontend test
 ```
-
-### Run API
-
-```bash
-dotnet run --project src/StockFlow.API
-```
-
-### Test
-
-```bash
-dotnet test
-```
-
-### Database
-
-Configure the development connection string through configuration/environment variables, then create/update the EF Core database using migrations.
-
-Example configuration shape:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "<configure-for-your-environment>"
-  }
-}
-```
-
-> Do not commit real credentials or production connection strings to source control.
 
 ---
 

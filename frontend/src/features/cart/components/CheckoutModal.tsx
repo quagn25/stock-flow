@@ -1,0 +1,588 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Modal,
+  Form,
+  Radio,
+  Input,
+  Button,
+  Typography,
+  Divider,
+  Alert,
+  Card,
+  Space,
+  Tag,
+  message,
+} from 'antd';
+import {
+  EnvironmentOutlined,
+  PlusOutlined,
+  DollarOutlined,
+  QrcodeOutlined,
+  CheckCircleOutlined,
+  UserOutlined,
+  GiftOutlined,
+  CloseCircleOutlined,
+} from '@ant-design/icons';
+import { useGetMyAddressesQuery, useCreateAddressMutation } from '../../customers/customerApi';
+import { useCreateOrderMutation } from '../../orders/orderApi';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
+import { clearCart, setCheckoutOpen, applyCoupon, removeCoupon } from '../cartSlice';
+import type { PaymentMethod } from '../../orders/types';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useValidateCouponMutation } from '../../coupons/couponApi';
+
+const { Text, Paragraph } = Typography;
+const { TextArea } = Input;
+
+export const CheckoutModal: React.FC = () => {
+  const [form] = Form.useForm();
+  const [addressForm] = Form.useForm();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const dispatch = useAppDispatch();
+  const { items, isCheckoutOpen, appliedCoupon } = useAppSelector((state) => state.cart);
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
+
+  const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
+  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState('');
+
+  const [validateCoupon, { isLoading: isValidatingCoupon }] = useValidateCouponMutation();
+
+  const { data: addresses, isLoading: isAddressLoading, refetch: refetchAddresses } = useGetMyAddressesQuery(
+    undefined,
+    { skip: !isCheckoutOpen || !isAuthenticated }
+  );
+
+  const [createAddress, { isLoading: isCreatingAddress }] = useCreateAddressMutation();
+  const [createOrder, { isLoading: isCreatingOrder }] = useCreateOrderMutation();
+
+  const subTotal = items.reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0);
+
+  // Tính lại chiết khấu voucher thực tế theo subTotal
+  let currentDiscount = 0;
+  if (appliedCoupon && subTotal > 0) {
+    if (appliedCoupon.discountType === 1) {
+      currentDiscount = Math.round(subTotal * (appliedCoupon.discountValue / 100));
+      if (appliedCoupon.discountAmount && currentDiscount > appliedCoupon.discountAmount) {
+        currentDiscount = appliedCoupon.discountAmount;
+      }
+    } else {
+      currentDiscount = Math.min(appliedCoupon.discountAmount, subTotal);
+    }
+  }
+
+  const finalTotal = Math.max(0, subTotal - currentDiscount);
+
+  const handleClose = () => {
+    dispatch(setCheckoutOpen(false));
+  };
+
+  // Chọn địa chỉ mặc định khi mở modal
+  useEffect(() => {
+    if (addresses && addresses.length > 0 && selectedAddressId === null) {
+      const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0];
+      setSelectedAddressId(defaultAddr.id);
+    }
+  }, [addresses, selectedAddressId]);
+
+  const handleAddNewAddress = async () => {
+    try {
+      const values = await addressForm.validateFields();
+      const newAddr = await createAddress({
+        ...values,
+        isDefault: addresses?.length === 0,
+      }).unwrap();
+
+      message.success('Đã thêm địa chỉ giao hàng thành công!');
+      setIsAddingNewAddress(false);
+      addressForm.resetFields();
+      refetchAddresses();
+      setSelectedAddressId(newAddr.id);
+    } catch {
+      message.error('Không thể lưu địa chỉ. Vui lòng kiểm tra lại thông tin.');
+    }
+  };
+
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) {
+      message.warning('Vui lòng nhập mã ưu đãi.');
+      return;
+    }
+
+    try {
+      const res = await validateCoupon({
+        code: couponInput.trim(),
+        orderAmount: subTotal,
+      }).unwrap();
+
+      if (res.isValid) {
+        dispatch(
+          applyCoupon({
+            code: res.code,
+            description: res.description,
+            discountType: res.discountType,
+            discountValue: res.discountValue,
+            discountAmount: res.discountAmount,
+          })
+        );
+        message.success({
+          content: `Đã áp dụng mã ${res.code}: Giảm ${res.discountAmount.toLocaleString('vi-VN')} ₫`,
+          icon: <CheckCircleOutlined style={{ color: '#0D9468' }} />,
+        });
+        setCouponInput('');
+      } else {
+        message.error(res.errorMessage || 'Mã giảm giá không hợp lệ.');
+      }
+    } catch {
+      message.error('Không thể kiểm tra mã giảm giá lúc này.');
+    }
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!isAuthenticated) {
+      handleClose();
+      navigate('/login', { state: { from: location, reason: 'checkout' } });
+      return;
+    }
+
+    if (!selectedAddressId) {
+      setErrorMessage('Vui lòng chọn địa chỉ giao hàng.');
+      return;
+    }
+
+    if (items.length === 0) {
+      setErrorMessage('Giỏ hàng đang trống.');
+      return;
+    }
+
+    try {
+      setErrorMessage(null);
+      const note = form.getFieldValue('note') || '';
+
+      const orderPayload = {
+        customerAddressId: selectedAddressId,
+        paymentMethod,
+        note,
+        couponCode: appliedCoupon?.code,
+        items: items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+      };
+
+      const result = await createOrder(orderPayload).unwrap();
+
+      message.success({
+        content: `Đặt hàng thành công! Mã đơn: ${result.orderCode || '#' + result.id}`,
+        icon: <CheckCircleOutlined style={{ color: '#0D9468' }} />,
+        duration: 4,
+      });
+
+      dispatch(clearCart());
+      handleClose();
+      navigate(`/order-success/${result.id}`, { state: { order: result } });
+    } catch (err: unknown) {
+      const errorObj = err as { data?: { message?: string; detail?: string } };
+      const msg = errorObj?.data?.message || errorObj?.data?.detail || 'Đặt hàng thất bại. Vui lòng thử lại sau.';
+      setErrorMessage(msg);
+    }
+  };
+
+  return (
+    <Modal
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <EnvironmentOutlined style={{ color: '#0D9468', fontSize: '20px' }} />
+          <span>Xác nhận Đặt hàng & Giao tận nơi</span>
+        </div>
+      }
+      open={isCheckoutOpen}
+      onCancel={handleClose}
+      width={680}
+      footer={
+        !isAuthenticated
+          ? [
+              <Button key="cancel" onClick={handleClose}>
+                Đóng
+              </Button>,
+              <Button
+                key="login"
+                type="primary"
+                icon={<UserOutlined />}
+                onClick={() => {
+                  handleClose();
+                  navigate('/login', { state: { from: location, reason: 'checkout' } });
+                }}
+                style={{ backgroundColor: '#0D9468' }}
+              >
+                Đăng nhập để đặt hàng
+              </Button>,
+            ]
+          : [
+              <Button key="cancel" onClick={handleClose} disabled={isCreatingOrder}>
+                Hủy
+              </Button>,
+              <Button
+                key="submit"
+                type="primary"
+                loading={isCreatingOrder}
+                onClick={handlePlaceOrder}
+                style={{
+                  backgroundColor: '#0D9468',
+                  paddingLeft: 24,
+                  paddingRight: 24,
+                  fontWeight: 600,
+                }}
+              >
+                Xác nhận đặt đơn • {finalTotal.toLocaleString('vi-VN')} ₫
+              </Button>,
+            ]
+      }
+    >
+      {!isAuthenticated ? (
+        <div style={{ padding: '24px 0', textAlign: 'center' }}>
+          <Alert
+            type="warning"
+            showIcon
+            title="Yêu cầu đăng nhập tài khoản"
+            description="Bạn cần đăng nhập tài khoản để chọn địa chỉ nhận hàng, tích lũy điểm và áp dụng voucher ưu đãi."
+            style={{ textAlign: 'left', marginBottom: 20 }}
+          />
+          <Paragraph type="secondary">
+            Đăng nhập ngay để tiếp tục mua sắm với giỏ hàng gồm <strong>{items.length} món hàng</strong> hiện tại.
+          </Paragraph>
+        </div>
+      ) : (
+        <>
+          {errorMessage && (
+            <Alert
+              type="error"
+              message={errorMessage}
+              showIcon
+              closable
+              onClose={() => setErrorMessage(null)}
+              style={{ marginBottom: 16 }}
+            />
+          )}
+
+          {/* 1. Chọn địa chỉ giao hàng */}
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text strong style={{ fontSize: '14px' }}>
+                Địa chỉ nhận hàng
+              </Text>
+              {!isAddingNewAddress && (
+                <Button
+                  type="link"
+                  icon={<PlusOutlined />}
+                  onClick={() => setIsAddingNewAddress(true)}
+                  style={{ color: '#0D9468', padding: 0 }}
+                >
+                  Thêm địa chỉ mới
+                </Button>
+              )}
+            </div>
+
+            {/* Form thêm địa chỉ mới */}
+            {isAddingNewAddress && (
+              <Card
+                size="small"
+                style={{ marginBottom: 16, background: '#fafafa', borderRadius: '8px', border: '1px dashed #d9d9d9' }}
+                title={<span style={{ fontSize: '13px' }}>Thông tin địa chỉ mới</span>}
+                extra={
+                  <Button type="text" size="small" onClick={() => setIsAddingNewAddress(false)}>
+                    Hủy
+                  </Button>
+                }
+              >
+                <Form form={addressForm} layout="vertical">
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    <Form.Item
+                      name="recipientName"
+                      label="Họ tên người nhận"
+                      rules={[{ required: true, message: 'Vui lòng nhập tên người nhận!' }]}
+                      style={{ flex: 1, marginBottom: 12 }}
+                    >
+                      <Input placeholder="Nguyễn Văn A" />
+                    </Form.Item>
+                    <Form.Item
+                      name="phone"
+                      label="Số điện thoại"
+                      rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
+                      style={{ flex: 1, marginBottom: 12 }}
+                    >
+                      <Input placeholder="0912345678" />
+                    </Form.Item>
+                  </div>
+
+                  <Form.Item
+                    name="addressLine"
+                    label="Địa chỉ cụ thể (Số nhà, đường)"
+                    rules={[{ required: true, message: 'Vui lòng nhập số nhà, tên đường!' }]}
+                    style={{ marginBottom: 12 }}
+                  >
+                    <Input placeholder="123 Đường Lê Lợi" />
+                  </Form.Item>
+
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    <Form.Item
+                      name="ward"
+                      label="Phường / Xã"
+                      rules={[{ required: true, message: 'Vui lòng nhập phường/xã!' }]}
+                      style={{ flex: 1, marginBottom: 12 }}
+                    >
+                      <Input placeholder="Phường Bến Nghé" />
+                    </Form.Item>
+                    <Form.Item
+                      name="district"
+                      label="Quận / Huyện"
+                      rules={[{ required: true, message: 'Vui lòng nhập quận/huyện!' }]}
+                      style={{ flex: 1, marginBottom: 12 }}
+                    >
+                      <Input placeholder="Quận 1" />
+                    </Form.Item>
+                    <Form.Item
+                      name="province"
+                      label="Tỉnh / Thành phố"
+                      rules={[{ required: true, message: 'Vui lòng nhập tỉnh/thành!' }]}
+                      style={{ flex: 1, marginBottom: 12 }}
+                    >
+                      <Input placeholder="TP. Hồ Chí Minh" />
+                    </Form.Item>
+                  </div>
+
+                  <Button
+                    type="primary"
+                    loading={isCreatingAddress}
+                    onClick={handleAddNewAddress}
+                    style={{ backgroundColor: '#0D9468', borderRadius: '6px' }}
+                  >
+                    Lưu và chọn địa chỉ này
+                  </Button>
+                </Form>
+              </Card>
+            )}
+
+            {/* Danh sách địa chỉ có sẵn */}
+            {isAddressLoading ? (
+              <Paragraph type="secondary">Đang tải sổ địa chỉ...</Paragraph>
+            ) : !addresses || addresses.length === 0 ? (
+              !isAddingNewAddress && (
+                <Alert
+                  type="info"
+                  message="Bạn chưa có địa chỉ nhận hàng nào. Hãy bấm 'Thêm địa chỉ mới' ở trên."
+                  showIcon
+                />
+              )
+            ) : (
+              <Radio.Group
+                value={selectedAddressId}
+                onChange={(e) => setSelectedAddressId(e.target.value)}
+                style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}
+              >
+                {addresses.map((addr) => (
+                  <Card
+                    key={addr.id}
+                    size="small"
+                    style={{
+                      borderRadius: '8px',
+                      cursor: 'pointer',
+                      border: selectedAddressId === addr.id ? '2px solid #0D9468' : '1px solid #e5e7eb',
+                      backgroundColor: selectedAddressId === addr.id ? '#f0fdf4' : '#fff',
+                    }}
+                    onClick={() => setSelectedAddressId(addr.id)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                      <Radio value={addr.id} style={{ marginTop: '2px' }} />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <Text strong>{addr.recipientName}</Text>
+                          <Text type="secondary">• {addr.phone}</Text>
+                          {addr.isDefault && <Tag color="green">Mặc định</Tag>}
+                        </div>
+                        <Text style={{ fontSize: '13px', color: '#4b5563', display: 'block', marginTop: '2px' }}>
+                          {addr.addressLine}, {addr.ward}, {addr.district}, {addr.province}
+                        </Text>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </Radio.Group>
+            )}
+          </div>
+
+          <Divider style={{ margin: '16px 0' }} />
+
+          {/* 2. Phương thức thanh toán */}
+          <div style={{ marginBottom: 20 }}>
+            <Text strong style={{ fontSize: '14px', display: 'block', marginBottom: 8 }}>
+              Phương thức thanh toán
+            </Text>
+            <Radio.Group
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)}
+              style={{ width: '100%' }}
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <Radio.Button
+                  value="COD"
+                  style={{
+                    height: 'auto',
+                    padding: '12px',
+                    borderRadius: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <DollarOutlined style={{ fontSize: '18px', color: '#0D9468' }} />
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Thanh toán khi nhận hàng (COD)</div>
+                    <div style={{ fontSize: '11.5px', color: '#6b7280' }}>Nhận hàng, kiểm tra rồi trả tiền</div>
+                  </div>
+                </Radio.Button>
+
+                <Radio.Button
+                  value="BankTransfer"
+                  style={{
+                    height: 'auto',
+                    padding: '12px',
+                    borderRadius: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <QrcodeOutlined style={{ fontSize: '18px', color: '#1677ff' }} />
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Chuyển khoản VietQR</div>
+                    <div style={{ fontSize: '11.5px', color: '#6b7280' }}>Quét mã QR từ app ngân hàng</div>
+                  </div>
+                </Radio.Button>
+              </div>
+            </Radio.Group>
+          </div>
+
+          {/* 3. Khuyến mãi Voucher */}
+          <div
+            style={{
+              padding: '12px 14px',
+              borderRadius: '10px',
+              background: '#f0fdf4',
+              border: '1px dashed #86efac',
+              marginBottom: 16,
+            }}
+          >
+            {appliedCoupon ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Space>
+                  <GiftOutlined style={{ color: '#0D9468', fontSize: '18px' }} />
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Tag color="green" style={{ fontWeight: 600, fontSize: '12px', margin: 0 }}>
+                        {appliedCoupon.code}
+                      </Tag>
+                      <Text strong style={{ color: '#0D9468', fontSize: '13px' }}>
+                        -{currentDiscount.toLocaleString('vi-VN')} ₫
+                      </Text>
+                    </div>
+                    {appliedCoupon.description && (
+                      <Text type="secondary" style={{ fontSize: '11px', display: 'block' }}>
+                        {appliedCoupon.description}
+                      </Text>
+                    )}
+                  </div>
+                </Space>
+                <Button
+                  type="text"
+                  danger
+                  size="small"
+                  icon={<CloseCircleOutlined />}
+                  onClick={() => {
+                    dispatch(removeCoupon());
+                    message.info('Đã gỡ mã giảm giá.');
+                  }}
+                  title="Gỡ mã giảm giá"
+                />
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+                  <GiftOutlined style={{ color: '#0D9468' }} />
+                  <Text strong style={{ fontSize: '13px' }}>Mã khuyến mãi / Voucher</Text>
+                </div>
+                <Space.Compact orientation="horizontal" style={{ width: '100%' }}>
+                  <Input
+                    placeholder="Nhập mã ưu đãi (VD: VEGIST10)"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    onPressEnter={handleApplyCoupon}
+                    style={{ textTransform: 'uppercase' }}
+                  />
+                  <Button
+                    type="primary"
+                    onClick={handleApplyCoupon}
+                    loading={isValidatingCoupon}
+                    style={{ backgroundColor: '#0D9468' }}
+                  >
+                    Áp dụng
+                  </Button>
+                </Space.Compact>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Ghi chú đơn hàng */}
+          <Form form={form} layout="vertical">
+            <Form.Item name="note" label={<span style={{ fontWeight: 600 }}>Ghi chú cho người bán (tùy chọn)</span>}>
+              <TextArea rows={2} placeholder="Ví dụ: Giao buổi chiều sau 17h, gọi trước khi đến..." maxLength={200} />
+            </Form.Item>
+          </Form>
+
+          {/* 5. Tóm tắt giỏ hàng & Tiền */}
+          <div
+            style={{
+              background: '#f8fafc',
+              padding: '14px 16px',
+              borderRadius: '10px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
+              <span>Tạm tính ({items.length} món):</span>
+              <span>{subTotal.toLocaleString('vi-VN')} ₫</span>
+            </div>
+
+            {appliedCoupon && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0D9468' }}>
+                <span>Ưu đãi ({appliedCoupon.code}):</span>
+                <span>-{currentDiscount.toLocaleString('vi-VN')} ₫</span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
+              <span>Phí vận chuyển:</span>
+              <span style={{ color: '#0D9468', fontWeight: 500 }}>Miễn phí</span>
+            </div>
+
+            <Divider style={{ margin: '6px 0' }} />
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text strong style={{ fontSize: '15px' }}>Tổng thanh toán:</Text>
+              <Text strong style={{ fontSize: '22px', color: '#0D9468' }}>
+                {finalTotal.toLocaleString('vi-VN')} ₫
+              </Text>
+            </div>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+};
+
+export default CheckoutModal;

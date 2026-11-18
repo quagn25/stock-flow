@@ -30,13 +30,13 @@ public class Category : BaseEntity<int>
     }
 
     //chuyen doi trang thai
-    public void Deactive()
+    public void Deactivate()
     {
         IsActive = false;
         UpdatedAt = DateTime.UtcNow;
     }
     
-    public void Active()
+    public void Activate()
     {
         IsActive = true;
         UpdatedAt = DateTime.UtcNow;

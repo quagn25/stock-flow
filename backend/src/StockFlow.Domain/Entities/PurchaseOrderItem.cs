@@ -1,8 +1,8 @@
 namespace StockFlow.Domain.Entities
 {
-    public class PurchaseOrderItem : BaseEntity<int>
+    public class PurchaseOrderItem : BaseEntity<long>
     {
-        public int PurchaseOrderId { get; private set; }
+        public long PurchaseOrderId { get; private set; }
         public int ProductId { get; private set; }
         public int Quantity { get; private set; }
         public decimal UnitCost { get; private set; }
@@ -14,9 +14,9 @@ namespace StockFlow.Domain.Entities
 
         private PurchaseOrderItem() { }
 
-        public PurchaseOrderItem(int purchaseOrderId, int productId, int quantity, decimal unitCost)
+        public PurchaseOrderItem(long purchaseOrderId, int productId, int quantity, decimal unitCost)
         {
-            if (purchaseOrderId <= 0) throw new ArgumentException("Invalid PurchaseOrderId", nameof(purchaseOrderId));
+            if (purchaseOrderId < 0) throw new ArgumentException("Invalid PurchaseOrderId", nameof(purchaseOrderId));
             if (productId <= 0) throw new ArgumentException("Invalid ProductId", nameof(productId));
             if (quantity <= 0) throw new ArgumentException("Quantity must be greater than zero", nameof(quantity));
             if (unitCost < 0) throw new ArgumentException("UnitPrice cannot be negative", nameof(unitCost));

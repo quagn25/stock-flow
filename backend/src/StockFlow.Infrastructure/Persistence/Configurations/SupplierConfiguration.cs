@@ -26,6 +26,7 @@ public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
             .HasMaxLength(100);
 
         builder.Property(s => s.Phone)
+            .IsRequired()
             .HasMaxLength(20);
 
         builder.Property(s => s.Email)
