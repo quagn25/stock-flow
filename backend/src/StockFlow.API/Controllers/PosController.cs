@@ -33,11 +33,17 @@ public class PosController : ControllerBase
             ?? User.FindFirstValue(ClaimTypes.Email) 
             ?? "Thu ngân";
 
-        var result = await _posService.CheckoutAsync(userId, userName, request);
+        var isAdmin = User.IsInRole("Admin");
+        var result = await _posService.CheckoutAsync(userId, userName, request, allowManualDiscount: isAdmin);
 
         if (result.IsSuccess)
         {
             return Ok(result.Value);
+        }
+
+        if (result.Error.Code.StartsWith("Forbidden.", StringComparison.Ordinal))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, result.Error);
         }
 
         if (result.Error.Code.Contains("NotFound"))

@@ -104,7 +104,7 @@ public class PosServiceTests
         };
 
         // Act
-        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request);
+        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request, allowManualDiscount: true);
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -309,7 +309,7 @@ public class PosServiceTests
             .Returns(Task.CompletedTask);
 
         // Act
-        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request);
+        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request, allowManualDiscount: true);
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -380,11 +380,40 @@ public class PosServiceTests
         };
 
         // Act
-        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request);
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request, allowManualDiscount: true);
 
         // Assert
         Assert.True(result.IsFailure);
         Assert.Equal("Validation.Pos.InvalidDiscount", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_WhenNonAdminSendsManualDiscount_ReturnsForbiddenError()
+    {
+        var product = CreateProduct(1, "Bánh quy", 30000m);
+        var inventory = new DomainInventory(1, 5);
+        inventory.AddStock(10);
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+        var defaultCustomer = CreateCustomer(1, "Khách lẻ tại quầy", "0900000000");
+        _customerRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Customer, bool>>>()))
+            .ReturnsAsync(new List<Customer> { defaultCustomer });
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest> { new() { ProductId = 1, Quantity = 1 } },
+            PaymentMethod = PaymentMethod.Cash,
+            DiscountAmount = 5000m,
+            CustomerPaidAmount = 30000m
+        };
+
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Nhân viên", request, allowManualDiscount: false);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Forbidden.Pos.DiscountNotAllowed", result.Error.Code);
     }
 
     [Fact]

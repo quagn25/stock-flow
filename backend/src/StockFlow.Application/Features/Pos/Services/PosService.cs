@@ -38,7 +38,7 @@ public class PosService : IPosService
         _mediator = mediator;
     }
 
-    public async Task<Result<PosCheckoutResponseDto>> CheckoutAsync(Guid cashierUserId, string cashierName, PosCheckoutRequest request)
+    public async Task<Result<PosCheckoutResponseDto>> CheckoutAsync(Guid cashierUserId, string cashierName, PosCheckoutRequest request, bool allowManualDiscount = false)
     {
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
@@ -153,6 +153,10 @@ public class PosService : IPosService
         }
 
         var subTotal = order.OrderItems.Sum(x => x.SubTotal);
+        if (!allowManualDiscount && request.DiscountAmount > 0)
+        {
+            return Error.Forbidden("Pos.DiscountNotAllowed", "Chỉ quản trị viên (Admin) mới được áp dụng chiết khấu thủ công tại quầy.");
+        }
         if (request.DiscountAmount < 0 || request.DiscountAmount > subTotal)
         {
             return Error.Validation("Pos.InvalidDiscount", "Số tiền giảm giá không hợp lệ.");

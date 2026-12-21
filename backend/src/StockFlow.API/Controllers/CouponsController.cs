@@ -27,6 +27,17 @@ public class CouponsController : ControllerBase
     }
 
     /// <summary>
+    /// Lấy danh sách mã giảm giá đang còn hiệu lực để khách chọn nhanh khi thanh toán.
+    /// </summary>
+    [HttpGet("api/coupons/available")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetAvailableCoupons()
+    {
+        var result = await _couponService.GetAvailableCouponsAsync();
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    /// <summary>
     /// Lấy danh sách mã giảm giá phân trang dành cho Admin / Staff.
     /// </summary>
     [HttpGet("api/admin/coupons")]

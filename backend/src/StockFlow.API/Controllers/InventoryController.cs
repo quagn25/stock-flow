@@ -54,7 +54,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("export-excel")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ExportInventoryExcel(
         [FromQuery] InventoryListQuery query,
         [FromServices] IExcelService excelService)
@@ -88,6 +88,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPatch("{productId}/minimum-stock")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateMinimumStock(int productId, [FromBody] UpdateMinimumStockRequest request)
     {
         if (productId != request.ProductId)
@@ -98,6 +99,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("adjustments")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> AdjustInventory([FromBody] AdjustInventoryRequest request)
     {
         await _inventoryService.AdjustInventoryAsync(CurrentUserId, request);
@@ -105,6 +107,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("issues")]
+    [Authorize(Roles = "Admin,Staff")]
     public async Task<IActionResult> ManualIssue([FromBody] ManualIssueRequest request)
     {
         await _inventoryService.ManualIssueAsync(CurrentUserId, request);
@@ -112,6 +115,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("stocktakes")]
+    [Authorize(Roles = "Admin,Staff")]
     public async Task<IActionResult> Stocktake([FromBody] StocktakeRequest request)
     {
         await _inventoryService.StocktakeAsync(CurrentUserId, request);

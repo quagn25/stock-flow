@@ -41,11 +41,15 @@ public class ProductsController(
     public async Task<IActionResult> GetProducts([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
     {
         var result = await productService.GetProductsAsync(query, cancellationToken);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        if (!result.IsSuccess) return BadRequest(result.Error);
+
+        var isAdmin = User.IsInRole("Admin");
+        var data = isAdmin ? result.Value : result.Value.Select(p => p with { CostPrice = 0m });
+        return Ok(data);
     }
 
     [HttpGet("export-excel")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ExportProductsExcel([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
     {
         var exportQuery = new ProductListQuery
@@ -79,20 +83,20 @@ public class ProductsController(
         }
 
         var bytes = excelService.ExportProductsToExcel(exportDtos);
-        var fileName = $"Vegist_SanPham_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+        var fileName = $"StockFlow_SanPham_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
 
     [HttpGet("import-template")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public IActionResult DownloadImportTemplate()
     {
         var bytes = excelService.GenerateProductImportTemplate();
-        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Mau_Nhap_SanPham_Vegist.xlsx");
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Mau_Nhap_SanPham_StockFlow.xlsx");
     }
 
     [HttpPost("import-excel")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ImportProductsExcel(IFormFile file, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
@@ -100,13 +104,19 @@ public class ProductsController(
             return BadRequest(new { Message = "Vui lòng chọn file Excel hợp lệ (.xlsx)" });
         }
 
+        if (file.Length > 10 * 1024 * 1024)
+        {
+            return BadRequest(new { Message = "Dung lượng file vượt quá giới hạn tối đa 10 MB." });
+        }
+
         if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
         {
             return BadRequest(new { Message = "Định dạng file không được hỗ trợ. Vui lòng sử dụng file .xlsx" });
         }
 
+        var userId = GetUserId();
         using var stream = file.OpenReadStream();
-        var result = await excelService.ImportProductsFromExcelAsync(stream, cancellationToken);
+        var result = await excelService.ImportProductsFromExcelAsync(stream, userId, cancellationToken);
         return Ok(result);
     }
 
@@ -138,11 +148,14 @@ public class ProductsController(
         {
             return NotFound(result.Error);
         }
-        return Ok(result.Value);
+
+        var isAdmin = User.IsInRole("Admin");
+        var data = isAdmin ? result.Value : result.Value with { CostPrice = 0m };
+        return Ok(data);
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateProduct([FromBody] CreateProductRequest request, CancellationToken cancellationToken)
     {
         var result = await productService.CreateProductAsync(request, cancellationToken);
@@ -156,7 +169,7 @@ public class ProductsController(
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateProduct(int id, [FromBody] UpdateProductRequest request, CancellationToken cancellationToken)
     {
         var result = await productService.UpdateProductAsync(id, request, cancellationToken);
@@ -169,7 +182,7 @@ public class ProductsController(
     }
 
     [HttpPatch("{id}/status")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ToggleStatus(int id, CancellationToken cancellationToken)
     {
         var result = await productService.ToggleStatusAsync(id, cancellationToken);

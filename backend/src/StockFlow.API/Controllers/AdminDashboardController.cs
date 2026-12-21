@@ -8,7 +8,7 @@ namespace StockFlow.API.Controllers;
 
 [Route("api/admin/dashboard")]
 [ApiController]
-[Authorize(Roles = "Admin,Staff")]
+[Authorize(Roles = "Admin")]
 public class AdminDashboardController : ControllerBase
 {
     private readonly IDashboardService _dashboardService;

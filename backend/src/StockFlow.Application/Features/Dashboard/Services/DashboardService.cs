@@ -125,4 +125,21 @@ public class DashboardService : IDashboardService
 
         return Result.Success(metrics);
     }
+
+    public async Task<Result<StaffDashboardSummaryDto>> GetStaffSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var todayUtc = DateTime.UtcNow.Date;
+        var pendingOrders = await _orderRepository.CountAsync(o => o.Status == OrderStatus.Pending, cancellationToken);
+        var processingOrders = await _orderRepository.CountAsync(o => o.Status == OrderStatus.Processing || o.Status == OrderStatus.Shipped, cancellationToken);
+        var completedToday = await _orderRepository.CountAsync(o => o.Status == OrderStatus.Completed && o.CreatedAt >= todayUtc, cancellationToken);
+        var lowStockProducts = await _inventoryRepository.CountAsync(i => i.Quantity <= i.MinimumStock, cancellationToken);
+
+        return Result.Success(new StaffDashboardSummaryDto
+        {
+            PendingOrders = pendingOrders,
+            ProcessingOrders = processingOrders,
+            LowStockProducts = lowStockProducts,
+            CompletedOrdersToday = completedToday
+        });
+    }
 }
