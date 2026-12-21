@@ -22,9 +22,16 @@ public static class RoleSeeder
         }
     }
 
-    public static async Task SeedAdminUserAsync(UserManager<User> userManager)
+    public static async Task<bool> SeedAdminUserAsync(
+        UserManager<User> userManager,
+        string? adminPassword,
+        string adminEmail = "admin@stockflow.vn")
     {
-        const string adminEmail = "admin@stockflow.vn";
+        if (string.IsNullOrWhiteSpace(adminPassword))
+        {
+            return false;
+        }
+
         var adminUser = await userManager.FindByEmailAsync(adminEmail);
         if (adminUser == null)
         {
@@ -39,11 +46,14 @@ public static class RoleSeeder
                 IsActive = true
             };
 
-            var createResult = await userManager.CreateAsync(adminUser, "Admin@123456");
+            var createResult = await userManager.CreateAsync(adminUser, adminPassword);
             if (createResult.Succeeded)
             {
                 await userManager.AddToRoleAsync(adminUser, "Admin");
+                return true;
             }
         }
+
+        return false;
     }
 }

@@ -21,21 +21,26 @@ public static class ProductSeeder
         int InitialStock = 50,
         int MinimumStock = 10);
 
-    public static async Task SeedProductsAsync(AppDbContext context)
+    public static async Task SeedProductsAsync(
+        AppDbContext context,
+        string? adminPassword = null,
+        string? customerPassword = null,
+        string adminEmail = "admin@stockflow.vn",
+        string customerEmail = "khachhang@stockflow.vn")
     {
         // -------------------------------------------------------------
-        // 0. KHỞI TẠO TÀI KHOẢN ADMIN VÀ KHÁCH HÀNG MẪU (NẾU CHƯA CÓ)
+        // 0. KHỞI TẠO TÀI KHOẢN ADMIN VÀ KHÁCH HÀNG MẪU (NẾU CHƯA CÓ & CÓ MẬT KHẨU TỪ CẤU HÌNH)
         // -------------------------------------------------------------
-        var adminUser = await context.Users.FirstOrDefaultAsync(u => u.Email == "admin@stockflow.vn");
-        if (adminUser == null)
+        var adminUser = await context.Users.FirstOrDefaultAsync(u => u.Email == adminEmail);
+        if (adminUser == null && !string.IsNullOrWhiteSpace(adminPassword))
         {
             adminUser = new User
             {
                 Id = Guid.NewGuid(),
-                UserName = "admin@stockflow.vn",
-                NormalizedUserName = "ADMIN@STOCKFLOW.VN",
-                Email = "admin@stockflow.vn",
-                NormalizedEmail = "ADMIN@STOCKFLOW.VN",
+                UserName = adminEmail,
+                NormalizedUserName = adminEmail.ToUpperInvariant(),
+                Email = adminEmail,
+                NormalizedEmail = adminEmail.ToUpperInvariant(),
                 EmailConfirmed = true,
                 FullName = "Quản trị viên Hệ thống",
                 PhoneNumber = "0988888888",
@@ -43,7 +48,7 @@ public static class ProductSeeder
                 ConcurrencyStamp = Guid.NewGuid().ToString("D")
             };
             var hasher = new PasswordHasher<User>();
-            adminUser.PasswordHash = hasher.HashPassword(adminUser, "Admin@123456");
+            adminUser.PasswordHash = hasher.HashPassword(adminUser, adminPassword);
             context.Users.Add(adminUser);
             await context.SaveChangesAsync();
 
@@ -55,16 +60,16 @@ public static class ProductSeeder
             }
         }
 
-        var customerUser = await context.Users.FirstOrDefaultAsync(u => u.Email == "khachhang@stockflow.vn");
-        if (customerUser == null)
+        var customerUser = await context.Users.FirstOrDefaultAsync(u => u.Email == customerEmail);
+        if (customerUser == null && !string.IsNullOrWhiteSpace(customerPassword))
         {
             customerUser = new User
             {
                 Id = Guid.NewGuid(),
-                UserName = "khachhang@stockflow.vn",
-                NormalizedUserName = "KHACHHANG@STOCKFLOW.VN",
-                Email = "khachhang@stockflow.vn",
-                NormalizedEmail = "KHACHHANG@STOCKFLOW.VN",
+                UserName = customerEmail,
+                NormalizedUserName = customerEmail.ToUpperInvariant(),
+                Email = customerEmail,
+                NormalizedEmail = customerEmail.ToUpperInvariant(),
                 EmailConfirmed = true,
                 FullName = "Nguyễn Văn An",
                 PhoneNumber = "0901234567",
@@ -72,7 +77,7 @@ public static class ProductSeeder
                 ConcurrencyStamp = Guid.NewGuid().ToString("D")
             };
             var hasher = new PasswordHasher<User>();
-            customerUser.PasswordHash = hasher.HashPassword(customerUser, "Customer@123456");
+            customerUser.PasswordHash = hasher.HashPassword(customerUser, customerPassword);
             context.Users.Add(customerUser);
             await context.SaveChangesAsync();
 
@@ -84,10 +89,10 @@ public static class ProductSeeder
             }
         }
 
-        var customer = await context.Customers.FirstOrDefaultAsync(c => c.Email == "khachhang@stockflow.vn");
-        if (customer == null)
+        var customer = await context.Customers.FirstOrDefaultAsync(c => c.Email == customerEmail);
+        if (customer == null && customerUser != null)
         {
-            customer = new Customer(customerUser.Id, "KH-2026-001", "Nguyễn Văn An", "khachhang@stockflow.vn", "0901234567");
+            customer = new Customer(customerUser.Id, "KH-2026-001", "Nguyễn Văn An", customerEmail, "0901234567");
             context.Customers.Add(customer);
             await context.SaveChangesAsync();
 
@@ -401,7 +406,7 @@ public static class ProductSeeder
         // -------------------------------------------------------------
         // 6. NẠP ĐƠN NHẬP HÀNG MẪU (PURCHASE ORDERS) & LỊCH SỬ NHẬP KHO
         // -------------------------------------------------------------
-        if (!await context.PurchaseOrders.AnyAsync())
+        if (adminUser != null && !await context.PurchaseOrders.AnyAsync())
         {
             var supDalat = supplierMap["SUP-DALAT-01"];
             var supMocChau = supplierMap["SUP-MOCCHAU-02"];
@@ -470,7 +475,7 @@ public static class ProductSeeder
         // -------------------------------------------------------------
         // 7. NẠP ĐƠN BÁN HÀNG MẪU (CUSTOMER ORDERS) CHO DASHBOARD & DOANH THU
         // -------------------------------------------------------------
-        if (!await context.Orders.AnyAsync())
+        if (customer != null && !await context.Orders.AnyAsync())
         {
             var pCachua = productMap["RAU-CACHUA-01"];
             var pGaoST25 = productMap["GAO-ST25-01"];

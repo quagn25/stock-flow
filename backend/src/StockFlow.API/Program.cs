@@ -48,7 +48,19 @@ try
         await RoleSeeder.SeedRolesAsync(roleManager);
 
         var userManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<StockFlow.Infrastructure.Identity.User>>();
-        await RoleSeeder.SeedAdminUserAsync(userManager);
+        var seedAdminEmail = builder.Configuration["Seed:AdminEmail"] ?? "admin@stockflow.vn";
+        var seedAdminPassword = builder.Configuration["Seed:AdminPassword"];
+        var seedCustomerEmail = builder.Configuration["Seed:CustomerEmail"] ?? "khachhang@stockflow.vn";
+        var seedCustomerPassword = builder.Configuration["Seed:CustomerPassword"];
+
+        if (await RoleSeeder.SeedAdminUserAsync(userManager, seedAdminPassword, seedAdminEmail))
+        {
+            Log.Information("Đã khởi tạo tài khoản Admin mặc định ({Email}).", seedAdminEmail);
+        }
+        else if (string.IsNullOrWhiteSpace(seedAdminPassword) && await userManager.FindByEmailAsync(seedAdminEmail) == null)
+        {
+            Log.Warning("Chưa cấu hình Seed:AdminPassword — bỏ qua việc tự động tạo tài khoản Admin mặc định.");
+        }
 
         // Chỉ nạp dữ liệu mẫu khi có cờ --seed truyền từ dòng lệnh (Chạy 1 lần duy nhất)
         if (args.Contains("--seed"))
@@ -58,7 +70,7 @@ try
             await dbContext.Database.MigrateAsync();
 
             Log.Information(">>> [Seed Mode] Đang nạp danh mục và 36 sản phẩm mẫu...");
-            await ProductSeeder.SeedProductsAsync(dbContext);
+            await ProductSeeder.SeedProductsAsync(dbContext, seedAdminPassword, seedCustomerPassword, seedAdminEmail, seedCustomerEmail);
             Log.Information(">>> [Seed Mode] Hoàn tất nạp dữ liệu vào Database!");
         }
     }
