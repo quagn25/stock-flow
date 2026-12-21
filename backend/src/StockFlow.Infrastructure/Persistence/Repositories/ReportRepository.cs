@@ -16,6 +16,9 @@ public class ReportRepository : IReportRepository
         _context = context;
     }
 
+    private static DateTime NormalizeToDateUpperBound(DateTime toDate)
+        => toDate.TimeOfDay == TimeSpan.Zero ? toDate.Date.AddDays(1) : toDate;
+
     public async Task<IEnumerable<RevenueDataPoint>> GetRevenueDataPointsAsync(
         ReportDateRangeQuery query, CancellationToken ct = default)
     {
@@ -25,7 +28,12 @@ public class ReportRepository : IReportRepository
         if (query.FromDate.HasValue)
             ordersQuery = ordersQuery.Where(o => o.CreatedAt >= query.FromDate.Value);
         if (query.ToDate.HasValue)
-            ordersQuery = ordersQuery.Where(o => o.CreatedAt <= query.ToDate.Value);
+        {
+            var upper = NormalizeToDateUpperBound(query.ToDate.Value);
+            ordersQuery = query.ToDate.Value.TimeOfDay == TimeSpan.Zero
+                ? ordersQuery.Where(o => o.CreatedAt < upper)
+                : ordersQuery.Where(o => o.CreatedAt <= upper);
+        }
 
         var rawList = await ordersQuery
             .Select(o => new { o.CreatedAt, o.TotalAmount })
@@ -52,7 +60,13 @@ public class ReportRepository : IReportRepository
     {
         var query = _context.Orders.AsNoTracking();
         if (from.HasValue) query = query.Where(o => o.CreatedAt >= from.Value);
-        if (to.HasValue) query = query.Where(o => o.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            query = to.Value.TimeOfDay == TimeSpan.Zero
+                ? query.Where(o => o.CreatedAt < upper)
+                : query.Where(o => o.CreatedAt <= upper);
+        }
 
         var result = await query
             .GroupBy(o => o.Status)
@@ -69,7 +83,13 @@ public class ReportRepository : IReportRepository
             .Where(oi => oi.Order.Status == OrderStatus.Completed);
 
         if (from.HasValue) orderItemsQuery = orderItemsQuery.Where(oi => oi.Order.CreatedAt >= from.Value);
-        if (to.HasValue) orderItemsQuery = orderItemsQuery.Where(oi => oi.Order.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            orderItemsQuery = to.Value.TimeOfDay == TimeSpan.Zero
+                ? orderItemsQuery.Where(oi => oi.Order.CreatedAt < upper)
+                : orderItemsQuery.Where(oi => oi.Order.CreatedAt <= upper);
+        }
 
         var topProducts = await orderItemsQuery
             .GroupBy(oi => new { oi.ProductId, oi.Product.Name, oi.Product.SKU })
@@ -118,7 +138,13 @@ public class ReportRepository : IReportRepository
             .Where(po => po.Status != PurchaseOrderStatus.Cancelled);
 
         if (from.HasValue) poQuery = poQuery.Where(po => po.CreatedAt >= from.Value);
-        if (to.HasValue) poQuery = poQuery.Where(po => po.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            poQuery = to.Value.TimeOfDay == TimeSpan.Zero
+                ? poQuery.Where(po => po.CreatedAt < upper)
+                : poQuery.Where(po => po.CreatedAt <= upper);
+        }
 
         var bySupplier = await poQuery
             .GroupBy(po => new { po.SupplierId, po.Supplier.Name })
@@ -141,7 +167,13 @@ public class ReportRepository : IReportRepository
         var poQuery = _context.PurchaseOrders.AsNoTracking();
 
         if (from.HasValue) poQuery = poQuery.Where(po => po.CreatedAt >= from.Value);
-        if (to.HasValue) poQuery = poQuery.Where(po => po.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            poQuery = to.Value.TimeOfDay == TimeSpan.Zero
+                ? poQuery.Where(po => po.CreatedAt < upper)
+                : poQuery.Where(po => po.CreatedAt <= upper);
+        }
 
         var total = await poQuery.CountAsync(ct);
         var received = await poQuery.CountAsync(po => po.Status == PurchaseOrderStatus.Received, ct);
@@ -157,7 +189,13 @@ public class ReportRepository : IReportRepository
     {
         var paymentQuery = _context.Payments.AsNoTracking();
         if (from.HasValue) paymentQuery = paymentQuery.Where(p => p.CreatedAt >= from.Value);
-        if (to.HasValue) paymentQuery = paymentQuery.Where(p => p.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            paymentQuery = to.Value.TimeOfDay == TimeSpan.Zero
+                ? paymentQuery.Where(p => p.CreatedAt < upper)
+                : paymentQuery.Where(p => p.CreatedAt <= upper);
+        }
 
         var list = await paymentQuery
             .GroupBy(p => p.Method)
@@ -185,7 +223,13 @@ public class ReportRepository : IReportRepository
     {
         var paymentQuery = _context.Payments.AsNoTracking();
         if (from.HasValue) paymentQuery = paymentQuery.Where(p => p.CreatedAt >= from.Value);
-        if (to.HasValue) paymentQuery = paymentQuery.Where(p => p.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            paymentQuery = to.Value.TimeOfDay == TimeSpan.Zero
+                ? paymentQuery.Where(p => p.CreatedAt < upper)
+                : paymentQuery.Where(p => p.CreatedAt <= upper);
+        }
 
         var statusList = await paymentQuery
             .GroupBy(p => p.Status)
@@ -207,7 +251,13 @@ public class ReportRepository : IReportRepository
             .Where(o => o.Status == OrderStatus.Completed);
 
         if (from.HasValue) ordersQuery = ordersQuery.Where(o => o.CreatedAt >= from.Value);
-        if (to.HasValue) ordersQuery = ordersQuery.Where(o => o.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            ordersQuery = to.Value.TimeOfDay == TimeSpan.Zero
+                ? ordersQuery.Where(o => o.CreatedAt < upper)
+                : ordersQuery.Where(o => o.CreatedAt <= upper);
+        }
 
         var topCustomers = await ordersQuery
             .GroupBy(o => new { o.CustomerId, o.Customer.FullName })
@@ -230,7 +280,13 @@ public class ReportRepository : IReportRepository
     {
         var query = _context.Customers.AsNoTracking();
         if (from.HasValue) query = query.Where(c => c.CreatedAt >= from.Value);
-        if (to.HasValue) query = query.Where(c => c.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            query = to.Value.TimeOfDay == TimeSpan.Zero
+                ? query.Where(c => c.CreatedAt < upper)
+                : query.Where(c => c.CreatedAt <= upper);
+        }
         return await query.CountAsync(ct);
     }
 
@@ -244,7 +300,13 @@ public class ReportRepository : IReportRepository
     {
         var query = _context.Orders.AsNoTracking().Where(o => o.Status == OrderStatus.Completed);
         if (from.HasValue) query = query.Where(o => o.CreatedAt >= from.Value);
-        if (to.HasValue) query = query.Where(o => o.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            query = to.Value.TimeOfDay == TimeSpan.Zero
+                ? query.Where(o => o.CreatedAt < upper)
+                : query.Where(o => o.CreatedAt <= upper);
+        }
         return await query.CountAsync(ct);
     }
 
@@ -264,7 +326,7 @@ public class ReportRepository : IReportRepository
             {
                 o.CreatedAt,
                 o.TotalAmount,
-                Cogs = o.OrderItems.Sum(oi => (decimal)oi.Quantity * (oi.Product != null ? oi.Product.CostPrice : 0))
+                Cogs = o.OrderItems.Sum(oi => (decimal)oi.Quantity * (oi.UnitCost > 0 ? oi.UnitCost : (oi.Product != null ? oi.Product.CostPrice : 0)))
             })
             .ToListAsync(ct);
 
@@ -384,7 +446,13 @@ public class ReportRepository : IReportRepository
             .Where(po => po.Status == PurchaseOrderStatus.Received);
 
         if (from.HasValue) query = query.Where(po => po.CreatedAt >= from.Value);
-        if (to.HasValue) query = query.Where(po => po.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            query = to.Value.TimeOfDay == TimeSpan.Zero
+                ? query.Where(po => po.CreatedAt < upper)
+                : query.Where(po => po.CreatedAt <= upper);
+        }
 
         var list = await query.ToListAsync(ct);
         var val = list.Sum(x => x.TotalAmount);
@@ -403,14 +471,20 @@ public class ReportRepository : IReportRepository
             .Where(o => o.Status == OrderStatus.Completed);
 
         if (from.HasValue) query = query.Where(o => o.CreatedAt >= from.Value);
-        if (to.HasValue) query = query.Where(o => o.CreatedAt <= to.Value);
+        if (to.HasValue)
+        {
+            var upper = NormalizeToDateUpperBound(to.Value);
+            query = to.Value.TimeOfDay == TimeSpan.Zero
+                ? query.Where(o => o.CreatedAt < upper)
+                : query.Where(o => o.CreatedAt <= upper);
+        }
 
         var list = await query.ToListAsync(ct);
         var val = list.Sum(x => x.TotalAmount);
         var qty = list.SelectMany(x => x.OrderItems).Sum(oi => oi.Quantity);
         var count = list.Count;
         var cogs = list.SelectMany(x => x.OrderItems)
-            .Sum(oi => (decimal)oi.Quantity * (oi.Product != null ? oi.Product.CostPrice : 0));
+            .Sum(oi => (decimal)oi.Quantity * (oi.UnitCost > 0 ? oi.UnitCost : (oi.Product != null ? oi.Product.CostPrice : 0)));
         var profit = val - cogs;
 
         return (val, qty, count, profit);
@@ -437,10 +511,15 @@ public class ReportRepository : IReportRepository
     public async Task<XntSummaryReportDto> GetXntSummaryReportAsync(
         DateTime fromDate, DateTime toDate, int? categoryId = null, string? searchTerm = null, CancellationToken ct = default)
     {
+        var isMidnightUpper = toDate.TimeOfDay == TimeSpan.Zero;
+        var toEnd = NormalizeToDateUpperBound(toDate);
+
         var prodQuery = _context.Products.AsNoTracking()
             .Include(p => p.Category)
             .Include(p => p.Inventory)
-            .Where(p => p.IsActive);
+            .Where(p => p.IsActive || _context.InventoryTransactions.Any(t =>
+                t.ProductId == p.Id && t.CreatedAt >= fromDate &&
+                (isMidnightUpper ? t.CreatedAt < toEnd : t.CreatedAt <= toEnd)));
 
         if (categoryId.HasValue && categoryId.Value > 0)
         {
@@ -460,17 +539,20 @@ public class ReportRepository : IReportRepository
             .Where(t => productIds.Contains(t.ProductId) && t.CreatedAt >= fromDate);
 
         var allTransactions = await txQuery.ToListAsync(ct);
+        var txLookup = allTransactions.ToLookup(t => t.ProductId);
 
         var completedOrderSales = await _context.OrderItems.AsNoTracking()
             .Where(oi => productIds.Contains(oi.ProductId) &&
                          oi.Order.Status == OrderStatus.Completed &&
                          oi.Order.CreatedAt >= fromDate &&
-                         oi.Order.CreatedAt <= toDate)
+                         (isMidnightUpper ? oi.Order.CreatedAt < toEnd : oi.Order.CreatedAt <= toEnd))
             .GroupBy(oi => oi.ProductId)
             .Select(g => new
             {
                 ProductId = g.Key,
-                Revenue = g.Sum(x => x.SubTotal)
+                Revenue = g.Sum(x => x.SubTotal),
+                Cost = g.Sum(x => x.Quantity * x.UnitCost),
+                Qty = g.Sum(x => x.Quantity)
             })
             .ToDictionaryAsync(x => x.ProductId, ct);
 
@@ -478,13 +560,13 @@ public class ReportRepository : IReportRepository
 
         foreach (var p in products)
         {
-            var pTxs = allTransactions.Where(t => t.ProductId == p.Id).ToList();
+            var pTxs = txLookup[p.Id].ToList();
 
-            var postPeriodChange = pTxs.Where(t => t.CreatedAt > toDate).Sum(t => t.QuantityChange);
+            var postPeriodChange = pTxs.Where(t => isMidnightUpper ? t.CreatedAt >= toEnd : t.CreatedAt > toEnd).Sum(t => t.QuantityChange);
             var currentStock = p.Inventory != null ? p.Inventory.Quantity : 0;
             var endingQty = Math.Max(0, currentStock - postPeriodChange);
 
-            var inPeriodTxs = pTxs.Where(t => t.CreatedAt <= toDate).ToList();
+            var inPeriodTxs = pTxs.Where(t => isMidnightUpper ? t.CreatedAt < toEnd : t.CreatedAt <= toEnd).ToList();
             var inflowQty = inPeriodTxs.Where(t => t.QuantityChange > 0).Sum(t => t.QuantityChange);
             var outflowQty = Math.Abs(inPeriodTxs.Where(t => t.QuantityChange < 0).Sum(t => t.QuantityChange));
 
@@ -500,16 +582,18 @@ public class ReportRepository : IReportRepository
             var endVal = (decimal)endingQty * cost;
 
             decimal outRevenue = 0;
+            decimal salesCogs = outCostVal;
             if (completedOrderSales.TryGetValue(p.Id, out var salesInfo) && salesInfo.Revenue > 0)
             {
                 outRevenue = salesInfo.Revenue;
+                salesCogs = salesInfo.Cost > 0 ? salesInfo.Cost : (decimal)salesInfo.Qty * cost;
             }
             else if (outflowQty > 0)
             {
-                outRevenue = (decimal)outflowQty * selling;
+                salesCogs = 0;
             }
 
-            var grossProfit = outRevenue - outCostVal;
+            var grossProfit = outRevenue - salesCogs;
             var margin = outRevenue > 0 ? (double)(grossProfit / outRevenue * 100) : 0;
 
             items.Add(new XntReportItemDto

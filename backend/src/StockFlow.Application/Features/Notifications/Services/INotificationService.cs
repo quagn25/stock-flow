@@ -22,5 +22,6 @@ public interface INotificationService
         string message,
         string? resourceUrl = null,
         long? relatedEntityId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        bool saveChanges = true);
 }

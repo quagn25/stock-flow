@@ -64,23 +64,23 @@ public class ProductsController(
         var result = await productService.GetProductsAsync(exportQuery, cancellationToken);
         if (!result.IsSuccess) return BadRequest(result.Error);
 
-        var exportDtos = new List<ProductExportDto>();
-        foreach (var p in result.Value)
-        {
-            var inv = await inventoryRepository.GetByProductIdAsync(p.Id, cancellationToken);
-            exportDtos.Add(new ProductExportDto(
-                p.Id,
-                p.SKU,
-                p.Name,
-                p.CategoryName,
-                p.CostPrice,
-                p.SellingPrice,
-                p.Unit ?? "Kg",
-                p.Barcode ?? "-",
-                inv?.Quantity ?? 0,
-                p.IsActive
-            ));
-        }
+        var invList = await inventoryRepository.GetListAsync(
+            new StockFlow.Application.Features.Inventory.DTOs.InventoryListQuery { PageIndex = 1, PageSize = 10000 },
+            cancellationToken);
+        var stockByProduct = invList.Items.ToDictionary(i => i.ProductId, i => i.Quantity);
+
+        var exportDtos = result.Value.Select(p => new ProductExportDto(
+            p.Id,
+            p.SKU,
+            p.Name,
+            p.CategoryName,
+            p.CostPrice,
+            p.SellingPrice,
+            p.Unit ?? "Kg",
+            p.Barcode ?? "-",
+            stockByProduct.GetValueOrDefault(p.Id, 0),
+            p.IsActive
+        )).ToList();
 
         var bytes = excelService.ExportProductsToExcel(exportDtos);
         var fileName = $"StockFlow_SanPham_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
@@ -116,6 +116,13 @@ public class ProductsController(
 
         var userId = GetUserId();
         using var stream = file.OpenReadStream();
+        var magic = new byte[4];
+        var read = await stream.ReadAsync(magic.AsMemory(0, 4), cancellationToken);
+        if (read < 4 || magic[0] != 0x50 || magic[1] != 0x4B || magic[2] != 0x03 || magic[3] != 0x04)
+        {
+            return BadRequest(new { Message = "Nội dung file không đúng định dạng .xlsx hợp lệ." });
+        }
+        stream.Position = 0;
         var result = await excelService.ImportProductsFromExcelAsync(stream, userId, cancellationToken);
         return Ok(result);
     }

@@ -13,7 +13,7 @@ namespace StockFlow.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin,Staff,Customer")]
+[Authorize(Roles = "Admin,Staff")]
 public class InventoryController : ControllerBase
 {
     private readonly IInventoryService _inventoryService;
@@ -23,7 +23,9 @@ public class InventoryController : ControllerBase
         _inventoryService = inventoryService;
     }
 
-    private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private Guid CurrentUserId => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+        ? userId
+        : throw new UnauthorizedAccessException("User ID is missing or invalid in token.");
 
     [HttpGet]
     public async Task<IActionResult> GetList([FromQuery] InventoryListQuery query)

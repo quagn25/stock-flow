@@ -33,6 +33,7 @@ public class OrderCancelledNotificationHandler : INotificationHandler<OrderCance
             message: $"Đơn hàng #{order.OrderCode} của bạn đã bị hủy.",
             resourceUrl: $"/orders/{order.Id}",
             relatedEntityId: order.Id,
-            ct: ct);
+            ct: ct,
+            saveChanges: false);
     }
 }

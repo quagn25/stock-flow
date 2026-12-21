@@ -65,9 +65,9 @@ public class ExcelService(
         foreach (var p in products)
         {
             worksheet.Cell(rowIdx, 1).Value = p.Id;
-            worksheet.Cell(rowIdx, 2).Value = p.SKU;
-            worksheet.Cell(rowIdx, 3).Value = p.Name;
-            worksheet.Cell(rowIdx, 4).Value = p.CategoryName;
+            worksheet.Cell(rowIdx, 2).Value = SanitizeExcelText(p.SKU);
+            worksheet.Cell(rowIdx, 3).Value = SanitizeExcelText(p.Name);
+            worksheet.Cell(rowIdx, 4).Value = SanitizeExcelText(p.CategoryName);
             
             worksheet.Cell(rowIdx, 5).Value = p.CostPrice;
             worksheet.Cell(rowIdx, 5).Style.NumberFormat.Format = "#,##0";
@@ -75,8 +75,8 @@ public class ExcelService(
             worksheet.Cell(rowIdx, 6).Value = p.SellingPrice;
             worksheet.Cell(rowIdx, 6).Style.NumberFormat.Format = "#,##0";
 
-            worksheet.Cell(rowIdx, 7).Value = p.Unit ?? "Kg";
-            worksheet.Cell(rowIdx, 8).Value = p.Barcode ?? "-";
+            worksheet.Cell(rowIdx, 7).Value = SanitizeExcelText(p.Unit ?? "Kg");
+            worksheet.Cell(rowIdx, 8).Value = SanitizeExcelText(p.Barcode ?? "-");
             worksheet.Cell(rowIdx, 9).Value = p.CurrentStock;
             worksheet.Cell(rowIdx, 10).Value = p.IsActive ? "Đang kinh doanh" : "Tạm ngưng";
 
@@ -147,9 +147,9 @@ public class ExcelService(
         foreach (var inv in inventories)
         {
             worksheet.Cell(rowIdx, 1).Value = inv.ProductId;
-            worksheet.Cell(rowIdx, 2).Value = inv.SKU;
-            worksheet.Cell(rowIdx, 3).Value = inv.ProductName;
-            worksheet.Cell(rowIdx, 4).Value = inv.CategoryName;
+            worksheet.Cell(rowIdx, 2).Value = SanitizeExcelText(inv.SKU);
+            worksheet.Cell(rowIdx, 3).Value = SanitizeExcelText(inv.ProductName);
+            worksheet.Cell(rowIdx, 4).Value = SanitizeExcelText(inv.CategoryName);
             worksheet.Cell(rowIdx, 5).Value = inv.Quantity;
             worksheet.Cell(rowIdx, 6).Value = inv.MinimumStock;
             worksheet.Cell(rowIdx, 7).Value = inv.StockStatus;
@@ -268,10 +268,10 @@ public class ExcelService(
         foreach (var item in report.Items)
         {
             ws.Cell(r, 1).Value = stt++;
-            ws.Cell(r, 2).Value = item.ProductCode;
-            ws.Cell(r, 3).Value = item.ProductName;
-            ws.Cell(r, 4).Value = item.CategoryName;
-            ws.Cell(r, 5).Value = item.Unit;
+            ws.Cell(r, 2).Value = SanitizeExcelText(item.ProductCode);
+            ws.Cell(r, 3).Value = SanitizeExcelText(item.ProductName);
+            ws.Cell(r, 4).Value = SanitizeExcelText(item.CategoryName);
+            ws.Cell(r, 5).Value = SanitizeExcelText(item.Unit);
 
             ws.Cell(r, 6).Value = item.BeginningQuantity;
             ws.Cell(r, 7).Value = item.BeginningValue;
@@ -426,12 +426,63 @@ public class ExcelService(
         return ms.ToArray();
     }
 
+    private const long MaxUncompressedExcelBytes = 50L * 1024 * 1024; // 50 MB
+
+    private static bool IsSafeUncompressedZip(Stream stream, out string? errorMessage)
+    {
+        errorMessage = null;
+        if (!stream.CanSeek) return true;
+
+        var originalPos = stream.Position;
+        try
+        {
+            using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
+            long totalBytes = 0;
+            foreach (var entry in archive.Entries)
+            {
+                totalBytes += entry.Length;
+                if (totalBytes > MaxUncompressedExcelBytes)
+                {
+                    errorMessage = "File Excel giải nén vượt quá giới hạn an toàn (50 MB).";
+                    return false;
+                }
+            }
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            errorMessage = "File Excel không hợp lệ hoặc bị hỏng.";
+            return false;
+        }
+        finally
+        {
+            stream.Position = originalPos;
+        }
+    }
+
+    private static bool IsAllowedImageUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return true;
+        var trimmed = url.Trim();
+        if (trimmed.StartsWith("/", StringComparison.Ordinal) && !trimmed.StartsWith("//", StringComparison.Ordinal))
+            return true;
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+            return uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps;
+        return false;
+    }
+
     public async Task<ProductImportResultDto> ImportProductsFromExcelAsync(
         Stream stream,
         Guid createdByUserId,
         CancellationToken cancellationToken = default)
     {
         var result = new ProductImportResultDto();
+
+        if (!IsSafeUncompressedZip(stream, out var zipError))
+        {
+            result.Errors.Add(new ProductImportErrorDto(0, "", zipError ?? "File Excel không hợp lệ."));
+            return result;
+        }
 
         using var workbook = new XLWorkbook(stream);
         var worksheet = workbook.Worksheets.FirstOrDefault();
@@ -446,8 +497,13 @@ public class ExcelService(
         var allCategories = (await categoryRepository.GetAllAsync(cancellationToken)).ToList();
         var defaultCategory = allCategories.FirstOrDefault(c => c.IsActive) ?? allCategories.FirstOrDefault();
 
-        // Process rows starting from row 2
+        // Process rows starting from row 2 (cap max 5000 rows to prevent DoS)
         int lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
+        if (lastRow > 5001)
+        {
+            result.Errors.Add(new ProductImportErrorDto(0, "", "File Excel vượt quá giới hạn tối đa 5.000 dòng dữ liệu."));
+            return result;
+        }
 
         for (int row = 2; row <= lastRow; row++)
         {
@@ -490,21 +546,42 @@ public class ExcelService(
                 continue;
             }
 
-            if (!TryReadDecimal(costCell, out decimal costPrice) || costPrice < 0)
+            decimal costPrice = 0m;
+            if (!costCell.IsEmpty() && !string.IsNullOrWhiteSpace(costCell.GetString()))
             {
-                costPrice = Math.Round(sellingPrice * 0.7m, 0); // Default to 70% of selling price if empty/invalid
+                if (!TryReadDecimal(costCell, out costPrice) || costPrice < 0)
+                {
+                    result.Errors.Add(new ProductImportErrorDto(row, skuVal, $"Giá vốn '{costCell.GetString().Trim()}' không hợp lệ (phải là số >= 0)."));
+                    continue;
+                }
             }
 
             int initialStock = 0;
-            if (TryReadInt(stockCell, out int parsedStock) && parsedStock >= 0)
+            if (!stockCell.IsEmpty() && !string.IsNullOrWhiteSpace(stockCell.GetString()))
             {
+                if (!TryReadInt(stockCell, out int parsedStock) || parsedStock < 0)
+                {
+                    result.Errors.Add(new ProductImportErrorDto(row, skuVal, $"Tồn kho ban đầu '{stockCell.GetString().Trim()}' không hợp lệ (phải là số nguyên >= 0)."));
+                    continue;
+                }
                 initialStock = parsedStock;
             }
 
             int minStock = 5;
-            if (TryReadInt(minStockCell, out int parsedMin) && parsedMin >= 0)
+            if (!minStockCell.IsEmpty() && !string.IsNullOrWhiteSpace(minStockCell.GetString()))
             {
+                if (!TryReadInt(minStockCell, out int parsedMin) || parsedMin < 0)
+                {
+                    result.Errors.Add(new ProductImportErrorDto(row, skuVal, $"Tồn tối thiểu '{minStockCell.GetString().Trim()}' không hợp lệ (phải là số nguyên >= 0)."));
+                    continue;
+                }
                 minStock = parsedMin;
+            }
+
+            if (!IsAllowedImageUrl(imgVal))
+            {
+                result.Errors.Add(new ProductImportErrorDto(row, skuVal, "URL hình ảnh không hợp lệ (chỉ chấp nhận http://, https:// hoặc đường dẫn tương đối '/')."));
+                continue;
             }
 
             // Category Matching
@@ -624,10 +701,25 @@ public class ExcelService(
         return result;
     }
 
+    private static string SanitizeExcelText(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        var first = value[0];
+        if (first is '=' or '+' or '-' or '@' or '\t' or '\r')
+        {
+            return "'" + value;
+        }
+        return value;
+    }
+
     private static string BuildInitialBatchNumber(string sku)
     {
         var compact = new string(sku.Where(char.IsLetterOrDigit).ToArray());
-        var suffix = "-INIT";
+        var hasSpecial = sku.Any(c => !char.IsLetterOrDigit(c));
+        var hashSuffix = hasSpecial
+            ? "-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sku)))[..6]
+            : string.Empty;
+        var suffix = $"{hashSuffix}-INIT";
         var maxPrefix = 64 - 4 - suffix.Length;
         if (compact.Length > maxPrefix)
         {
@@ -643,7 +735,10 @@ public class ExcelService(
 
         if (cell.DataType == XLDataType.Number)
         {
-            value = Convert.ToDecimal(cell.GetDouble());
+            var d = cell.GetDouble();
+            if (double.IsNaN(d) || double.IsInfinity(d) || d < (double)decimal.MinValue || d > (double)decimal.MaxValue)
+                return false;
+            value = Convert.ToDecimal(d);
             return true;
         }
 
@@ -653,6 +748,12 @@ public class ExcelService(
         raw = raw.Replace("đ", "", StringComparison.OrdinalIgnoreCase)
             .Replace("₫", "")
             .Replace(" ", "");
+
+        // Nhận diện chuẩn nghìn tiếng Việt như "25.000" hoặc "1.250.000,5" trước InvariantCulture
+        if (System.Text.RegularExpressions.Regex.IsMatch(raw, @"^-?\d{1,3}(\.\d{3})+(,\d+)?$"))
+        {
+            return decimal.TryParse(raw, System.Globalization.NumberStyles.Number, new System.Globalization.CultureInfo("vi-VN"), out value);
+        }
 
         if (decimal.TryParse(raw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out value))
             return true;
@@ -670,10 +771,30 @@ public class ExcelService(
 
         if (cell.DataType == XLDataType.Number)
         {
-            value = (int)Math.Round(cell.GetDouble());
+            var d = cell.GetDouble();
+            if (Math.Abs(d - Math.Truncate(d)) > 1e-9) return false;
+            if (d < int.MinValue || d > int.MaxValue) return false;
+            value = (int)Math.Truncate(d);
             return true;
         }
 
-        return int.TryParse(cell.GetString().Trim().Replace(",", "").Replace(".", ""), out value);
+        var raw = cell.GetString().Trim().Replace(" ", "");
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        // Chỉ chấp nhận số nguyên thuần hoặc nhóm hàng nghìn chuẩn (từ chối "10.5")
+        if (System.Text.RegularExpressions.Regex.IsMatch(raw, @"^-?\d+$"))
+        {
+            return int.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out value);
+        }
+        if (System.Text.RegularExpressions.Regex.IsMatch(raw, @"^-?\d{1,3}(\.\d{3})+$"))
+        {
+            return int.TryParse(raw.Replace(".", ""), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out value);
+        }
+        if (System.Text.RegularExpressions.Regex.IsMatch(raw, @"^-?\d{1,3}(,\d{3})+$"))
+        {
+            return int.TryParse(raw.Replace(",", ""), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out value);
+        }
+
+        return false;
     }
 }

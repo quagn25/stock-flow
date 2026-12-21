@@ -13,7 +13,7 @@ public class ProductRepository : Repository<Product, int>, IProductRepository
 
     public async Task<IReadOnlyList<Product>> GetProductsWithCategoryAsync(ProductListQuery query, CancellationToken cancellationToken = default)
     {
-        var dbQuery = _dbSet.Include(p => p.Category).AsQueryable();
+        var dbQuery = _dbSet.Include(p => p.Category).Include(p => p.Inventory).AsQueryable();
 
         if (query.CategoryId.HasValue)
         {
@@ -41,6 +41,7 @@ public class ProductRepository : Repository<Product, int>, IProductRepository
     public async Task<Product?> GetProductWithCategoryByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         return await _dbSet.Include(p => p.Category)
+            .Include(p => p.Inventory)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 }

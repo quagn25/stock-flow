@@ -39,7 +39,7 @@ public class ProductServiceTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("Conflict.Conflict.Product.SkuExists", result.Error.Code);
+        Assert.Equal("Conflict.Product.SkuExists", result.Error.Code);
     }
 
     [Fact]

@@ -15,17 +15,18 @@ public class InventoryBatchesController(IInventoryBatchService batchService) : C
     public async Task<IActionResult> GetBatches([FromQuery] int? productId, [FromQuery] BatchStatus? status, CancellationToken cancellationToken)
     {
         var result = await batchService.GetBatchesAsync(productId, status, cancellationToken);
-        return Ok(result);
+        return Ok(MaskCostsIfNotAdmin(result));
     }
 
     [HttpGet("expiring")]
     public async Task<IActionResult> GetExpiringBatches([FromQuery] int days = 30, CancellationToken cancellationToken = default)
     {
         var result = await batchService.GetExpiringBatchesAsync(days, cancellationToken);
-        return Ok(result);
+        return Ok(MaskCostsIfNotAdmin(result));
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateBatch([FromBody] CreateInventoryBatchRequest request, CancellationToken cancellationToken)
     {
         var created = await batchService.CreateBatchAsync(request, cancellationToken);
@@ -33,9 +34,30 @@ public class InventoryBatchesController(IInventoryBatchService batchService) : C
     }
 
     [HttpPost("{id:long}/quarantine")]
+    [Authorize(Roles = "Admin,Staff")]
     public async Task<IActionResult> QuarantineBatch(long id, CancellationToken cancellationToken)
     {
         await batchService.QuarantineBatchAsync(id, cancellationToken);
         return NoContent();
+    }
+
+    private IReadOnlyList<InventoryBatchDto> MaskCostsIfNotAdmin(IReadOnlyList<InventoryBatchDto> batches)
+    {
+        if (User.IsInRole("Admin")) return batches;
+
+        return batches.Select(b => new InventoryBatchDto
+        {
+            Id = b.Id,
+            ProductId = b.ProductId,
+            BatchNumber = b.BatchNumber,
+            ManufacturingDate = b.ManufacturingDate,
+            ExpiryDate = b.ExpiryDate,
+            Quantity = b.Quantity,
+            ReservedQuantity = b.ReservedQuantity,
+            AvailableQuantity = b.AvailableQuantity,
+            UnitCost = 0m,
+            Status = b.Status,
+            DaysUntilExpiry = b.DaysUntilExpiry
+        }).ToList();
     }
 }

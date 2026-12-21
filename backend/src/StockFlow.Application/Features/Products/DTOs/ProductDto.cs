@@ -14,5 +14,7 @@ public record ProductDto(
     DateTime? UpdatedAt,
     string? ImageUrl = null,
     string? Unit = null,
-    string? Barcode = null
+    string? Barcode = null,
+    int AvailableQuantity = 0,
+    bool IsInStock = true
 );

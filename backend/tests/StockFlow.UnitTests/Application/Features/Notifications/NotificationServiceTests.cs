@@ -175,7 +175,8 @@ public class NotificationServiceTests
             It.IsAny<string>(),
             "/admin/inventory",
             10L,
-            It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<CancellationToken>(),
+            false), Times.Once);
 
         notifServiceMock.Verify(s => s.CreateAsync(
             staffId,
@@ -184,6 +185,7 @@ public class NotificationServiceTests
             It.IsAny<string>(),
             "/admin/inventory",
             10L,
-            It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<CancellationToken>(),
+            false), Times.Once);
     }
 }

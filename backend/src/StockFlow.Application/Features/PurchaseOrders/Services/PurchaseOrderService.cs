@@ -18,7 +18,8 @@ public class PurchaseOrderService(
     IRepository<DomainInventory, int> inventoryRepository,
     IRepository<InventoryTransaction, long> inventoryTransactionRepository,
     IUnitOfWork unitOfWork,
-    IMediator? mediator = null) : IPurchaseOrderService
+    IMediator? mediator = null,
+    IRepository<InventoryBatch, long>? batchRepository = null) : IPurchaseOrderService
 {
     public async Task<Result<IEnumerable<PurchaseOrderDto>>> GetPurchaseOrdersAsync(PurchaseOrderListQuery query, CancellationToken cancellationToken = default)
     {
@@ -207,6 +208,24 @@ public class PurchaseOrderService(
                         : Math.Round(((oldQuantity * product.CostPrice) + (item.Quantity * item.UnitCost)) / totalQuantity, 2, MidpointRounding.AwayFromZero);
                     product.UpdateCostPrice(weightedAverageCost);
                     productRepository.Update(product);
+                }
+
+                if (batchRepository != null && item.Quantity > 0)
+                {
+                    var batchCode = $"{po.POCode}-{item.ProductId}".ToUpperInvariant();
+                    var existingBatch = await batchRepository.FirstOrDefaultAsync(
+                        b => b.ProductId == item.ProductId && b.BatchNumber == batchCode,
+                        ct);
+                    if (existingBatch == null)
+                    {
+                        var batch = new InventoryBatch(
+                            item.ProductId,
+                            batchCode,
+                            item.Quantity,
+                            item.UnitCost,
+                            manufacturingDate: po.ReceivedDate);
+                        await batchRepository.AddAsync(batch, ct);
+                    }
                 }
 
                 // 3. Ghi log Transaction

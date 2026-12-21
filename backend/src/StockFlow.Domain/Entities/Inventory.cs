@@ -57,9 +57,10 @@ namespace StockFlow.Domain.Entities
         public void CommitReservation(int amount)
         {
             if (amount <= 0) throw new ArgumentException("Số lượng xuất giữ chỗ phải lớn hơn 0.", nameof(amount));
+            if (ReservedQuantity < amount) throw new Domain.Exceptions.BusinessRuleException($"Sản phẩm có ID {ProductId} không đủ số lượng giữ chỗ để xuất (giữ chỗ: {ReservedQuantity}, yêu cầu: {amount}).");
             if (Quantity < amount) throw new Domain.Exceptions.BusinessRuleException($"Sản phẩm có ID {ProductId} không đủ số lượng trong kho.");
             Quantity -= amount;
-            ReservedQuantity = Math.Max(0, ReservedQuantity - amount);
+            ReservedQuantity -= amount;
         }
 
         public void UpdateMinimumStock(int newMinimumStock)

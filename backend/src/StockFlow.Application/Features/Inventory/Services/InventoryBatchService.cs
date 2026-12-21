@@ -3,6 +3,7 @@ using StockFlow.Application.Features.Inventory.DTOs;
 using StockFlow.Domain.Entities;
 using StockFlow.Domain.Enums;
 using StockFlow.Domain.Exceptions;
+using DomainInventory = StockFlow.Domain.Entities.Inventory;
 
 namespace StockFlow.Application.Features.Inventory.Services;
 
@@ -16,7 +17,8 @@ public interface IInventoryBatchService
 
 public class InventoryBatchService(
     IRepository<InventoryBatch, long> batchRepository,
-    IUnitOfWork unitOfWork) : IInventoryBatchService
+    IUnitOfWork unitOfWork,
+    IRepository<DomainInventory, int>? inventoryRepository = null) : IInventoryBatchService
 {
     public async Task<IReadOnlyList<InventoryBatchDto>> GetBatchesAsync(
         int? productId = null,
@@ -40,7 +42,7 @@ public class InventoryBatchService(
         int days = 30,
         CancellationToken cancellationToken = default)
     {
-        if (days < 0) throw new ArgumentException("Days cannot be negative", nameof(days));
+        if (days < 0 || days > 3650) throw new ArgumentOutOfRangeException(nameof(days), "Days must be between 0 and 3650.");
 
         var today = DateTime.UtcNow.Date;
         var cutoff = today.AddDays(days);
@@ -62,8 +64,12 @@ public class InventoryBatchService(
         CreateInventoryBatchRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(request.BatchNumber))
+            throw new BusinessRuleException("Mã lô hàng không được để trống.");
+
+        var normalizedBatchNumber = request.BatchNumber.Trim().ToUpperInvariant();
         var existing = await batchRepository.FirstOrDefaultAsync(
-            b => b.ProductId == request.ProductId && b.BatchNumber == request.BatchNumber.Trim().ToUpperInvariant(),
+            b => b.ProductId == request.ProductId && b.BatchNumber == normalizedBatchNumber,
             cancellationToken);
 
         if (existing != null)
@@ -78,6 +84,23 @@ public class InventoryBatchService(
             request.ExpiryDate);
 
         await batchRepository.AddAsync(batch, cancellationToken);
+
+        if (inventoryRepository != null && request.Quantity > 0)
+        {
+            var inventory = await inventoryRepository.FirstOrDefaultAsync(i => i.ProductId == request.ProductId, cancellationToken);
+            if (inventory == null)
+            {
+                inventory = new DomainInventory(request.ProductId);
+                inventory.AddStock(request.Quantity);
+                await inventoryRepository.AddAsync(inventory, cancellationToken);
+            }
+            else
+            {
+                inventory.AddStock(request.Quantity);
+                inventoryRepository.Update(inventory);
+            }
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return MapToDto(batch, DateTime.UtcNow.Date);
@@ -87,6 +110,23 @@ public class InventoryBatchService(
     {
         var batch = await batchRepository.GetByIdAsync(batchId, cancellationToken)
             ?? throw new NotFoundException("InventoryBatch", batchId);
+
+        if (batch.ReservedQuantity > 0)
+            throw new BusinessRuleException($"Không thể cách ly lô {batch.BatchNumber} vì đang có {batch.ReservedQuantity} đơn vị được giữ chỗ.");
+
+        if (inventoryRepository != null && batch.Status == BatchStatus.Active && batch.Quantity > 0)
+        {
+            var inventory = await inventoryRepository.FirstOrDefaultAsync(i => i.ProductId == batch.ProductId, cancellationToken);
+            if (inventory != null)
+            {
+                if (inventory.Quantity - batch.Quantity < inventory.ReservedQuantity)
+                {
+                    throw new BusinessRuleException($"Không thể cách ly lô {batch.BatchNumber} vì tồn khả dụng còn lại không đủ cho {inventory.ReservedQuantity} đơn vị đang giữ chỗ.");
+                }
+                inventory.RemoveStock(batch.Quantity);
+                inventoryRepository.Update(inventory);
+            }
+        }
 
         batch.Quarantine();
         batchRepository.Update(batch);

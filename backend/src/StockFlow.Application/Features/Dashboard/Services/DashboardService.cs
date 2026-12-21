@@ -90,8 +90,8 @@ public class DashboardService : IDashboardService
             ? Math.Round((double)(grossProfit / outflowVal * 100), 1) 
             : 0;
 
-        // Estimated prior period value for comparison pill
-        var previousInvValue = Math.Round(totalInvValue * 0.94m, 0);
+        // Không bịa tăng trưởng giả (* 0.94m) khi chưa có snapshot tồn kho kỳ trước
+        var previousInvValue = totalInvValue;
 
         var metrics = new DashboardMetricsDto
         {

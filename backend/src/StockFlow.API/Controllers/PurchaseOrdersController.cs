@@ -15,7 +15,8 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
     public async Task<IActionResult> GetPurchaseOrders([FromQuery] PurchaseOrderListQuery query, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.GetPurchaseOrdersAsync(query, cancellationToken);
-        return !result.IsSuccess ? BadRequest(result.Error) : Ok(result.Value);
+        if (!result.IsSuccess) return BadRequest(result.Error);
+        return Ok(result.Value.Select(MaskCostsIfNotAdmin).ToList());
     }
 
     [HttpGet("{id:long}")]
@@ -23,11 +24,11 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
     public async Task<IActionResult> GetPurchaseOrderById(long id, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.GetPurchaseOrderByIdAsync(id, cancellationToken);
-        return !result.IsSuccess ? NotFound(result.Error) : Ok(result.Value);
+        return !result.IsSuccess ? NotFound(result.Error) : Ok(MaskCostsIfNotAdmin(result.Value));
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Staff")]
     public async Task<IActionResult> CreateDraft([FromBody] CreatePurchaseOrderDraftRequest request, CancellationToken cancellationToken)
     {
         var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -39,11 +40,11 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
         var result = await purchaseOrderService.CreateDraftAsync(request, userId, cancellationToken);
         return !result.IsSuccess
             ? BadRequest(result.Error)
-            : CreatedAtAction(nameof(GetPurchaseOrderById), new { id = result.Value.Id }, result.Value);
+            : CreatedAtAction(nameof(GetPurchaseOrderById), new { id = result.Value.Id }, MaskCostsIfNotAdmin(result.Value));
     }
 
     [HttpPut("{id:long}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateDraft(long id, [FromBody] UpdatePurchaseOrderDraftRequest request, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.UpdateDraftAsync(id, request, cancellationToken);
@@ -51,7 +52,7 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
     }
 
     [HttpPost("{id:long}/confirm")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Confirm(long id, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.ConfirmAsync(id, cancellationToken);
@@ -59,7 +60,7 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
     }
 
     [HttpPost("{id:long}/cancel")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Cancel(long id, CancellationToken cancellationToken)
     {
         var result = await purchaseOrderService.CancelAsync(id, cancellationToken);
@@ -67,7 +68,7 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
     }
 
     [HttpPost("{id:long}/receive")]
-    [Authorize(Roles = "Admin,Manager,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Receive(long id, CancellationToken cancellationToken)
     {
         var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -78,5 +79,34 @@ public class PurchaseOrdersController(IPurchaseOrderService purchaseOrderService
 
         var result = await purchaseOrderService.ReceiveAsync(id, userId, cancellationToken);
         return !result.IsSuccess ? BadRequest(result.Error) : NoContent();
+    }
+
+    private PurchaseOrderDto MaskCostsIfNotAdmin(PurchaseOrderDto dto)
+    {
+        if (User.IsInRole("Admin")) return dto;
+
+        return new PurchaseOrderDto
+        {
+            Id = dto.Id,
+            POCode = dto.POCode,
+            SupplierId = dto.SupplierId,
+            SupplierName = dto.SupplierName,
+            Status = dto.Status,
+            TotalAmount = 0m,
+            ExpectedDeliveryDate = dto.ExpectedDeliveryDate,
+            ReceivedDate = dto.ReceivedDate,
+            CreatedByUserId = dto.CreatedByUserId,
+            CreatedAt = dto.CreatedAt,
+            UpdatedAt = dto.UpdatedAt,
+            Items = dto.Items.Select(i => new PurchaseOrderItemDto
+            {
+                ProductId = i.ProductId,
+                ProductName = i.ProductName,
+                SKU = i.SKU,
+                Quantity = i.Quantity,
+                UnitCost = 0m,
+                SubTotal = 0m
+            }).ToList()
+        };
     }
 }
