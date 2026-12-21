@@ -34,20 +34,33 @@ public class OrderConfirmedEventHandler : INotificationHandler<OrderConfirmedEve
         var inventories = await _inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId));
         var inventoryMap = inventories.ToDictionary(i => i.ProductId);
         
+        // Sắp xếp theo ProductId tăng dần để tránh deadlock khi khóa nhiều dòng tồn kho
         var groupedItems = order.OrderItems
             .GroupBy(x => x.ProductId)
-            .Select(g => new { ProductId = g.Key, TotalQuantity = g.Sum(x => x.Quantity) });
-            
+            .Select(g => new { ProductId = g.Key, TotalQuantity = g.Sum(x => x.Quantity) })
+            .OrderBy(x => x.ProductId);
+
         foreach (var item in groupedItems)
         {
+            // Idempotency guard: tránh trừ kho 2 lần nếu event được dispatch lại cho cùng đơn hàng
+            var alreadyDeducted = await _inventoryTransactionRepository.AnyAsync(
+                t => t.OrderId == order.Id && t.ProductId == item.ProductId && t.Type == TransactionType.Sale,
+                cancellationToken);
+            if (alreadyDeducted)
+                continue;
+
             if (!inventoryMap.TryGetValue(item.ProductId, out var inventory))
                 throw new BusinessRuleException($"Sản phẩm có ID {item.ProductId} không có sẵn trong kho.");
-                
+
+            var productName = inventory.Product?.Name
+                ?? order.OrderItems.FirstOrDefault(x => x.ProductId == item.ProductId)?.Product?.Name
+                ?? $"Sản phẩm #{item.ProductId}";
+
             if (inventory.Quantity < item.TotalQuantity)
-                throw new BusinessRuleException($"Sản phẩm {inventory.Product?.Name ?? item.ProductId.ToString()} không đủ số lượng trong kho.");
-                
+                throw new BusinessRuleException($"Sản phẩm {productName} không đủ số lượng trong kho.");
+
             inventory.RemoveStock(item.TotalQuantity);
-            
+
             var transaction = new InventoryTransaction(
                 productId: item.ProductId,
                 type: TransactionType.Sale,
@@ -57,13 +70,13 @@ public class OrderConfirmedEventHandler : INotificationHandler<OrderConfirmedEve
                 orderId: order.Id,
                 note: $"Xuất kho bán hàng cho đơn {order.OrderCode}"
             );
-            await _inventoryTransactionRepository.AddAsync(transaction);
+            await _inventoryTransactionRepository.AddAsync(transaction, cancellationToken);
 
             if (inventory.Quantity <= inventory.MinimumStock && _mediator != null)
             {
                 await _mediator.Publish(new LowStockAlertEvent(
                     item.ProductId,
-                    inventory.Product?.Name ?? $"Sản phẩm #{item.ProductId}",
+                    productName,
                     inventory.Quantity,
                     inventory.MinimumStock), cancellationToken);
             }

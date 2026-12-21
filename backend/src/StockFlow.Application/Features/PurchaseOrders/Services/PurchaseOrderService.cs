@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using MediatR;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
@@ -170,43 +171,47 @@ public class PurchaseOrderService(
         var po = await purchaseOrderRepository.GetPurchaseOrderWithDetailsAsync(id, cancellationToken);
         if (po == null) return Error.NotFound("PurchaseOrder.NotFound", "Không tìm thấy đơn đặt hàng.");
 
-        // Nhận hàng:
-        // 1. Chuyển state
-        po.Receive(DateTime.UtcNow);
-
-        // 2. Cập nhật tồn kho (Inventory)
-        var productIds = po.PurchaseOrderItems.Select(x => x.ProductId).ToList();
-        
-        var inventories = await inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId), cancellationToken);
-        var inventoryMap = inventories.ToDictionary(x => x.ProductId);
-
-        foreach (var item in po.PurchaseOrderItems)
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
-            if (!inventoryMap.TryGetValue(item.ProductId, out var inventory))
+            // Nhận hàng:
+            // 1. Chuyển state
+            po.Receive(DateTime.UtcNow);
+
+            // 2. Cập nhật tồn kho (Inventory)
+            var productIds = po.PurchaseOrderItems.Select(x => x.ProductId).Distinct().OrderBy(x => x).ToList();
+
+            var inventories = await inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId), ct);
+            var inventoryMap = inventories.ToDictionary(x => x.ProductId);
+
+            foreach (var item in po.PurchaseOrderItems.OrderBy(x => x.ProductId))
             {
-                // Nếu chưa có trong bảng Inventory thì tạo mới
-                inventory = new DomainInventory(item.ProductId);
-                await inventoryRepository.AddAsync(inventory, cancellationToken);
-                inventoryMap[item.ProductId] = inventory;
+                if (!inventoryMap.TryGetValue(item.ProductId, out var inventory))
+                {
+                    // Nếu chưa có trong bảng Inventory thì tạo mới
+                    inventory = new DomainInventory(item.ProductId);
+                    await inventoryRepository.AddAsync(inventory, ct);
+                    inventoryMap[item.ProductId] = inventory;
+                }
+
+                inventory.AddStock(item.Quantity);
+
+                // 3. Ghi log Transaction
+                var transaction = new InventoryTransaction(
+                    productId: item.ProductId,
+                    type: Domain.Enums.TransactionType.Import,
+                    quantityChange: item.Quantity,
+                    quantityAfter: inventory.Quantity,
+                    createdByUserId: currentUserId,
+                    purchaseOrderId: po.Id,
+                    note: $"Nhập kho từ đơn hàng {po.POCode}"
+                );
+                await inventoryTransactionRepository.AddAsync(transaction, ct);
             }
 
-            inventory.AddStock(item.Quantity);
-
-            // 3. Ghi log Transaction
-            var transaction = new InventoryTransaction(
-                productId: item.ProductId,
-                type: Domain.Enums.TransactionType.Import,
-                quantityChange: item.Quantity,
-                quantityAfter: inventory.Quantity,
-                createdByUserId: currentUserId,
-                purchaseOrderId: po.Id,
-                note: $"Nhập kho từ đơn hàng {po.POCode}"
-            );
-            await inventoryTransactionRepository.AddAsync(transaction, cancellationToken);
-        }
-
-        purchaseOrderRepository.Update(po);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+            purchaseOrderRepository.Update(po);
+            await unitOfWork.SaveChangesAsync(ct);
+            return true;
+        }, cancellationToken);
 
         if (mediator != null)
         {
@@ -218,10 +223,10 @@ public class PurchaseOrderService(
 
     private static string GeneratePOCode()
     {
-        // Format: PO-YYYYMMDD-XXXX
-        var date = DateTime.UtcNow.ToString("yyyyMMdd");
-        var random = new Random().Next(1000, 9999);
-        return $"PO-{date}-{random}";
+        // Format: PO-YYYYMMDDHHMMSS-XXXX (an toàn hơn Random dùng chung, giảm rủi ro trùng mã)
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+        var suffix = RandomNumberGenerator.GetInt32(1000, 10000);
+        return $"PO-{timestamp}-{suffix}";
     }
 
     private static PurchaseOrderDto MapToDto(PurchaseOrder po)

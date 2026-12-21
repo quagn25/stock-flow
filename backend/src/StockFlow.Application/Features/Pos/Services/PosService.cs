@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
 using StockFlow.Application.Features.Customers.Repositories;
@@ -102,13 +103,7 @@ public class PosService : IPosService
 
             if (customer == null)
             {
-                var allCustomers = await _customerRepository.GetListAsync(c => true);
-                customer = allCustomers?.FirstOrDefault();
-            }
-
-            if (customer == null)
-            {
-                return Error.Validation("Pos.CustomerNotFound", "Không tìm thấy hồ sơ khách hàng hợp lệ để tạo đơn.");
+                return Error.Validation("Pos.RetailCustomerNotSeeded", "Không tìm thấy hồ sơ khách lẻ mặc định (KH-RETAIL) trong hệ thống.");
             }
         }
 
@@ -130,7 +125,8 @@ public class PosService : IPosService
         foreach (var item in groupedItems)
         {
             var product = productMap[item.ProductId];
-            var unitPrice = item.UnitPrice.HasValue && item.UnitPrice.Value >= 0 ? item.UnitPrice.Value : product.SellingPrice;
+            // Luôn lấy giá bán niêm yết từ DB, không tin UnitPrice do client gửi lên
+            var unitPrice = product.SellingPrice;
             order.AddItem(product.Id, item.Quantity, unitPrice);
 
             responseItems.Add(new PosCheckoutItemDto
@@ -143,6 +139,12 @@ public class PosService : IPosService
                 UnitPrice = unitPrice,
                 LineTotal = unitPrice * item.Quantity
             });
+        }
+
+        var subTotal = order.OrderItems.Sum(x => x.SubTotal);
+        if (request.DiscountAmount < 0 || request.DiscountAmount > subTotal)
+        {
+            return Error.Validation("Pos.InvalidDiscount", "Số tiền giảm giá không hợp lệ.");
         }
 
         order.CalculateTotal(shippingFee: 0, discountAmount: request.DiscountAmount);
@@ -194,18 +196,26 @@ public class PosService : IPosService
         payment.Events.Add(paymentEvent);
         order.SetPayment(payment);
 
-        // 8. Lưu vào DB và kích hoạt trừ kho qua Domain Event
+        // 8. Lưu vào DB và kích hoạt trừ kho trong cùng một transaction để tránh đơn hàng "ma"
         try
         {
-            await _orderRepository.AddAsync(order);
-            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await _orderRepository.AddAsync(order, ct);
+                await _unitOfWork.SaveChangesAsync(ct);
 
-            await _mediator.Publish(new OrderConfirmedEvent(order, cashierUserId));
-            await _unitOfWork.SaveChangesAsync();
+                await _mediator.Publish(new OrderConfirmedEvent(order, cashierUserId), ct);
+                await _unitOfWork.SaveChangesAsync(ct);
+                return true;
+            });
         }
         catch (BusinessRuleException ex)
         {
             return Error.Validation("Pos.BusinessRule", ex.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Error.Conflict("Inventory.ConcurrencyConflict", "Dữ liệu tồn kho đã bị thay đổi bởi giao dịch khác. Vui lòng thử lại.");
         }
 
         var responseDto = new PosCheckoutResponseDto

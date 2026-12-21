@@ -28,6 +28,9 @@ public class PurchaseOrderServiceTests
         _mockInventoryTransactionRepo = new Mock<IRepository<InventoryTransaction, long>>();
 
         _mockUnitOfWork = new Mock<IUnitOfWork>();
+        _mockUnitOfWork
+            .Setup(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>((action, ct) => action(ct));
 
         _service = new PurchaseOrderService(
             _mockPoRepo.Object,
@@ -105,6 +108,7 @@ public class PurchaseOrderServiceTests
 
         _mockPoRepo.Verify(r => r.Update(po), Times.Once);
         _mockInventoryTransactionRepo.Verify(r => r.AddAsync(It.IsAny<InventoryTransaction>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockUnitOfWork.Verify(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
