@@ -23,7 +23,7 @@ import {
   TagOutlined,
 } from '@ant-design/icons';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { logout } from '../features/auth/authSlice';
+import { clearSessionState } from '../store/api';
 import { useLogoutMutation } from '../features/auth/authApi';
 import { setCartDrawerOpen } from '../features/cart/cartSlice';
 import { selectWishlistCount } from '../features/wishlist/wishlistSlice';
@@ -124,7 +124,7 @@ const CustomerLayoutContent: React.FC = () => {
     } catch {
       // Ignore network errors during logout
     } finally {
-      dispatch(logout());
+      clearSessionState(dispatch);
       navigate('/login');
     }
   };

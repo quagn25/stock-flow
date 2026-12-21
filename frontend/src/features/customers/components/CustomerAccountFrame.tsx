@@ -9,7 +9,7 @@ import {
   LogoutOutlined,
 } from '@ant-design/icons';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
-import { logout } from '../../auth/authSlice';
+import { clearSessionState } from '../../../store/api';
 import { useLogoutMutation } from '../../auth/authApi';
 import { STOREFRONT_COLORS, STOREFRONT_FONTS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
@@ -49,7 +49,7 @@ export const CustomerAccountFrame: React.FC<CustomerAccountFrameProps> = ({
     } catch {
       // Ignore network errors
     } finally {
-      dispatch(logout());
+      clearSessionState(dispatch);
       navigate('/login');
     }
   };

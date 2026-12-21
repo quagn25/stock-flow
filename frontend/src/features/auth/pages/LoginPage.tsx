@@ -25,13 +25,30 @@ export const LoginPage: React.FC = () => {
 
   // Điều hướng thông minh sau khi đăng nhập thành công
   const handleRedirectAfterLogin = (roles: string[]) => {
-    const locationState = location.state as { from?: string | { pathname?: string }; reason?: string } | null;
+    const locationState = location.state as { from?: string | { pathname?: string; search?: string }; reason?: string } | null;
     const fromLocation = locationState?.from;
-    const fromPath = typeof fromLocation === 'string' ? fromLocation : fromLocation?.pathname;
+    const rawFrom =
+      typeof fromLocation === 'string'
+        ? fromLocation
+        : fromLocation?.pathname
+        ? `${fromLocation.pathname}${fromLocation.search || ''}`
+        : undefined;
 
-    // Nếu người dùng trước đó bị chặn khi truy cập một route cụ thể
-    if (fromPath && !['/login', '/register', '/forgot-password', '/reset-password', '/403'].includes(fromPath)) {
-      navigate(fromPath, { replace: true });
+    const isSafeRelativePath =
+      !!rawFrom &&
+      rawFrom.startsWith('/') &&
+      !rawFrom.startsWith('//') &&
+      !rawFrom.includes('\\');
+
+    const pathnameOnly = rawFrom ? rawFrom.split('?')[0].split('#')[0] : '';
+    const isAuthOrErrorPage = ['/login', '/register', '/forgot-password', '/reset-password', '/403'].includes(pathnameOnly);
+    const isRoleAllowed =
+      (!pathnameOnly.startsWith('/admin') || roles.includes('Admin')) &&
+      (!pathnameOnly.startsWith('/staff') || roles.includes('Staff') || roles.includes('Admin'));
+
+    // Nếu người dùng trước đó bị chặn khi truy cập một route nội bộ hợp lệ và đủ quyền
+    if (isSafeRelativePath && !isAuthOrErrorPage && isRoleAllowed) {
+      navigate(rawFrom!, { replace: true });
       return;
     }
 

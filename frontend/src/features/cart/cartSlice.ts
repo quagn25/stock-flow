@@ -90,8 +90,8 @@ export const cartSlice = createSlice({
     clearCart: (state) => {
       state.items = [];
       state.appliedCoupon = null;
-      saveCartToStorage(state.items);
-      saveCouponToStorage(null);
+      localStorage.removeItem(CART_STORAGE_KEY);
+      localStorage.removeItem(COUPON_STORAGE_KEY);
     },
 
     setCartDrawerOpen: (state, action: PayloadAction<boolean>) => {

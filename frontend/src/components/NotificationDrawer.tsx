@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Drawer, Tabs, List, Button, Tag, Typography, Empty } from 'antd';
+import { Drawer, Tabs, List, Button, Tag, Typography, Empty, message } from 'antd';
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -12,6 +12,7 @@ import {
   CheckOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
+import { useTheme } from '../context/ThemeContext';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/vi';
@@ -94,6 +95,7 @@ const getNotificationTagColor = (type: NotificationType | string | number) => {
 export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, onClose }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('all');
   const [page, setPage] = useState(1);
+  const { isDark } = useTheme();
   const navigate = useNavigate();
 
   const isReadFilter = activeTab === 'unread' ? false : undefined;
@@ -110,25 +112,38 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, on
   const [markAsRead] = useMarkAsReadMutation();
   const [markAllAsRead, { isLoading: isMarkingAll }] = useMarkAllAsReadMutation();
 
+  const isSafeInternalPath = (url: string): boolean => {
+    const trimmed = url.trim();
+    return trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('\\');
+  };
+
   const handleItemClick = async (item: NotificationDto) => {
     if (!item.isRead) {
-      await markAsRead(item.id);
+      try {
+        await markAsRead(item.id).unwrap();
+      } catch {
+        message.error('Không thể đánh dấu thông báo đã đọc.');
+      }
     }
-    if (item.resourceUrl) {
+    if (item.resourceUrl && isSafeInternalPath(item.resourceUrl)) {
       navigate(item.resourceUrl);
       onClose();
     }
   };
 
   const handleMarkAllRead = async () => {
-    await markAllAsRead();
+    try {
+      await markAllAsRead().unwrap();
+    } catch {
+      message.error('Không thể đánh dấu tất cả thông báo đã đọc.');
+    }
   };
 
   return (
     <Drawer
       title="Thông báo"
       placement="right"
-      width={420}
+      styles={{ wrapper: { width: 'min(420px, 100vw)' } }}
       open={open}
       onClose={onClose}
       extra={
@@ -176,14 +191,26 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, on
         renderItem={(item) => (
           <List.Item
             key={item.id}
+            role="button"
+            tabIndex={0}
             onClick={() => handleItemClick(item)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleItemClick(item);
+              }
+            }}
             style={{
               padding: '12px 16px',
               cursor: 'pointer',
               borderRadius: 8,
               marginBottom: 8,
-              backgroundColor: item.isRead ? '#ffffff' : '#f0f7ff',
-              border: item.isRead ? '1px solid #f0f0f0' : '1px solid #d6e4ff',
+              backgroundColor: item.isRead
+                ? (isDark ? '#111827' : '#ffffff')
+                : (isDark ? '#172554' : '#f0f7ff'),
+              border: item.isRead
+                ? (isDark ? '1px solid #1f2937' : '1px solid #f0f0f0')
+                : (isDark ? '1px solid #1d4ed8' : '1px solid #d6e4ff'),
               transition: 'background-color 0.2s',
             }}
           >
@@ -201,7 +228,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, on
               }
               description={
                 <div>
-                  <div style={{ color: '#595959', fontSize: 13, marginBottom: 4 }}>
+                  <div style={{ color: isDark ? '#cbd5e1' : '#595959', fontSize: 13, marginBottom: 4 }}>
                     {item.message}
                   </div>
                   <Text type="secondary" style={{ fontSize: 11 }}>

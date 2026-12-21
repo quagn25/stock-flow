@@ -185,12 +185,16 @@ export const RegisterPage: React.FC = () => {
           name="password"
           rules={[
             { required: true, message: 'Vui lòng nhập mật khẩu!' },
-            { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
+            { min: 8, message: 'Mật khẩu phải có ít nhất 8 ký tự!' },
+            {
+              pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z\d]).+$/,
+              message: 'Mật khẩu cần gồm chữ hoa, chữ thường, số và ký tự đặc biệt!',
+            },
           ]}
           style={{ marginBottom: 16 }}
         >
           <Input.Password
-            placeholder="Tối thiểu 6 ký tự"
+            placeholder="Tối thiểu 8 ký tự (hoa, thường, số, ký tự đặc biệt)"
             prefix={<LockOutlined style={{ color: STOREFRONT_COLORS.textMuted, marginRight: 6 }} />}
             style={{
               height: 46,
