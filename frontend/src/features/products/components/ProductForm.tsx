@@ -43,6 +43,9 @@ const ProductForm: React.FC<ProductFormProps> = ({
           costPrice: editingProduct.costPrice,
           sellingPrice: editingProduct.sellingPrice,
           categoryId: editingProduct.categoryId,
+          unit: editingProduct.unit,
+          barcode: editingProduct.barcode,
+          imageUrl: editingProduct.imageUrl,
         });
       } else {
         form.resetFields();
@@ -67,6 +70,9 @@ const ProductForm: React.FC<ProductFormProps> = ({
           costPrice: values.costPrice,
           sellingPrice: values.sellingPrice,
           categoryId: values.categoryId,
+          unit: values.unit ?? editingProduct.unit,
+          barcode: values.barcode ?? editingProduct.barcode,
+          imageUrl: values.imageUrl ?? editingProduct.imageUrl,
         };
         await updateProduct({ id: editingProduct.id, data: req }).unwrap();
         message.success('Cập nhật sản phẩm thành công');
@@ -78,6 +84,9 @@ const ProductForm: React.FC<ProductFormProps> = ({
           costPrice: values.costPrice,
           sellingPrice: values.sellingPrice,
           categoryId: values.categoryId,
+          unit: values.unit,
+          barcode: values.barcode,
+          imageUrl: values.imageUrl,
         };
         await createProduct(req).unwrap();
         message.success('Tạo sản phẩm thành công');
@@ -86,14 +95,15 @@ const ProductForm: React.FC<ProductFormProps> = ({
       form.resetFields();
       onCancel();
     } catch (error) {
-      const err = error as { data?: { code?: string, message?: string } };
+      const err = error as { errorFields?: unknown; data?: { code?: string; description?: string; message?: string } };
+      if (err?.errorFields) return;
       // Check for Conflict error returned from backend
-      if (err?.data?.code === 'Conflict.Product.SkuExists') {
+      if (err?.data?.code === 'Conflict.Product.SkuExists' || err?.data?.code === 'Product.SkuExists') {
         form.setFields([{ name: 'sku', errors: ['Mã SKU này đã tồn tại'] }]);
       } else if (err?.data?.code === 'Validation.Category.Inactive') {
         form.setFields([{ name: 'categoryId', errors: ['Danh mục này đã bị khóa'] }]);
-      } else if (err?.data?.message) {
-        message.error(err.data.message);
+      } else if (err?.data?.description || err?.data?.message) {
+        message.error(err.data.description || err.data.message);
       } else {
         message.error('Có lỗi xảy ra khi lưu sản phẩm');
       }
@@ -110,7 +120,8 @@ const ProductForm: React.FC<ProductFormProps> = ({
       okText="Lưu"
       cancelText="Hủy"
       width={700}
-      destroyOnClose
+      style={{ maxWidth: '95vw' }}
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" name="productForm">
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
@@ -188,6 +199,32 @@ const ProductForm: React.FC<ProductFormProps> = ({
           </Form.Item>
         </div>
         
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 16px' }}>
+          <Form.Item
+            name="unit"
+            label="Đơn vị tính"
+            rules={[{ max: 50, message: 'Đơn vị tính tối đa 50 ký tự' }]}
+          >
+            <Input placeholder="VD: Hộp, Kg, Chai, Gói" />
+          </Form.Item>
+
+          <Form.Item
+            name="barcode"
+            label="Mã vạch (Barcode)"
+            rules={[{ max: 100, message: 'Mã vạch tối đa 100 ký tự' }]}
+          >
+            <Input placeholder="VD: 8931234567890" />
+          </Form.Item>
+        </div>
+
+        <Form.Item
+          name="imageUrl"
+          label="URL hình ảnh"
+          rules={[{ max: 500, message: 'URL hình ảnh tối đa 500 ký tự' }]}
+        >
+          <Input placeholder="https://example.com/image.jpg" />
+        </Form.Item>
+
         <Form.Item
           name="description"
           label="Mô tả"

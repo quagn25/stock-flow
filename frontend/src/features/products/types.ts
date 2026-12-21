@@ -13,6 +13,8 @@ export interface ProductDto {
   imageUrl?: string;
   unit?: string;
   barcode?: string;
+  availableQuantity?: number;
+  isInStock?: boolean;
 }
 
 export interface CreateProductRequest {
@@ -25,6 +27,8 @@ export interface CreateProductRequest {
   imageUrl?: string;
   unit?: string;
   barcode?: string;
+  availableQuantity?: number;
+  isInStock?: boolean;
 }
 
 export interface UpdateProductRequest {
@@ -37,12 +41,17 @@ export interface UpdateProductRequest {
   imageUrl?: string;
   unit?: string;
   barcode?: string;
+  availableQuantity?: number;
+  isInStock?: boolean;
 }
 
 export interface ProductListQuery {
   search?: string;
+  searchTerm?: string;
   categoryId?: number;
   isActive?: boolean;
+  pageNumber?: number;
+  pageSize?: number;
 }
 
 export interface ProductImportError {

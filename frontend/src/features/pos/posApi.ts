@@ -7,6 +7,7 @@ export const posApi = api.injectEndpoints({
       query: (data) => ({
         url: '/pos/checkout',
         method: 'POST',
+        headers: data.idempotencyKey ? { 'Idempotency-Key': data.idempotencyKey } : undefined,
         body: {
           ...data,
           // Map string payment method to backend enum representation if needed

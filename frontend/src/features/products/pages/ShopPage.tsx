@@ -28,7 +28,6 @@ import {
 } from '@ant-design/icons';
 import { useGetProductsQuery } from '../productApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
-import { useGetInventoryListQuery } from '../../inventory/inventoryApi';
 import type { ProductDto } from '../types';
 import { ProductCard } from '../../../components/storefront/ProductCard';
 import { QuickViewModal } from '../../../components/storefront/QuickViewModal';
@@ -55,25 +54,9 @@ export const ShopPage: React.FC = () => {
   // URL Query Params state sync
   const initialCategory = searchParams.get('category') ? Number(searchParams.get('category')) : null;
 
-  const { isAuthenticated } = useAppSelector((state) => state.auth);
-
   // Data queries
   const { data: categories = [] } = useGetCategoriesQuery();
   const { data: allProducts = [], isLoading: productsLoading } = useGetProductsQuery({ isActive: true });
-  const { data: inventoryData } = useGetInventoryListQuery(
-    { pageNumber: 1, pageSize: 500 },
-    { skip: !isAuthenticated }
-  );
-
-  const inventoryStockMap = useMemo(() => {
-    const map = new Map<number, number>();
-    if (inventoryData?.items) {
-      for (const item of inventoryData.items) {
-        map.set(item.productId, item.quantity);
-      }
-    }
-    return map;
-  }, [inventoryData]);
 
   const maxCatalogPrice = useMemo(() => {
     const highest = allProducts.reduce((max, p) => Math.max(max, p.sellingPrice || 0), 0);
@@ -156,9 +139,10 @@ export const ShopPage: React.FC = () => {
       if (p.sellingPrice < effectivePriceRange[0] || p.sellingPrice > effectivePriceRange[1]) {
         return false;
       }
-      // In stock only (uses real inventory quantity when authenticated)
-      if (inStockOnly && isAuthenticated && inventoryStockMap.size > 0) {
-        if ((inventoryStockMap.get(p.id) ?? 0) <= 0) {
+      // In stock only (uses public availability from ProductDto — no /api/inventory call)
+      if (inStockOnly) {
+        const isAvailable = p.isInStock ?? (p.availableQuantity ?? 0) > 0;
+        if (!isAvailable) {
           return false;
         }
       }
@@ -178,7 +162,7 @@ export const ShopPage: React.FC = () => {
           return b.id - a.id;
       }
     });
-  }, [allProducts, selectedCategory, searchParams, effectivePriceRange, inStockOnly, isAuthenticated, inventoryStockMap, sortBy]);
+  }, [allProducts, selectedCategory, searchParams, effectivePriceRange, inStockOnly, sortBy]);
 
   // Paginated items
   const paginatedProducts = useMemo(() => {
@@ -418,25 +402,19 @@ export const ShopPage: React.FC = () => {
           Tình Trạng Hàng
         </div>
 
-        {isAuthenticated ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Checkbox
-              checked={inStockOnly}
-              onChange={(e) => {
-                setInStockOnly(e.target.checked);
-                setCurrentPage(1);
-              }}
-            >
-              <span style={{ fontSize: 13.5, color: isDark ? '#cbd5e1' : '#444444', fontWeight: 500 }}>
-                Chỉ xem sản phẩm còn hàng
-              </span>
-            </Checkbox>
-          </div>
-        ) : (
-          <div style={{ fontSize: 12.5, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted, lineHeight: 1.5 }}>
-            Đăng nhập để lọc theo số lượng tồn kho thực tế.
-          </div>
-        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Checkbox
+            checked={inStockOnly}
+            onChange={(e) => {
+              setInStockOnly(e.target.checked);
+              setCurrentPage(1);
+            }}
+          >
+            <span style={{ fontSize: 13.5, color: isDark ? '#cbd5e1' : '#444444', fontWeight: 500 }}>
+              Chỉ xem sản phẩm còn hàng
+            </span>
+          </Checkbox>
+        </div>
 
         <div style={{ marginTop: 20 }}>
           <Button
@@ -624,7 +602,7 @@ export const ShopPage: React.FC = () => {
                     Giá: {formatMoney(effectivePriceRange[0])} - {formatMoney(effectivePriceRange[1])}
                   </Tag>
                 )}
-                {inStockOnly && isAuthenticated && (
+                {inStockOnly && (
                   <Tag
                     closable
                     onClose={() => setInStockOnly(false)}
@@ -754,7 +732,7 @@ export const ShopPage: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {paginatedProducts.map((p) => {
                   const isWish = wishlistIds.has(p.id);
-                  const realStock = isAuthenticated && inventoryStockMap.size > 0 ? inventoryStockMap.get(p.id) : undefined;
+                  const realStock = p.availableQuantity;
 
                   return (
                     <div

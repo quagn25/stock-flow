@@ -26,7 +26,6 @@ import {
 } from '@ant-design/icons';
 import { useGetProductByIdQuery, useGetProductsQuery } from '../productApi';
 import { useGetProductReviewsQuery, useSubmitProductReviewMutation } from '../../reviews/reviewApi';
-import { useGetInventoryDetailQuery } from '../../inventory/inventoryApi';
 import type { ProductDto } from '../types';
 import { ProductCard } from '../../../components/storefront/ProductCard';
 import { QuickViewModal } from '../../../components/storefront/QuickViewModal';
@@ -57,7 +56,6 @@ export const ProductDetailPage: React.FC = () => {
   useDocumentTitle(product ? product.name : 'Chi Tiết Sản Phẩm', product?.description);
   const { data: allProducts = [] } = useGetProductsQuery({ isActive: true });
   const { data: reviewsData, isLoading: isLoadingReviews } = useGetProductReviewsQuery(productId, { skip: !productId });
-  const { data: inventoryDetail } = useGetInventoryDetailQuery(productId, { skip: !productId || !isAuthenticated });
   const [submitReview, { isLoading: isSubmittingReview }] = useSubmitProductReviewMutation();
 
   const [quantity, setQuantity] = useState(1);
@@ -194,7 +192,7 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   const currentImage = product.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=700&q=80';
-  const availableStock = inventoryDetail?.quantity;
+  const availableStock = product?.availableQuantity;
 
   // Related products from same category
   const relatedProducts = allProducts
@@ -725,7 +723,7 @@ export const ProductDetailPage: React.FC = () => {
                                     fontSize: 13,
                                   }}
                                 >
-                                  {rev.customerName.slice(0, 2).toUpperCase()}
+                                  {(rev.customerName || 'KH').slice(0, 2).toUpperCase()}
                                 </div>
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

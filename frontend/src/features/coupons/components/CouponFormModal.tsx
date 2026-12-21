@@ -45,6 +45,8 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
               ? [dayjs(couponToEdit.startDate), dayjs(couponToEdit.endDate)]
               : couponToEdit.startDate
               ? [dayjs(couponToEdit.startDate), null]
+              : couponToEdit.endDate
+              ? [null, dayjs(couponToEdit.endDate)]
               : null,
           usageLimit: couponToEdit.usageLimit,
           isActive: couponToEdit.isActive,
@@ -101,8 +103,9 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
 
       onCancel();
     } catch (err: unknown) {
-      const errorObj = err as { data?: { detail?: string; message?: string } };
-      message.error(errorObj?.data?.detail || errorObj?.data?.message || 'Có lỗi xảy ra khi lưu mã giảm giá.');
+      if ((err as { errorFields?: unknown })?.errorFields) return;
+      const errorObj = err as { data?: { description?: string; detail?: string; message?: string } };
+      message.error(errorObj?.data?.description || errorObj?.data?.detail || errorObj?.data?.message || 'Có lỗi xảy ra khi lưu mã giảm giá.');
     }
   };
 
@@ -164,7 +167,17 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
             <Form.Item
               name="discountValue"
               label={discountType === 1 ? 'Mức giảm (%)' : 'Số tiền giảm (₫)'}
-              rules={[{ required: true, message: 'Vui lòng nhập mức giảm!' }]}
+              rules={[
+                { required: true, message: 'Vui lòng nhập mức giảm!' },
+                {
+                  validator: (_, value) => {
+                    if (discountType === 1 && value > 100) {
+                      return Promise.reject(new Error('Giảm giá theo % không được vượt quá 100%!'));
+                    }
+                    return Promise.resolve();
+                  },
+                },
+              ]}
             >
               <InputNumber<number>
                 style={{ width: '100%' }}

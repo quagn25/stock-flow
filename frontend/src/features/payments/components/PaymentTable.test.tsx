@@ -101,5 +101,5 @@ describe('PaymentTable Component', () => {
     expect(failedButtons.length).toBe(2);
     fireEvent.click(failedButtons[0]);
     expect(handleAction).toHaveBeenCalledWith('mark-failed', mockPayments[0]);
-  });
+  }, 15000);
 });

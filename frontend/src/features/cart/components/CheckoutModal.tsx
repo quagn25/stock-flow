@@ -177,7 +177,7 @@ export const CheckoutModal: React.FC = () => {
         customerAddressId: effectiveAddressId,
         paymentMethod,
         note,
-        couponCode: appliedCoupon?.code,
+        couponCode: couponBelowMin ? undefined : appliedCoupon?.code,
         items: items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,

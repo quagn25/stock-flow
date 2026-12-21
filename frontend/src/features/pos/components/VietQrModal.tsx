@@ -33,7 +33,25 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
   const accountName = settings.bankOwner;
   const bankName = settings.bankName || bankCode;
   const hasBankConfig = Boolean(bankCode && accountNo);
-  const [transferContent] = React.useState(() => `POS ${Date.now().toString().slice(-6)}`);
+  const [transferContent, setTransferContent] = React.useState(() => `POS ${Date.now().toString().slice(-6)}`);
+
+  React.useEffect(() => {
+    if (visible) {
+      setTransferContent(`POS ${Date.now().toString().slice(-6)}`);
+    }
+  }, [visible]);
+
+  React.useEffect(() => {
+    if (!visible) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && hasBankConfig && !loading) {
+        e.preventDefault();
+        onConfirm(transferContent);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [visible, hasBankConfig, loading, transferContent, onConfirm]);
 
   // Quick VietQR deep-link / standard QR payload
   const qrString = `2|99|${accountNo}|${accountName}|0|0|${amount}|${transferContent}`;
@@ -46,6 +64,7 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
       open={visible}
       onCancel={onCancel}
       width={460}
+      style={{ maxWidth: '95vw' }}
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <QrcodeOutlined style={{ color: '#10b981', fontSize: 20 }} />
@@ -62,6 +81,7 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
           icon={<CheckCircleOutlined />}
           style={{ background: '#10b981', borderColor: '#10b981' }}
           loading={loading}
+          disabled={!hasBankConfig || loading}
           onClick={() => onConfirm(transferContent)}
         >
           Xác nhận đã nhận đủ tiền (Enter)
@@ -70,7 +90,7 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
       styles={{ body: { textAlign: 'center', padding: '12px 16px' } }}
     >
       <Alert
-        message={hasBankConfig ? 'Quét mã QR bằng App Ngân hàng bất kỳ' : 'Chưa cấu hình tài khoản ngân hàng'}
+        title={hasBankConfig ? 'Quét mã QR bằng App Ngân hàng bất kỳ' : 'Chưa cấu hình tài khoản ngân hàng'}
         description={
           hasBankConfig
             ? customerName

@@ -1,5 +1,6 @@
 import { api } from '../../store/api';
 import type { CreateOrderRequest, OrderDto, OrderListQuery, PagedList, UpdateShippingDetailsRequest } from './types';
+import { toPaymentMethodCode } from './orderEnums';
 
 export const orderApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -77,9 +78,12 @@ export const orderApi = api.injectEndpoints({
       query: (data) => ({
         url: '/orders',
         method: 'POST',
-        body: data,
+        body: {
+          ...data,
+          paymentMethod: toPaymentMethodCode(data.paymentMethod),
+        },
       }),
-      invalidatesTags: ['Order'],
+      invalidatesTags: ['Order', 'Inventory', 'Coupon'],
     }),
     getMyOrders: builder.query<PagedList<OrderDto>, OrderListQuery>({
       query: (params) => ({

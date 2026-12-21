@@ -211,18 +211,31 @@ export const PosPage: React.FC = () => {
   };
 
   // Execute checkout
+  const isSubmittingRef = useRef(false);
   const handlePerformCheckout = async (transactionCode?: string) => {
+    if (isSubmittingRef.current || isCheckingOut) {
+      return;
+    }
+
     if (cart.length === 0) {
       message.error('Vui lòng chọn ít nhất 1 sản phẩm vào đơn!');
       return;
     }
 
-    if (paymentMethod === 'Cash' && customerPaidAmount < totalAmount) {
-      message.error(`Số tiền khách đưa không đủ (còn thiếu ${(totalAmount - customerPaidAmount).toLocaleString('vi-VN')} đ)!`);
+    const effectiveDiscount = Math.min(Math.max(0, discountAmount), subTotal);
+    const effectiveTotal = Math.max(0, subTotal - effectiveDiscount);
+
+    if (paymentMethod === 'Cash' && customerPaidAmount < effectiveTotal) {
+      message.error(`Số tiền khách đưa không đủ (còn thiếu ${(effectiveTotal - customerPaidAmount).toLocaleString('vi-VN')} đ)!`);
       return;
     }
 
+    isSubmittingRef.current = true;
     try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `pos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const payload = {
         customerName: customerName.trim() || 'Khách lẻ',
         customerPhone: customerPhone.trim() || undefined,
@@ -232,9 +245,10 @@ export const PosPage: React.FC = () => {
           unitPrice: i.unitPrice,
         })),
         paymentMethod,
-        customerPaidAmount: paymentMethod === 'Cash' ? customerPaidAmount : totalAmount,
-        discountAmount,
+        customerPaidAmount: paymentMethod === 'Cash' ? customerPaidAmount : effectiveTotal,
+        discountAmount: effectiveDiscount,
         transactionCode,
+        idempotencyKey,
       };
 
       const result = await checkoutMutation(payload).unwrap();
@@ -246,6 +260,8 @@ export const PosPage: React.FC = () => {
     } catch (err: unknown) {
       const error = err as { data?: { description?: string; message?: string } };
       message.error(error?.data?.description || error?.data?.message || 'Lỗi khi thanh toán đơn POS!');
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -275,6 +291,9 @@ export const PosPage: React.FC = () => {
         barcodeInputRef.current?.focus();
       } else if (e.key === 'F8') {
         e.preventDefault();
+        if (cart.length === 0 || isQrModalVisible || isReceiptModalVisible || isCheckingOut || isSubmittingRef.current) {
+          return;
+        }
         if (paymentMethod === 'BankTransfer') {
           setIsQrModalVisible(true);
         } else {
@@ -290,7 +309,7 @@ export const PosPage: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [paymentMethod, lastCompletedOrder]);
+  }, [paymentMethod, lastCompletedOrder, cart.length, isQrModalVisible, isReceiptModalVisible, isCheckingOut]);
 
   const surfaceBg = isDark ? '#111827' : '#ffffff';
   const subtleBg = isDark ? '#090d16' : '#f8fafc';
@@ -829,11 +848,13 @@ export const PosPage: React.FC = () => {
       </div>
 
       {/* 3. Modals */}
-      <ReceiptPrintModal
-        visible={isReceiptModalVisible}
-        order={lastCompletedOrder}
-        onClose={() => setIsReceiptModalVisible(false)}
-      />
+      {isReceiptModalVisible && (
+        <ReceiptPrintModal
+          visible={isReceiptModalVisible}
+          order={lastCompletedOrder}
+          onClose={() => setIsReceiptModalVisible(false)}
+        />
+      )}
 
       <VietQrModal
         visible={isQrModalVisible}

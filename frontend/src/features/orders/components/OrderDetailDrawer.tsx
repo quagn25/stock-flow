@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Drawer, Descriptions, Divider, Spin, Button, Tag, Grid } from 'antd';
 import { PrinterOutlined, CarOutlined, EditOutlined } from '@ant-design/icons';
 import WarehouseDocumentPrintModal from '../../../components/common/WarehouseDocumentPrintModal';
@@ -23,9 +23,22 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
   const [showLabelModal, setShowLabelModal] = useState<boolean>(false);
   const [showShippingUpdateModal, setShowShippingUpdateModal] = useState<boolean>(false);
 
+  useEffect(() => {
+    setShowPrintModal(false);
+    setShowLabelModal(false);
+    setShowShippingUpdateModal(false);
+  }, [orderId]);
+
   const { data: order, isLoading, isError } = useGetAdminOrderByIdQuery(orderId as number, {
     skip: !orderId,
   });
+
+  const normalizedStatus = String(order?.status ?? '').toLowerCase();
+  const isTerminalOrder =
+    normalizedStatus === 'completed' ||
+    normalizedStatus === 'cancelled' ||
+    normalizedStatus === '5' ||
+    normalizedStatus === '6';
 
   return (
     <Drawer
@@ -54,12 +67,14 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
             <Button
               icon={<CarOutlined />}
               onClick={() => setShowLabelModal(true)}
-              style={{ fontWeight: 600, color: '#2563eb', borderColor: '#93c5fd' }}
+              disabled={isTerminalOrder}
+              style={{ fontWeight: 600, color: isTerminalOrder ? undefined : '#2563eb', borderColor: isTerminalOrder ? undefined : '#93c5fd' }}
             >
               In Tem Bưu Kiện A6
             </Button>
             <Button
               icon={<EditOutlined />}
+              disabled={isTerminalOrder}
               onClick={() => setShowShippingUpdateModal(true)}
             >
               Gán Mã Vận Đơn
@@ -84,6 +99,7 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
                   size="small"
                   type="link"
                   icon={<EditOutlined />}
+                  disabled={isTerminalOrder}
                   onClick={() => setShowShippingUpdateModal(true)}
                 >
                   Chỉnh sửa
@@ -189,11 +205,13 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
           )}
 
           {/* Shipping Parcel Label Modal */}
-          <ShippingLabelPrintModal
-            visible={showLabelModal}
-            order={order}
-            onClose={() => setShowLabelModal(false)}
-          />
+          {showLabelModal && (
+            <ShippingLabelPrintModal
+              visible={showLabelModal}
+              order={order}
+              onClose={() => setShowLabelModal(false)}
+            />
+          )}
 
           {/* Shipping Details Update Modal */}
           <ShippingUpdateModal

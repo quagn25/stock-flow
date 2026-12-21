@@ -19,7 +19,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
   const printContentRef = useRef<HTMLDivElement>(null);
   const storeSettings = useMemo(() => getStoreSettings(), []);
 
-  if (!order) return null;
+  if (!visible || !order) return null;
 
   const handlePrint = () => {
     window.print();
@@ -38,7 +38,9 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
     <Modal
       open={visible}
       onCancel={onClose}
+      destroyOnHidden
       width={paperSize === 'k80' ? 440 : 680}
+      style={{ maxWidth: '95vw' }}
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <CheckCircleOutlined style={{ color: '#10b981', fontSize: 20 }} />
@@ -56,7 +58,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
           style={{ background: '#10b981', borderColor: '#10b981' }}
           onClick={handlePrint}
         >
-          In hóa đơn ngay (F9)
+          In hóa đơn ngay
         </Button>,
       ]}
       styles={{ body: { maxHeight: '75vh', overflowY: 'auto', padding: '16px 20px' } }}
@@ -187,31 +189,40 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
         </div>
       </div>
 
-      {/* Global CSS media print isolation for thermal printing */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
+      {/* Global CSS media print isolation — only mounted while modal is open */}
+      {visible && (
+        <style>{`
+          @media print {
+            body * {
+              visibility: hidden !important;
+            }
+            #thermal-receipt, #thermal-receipt * {
+              visibility: visible !important;
+            }
+            #thermal-receipt {
+              position: fixed !important;
+              left: 0 !important;
+              top: 0 !important;
+              width: ${paperSize === 'k80' ? '80mm' : '100%'} !important;
+              max-height: none !important;
+              overflow: visible !important;
+              background: #ffffff !important;
+              color: #000000 !important;
+              border: none !important;
+              box-shadow: none !important;
+              padding: 8px !important;
+              margin: 0 !important;
+            }
+            .ant-modal-close, .ant-modal-footer, .ant-modal-header {
+              display: none !important;
+            }
+            @page {
+              size: ${paperSize === 'k80' ? '80mm auto' : 'A5 portrait'};
+              margin: 0;
+            }
           }
-          #thermal-receipt, #thermal-receipt * {
-            visibility: visible !important;
-          }
-          #thermal-receipt {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: ${paperSize === 'k80' ? '80mm' : '100%'} !important;
-            border: none !important;
-            box-shadow: none !important;
-            padding: 8px !important;
-            margin: 0 !important;
-          }
-          @page {
-            size: ${paperSize === 'k80' ? '80mm auto' : 'A5 portrait'};
-            margin: 0;
-          }
-        }
-      `}</style>
+        `}</style>
+      )}
     </Modal>
   );
 };

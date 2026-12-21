@@ -107,6 +107,7 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
       open={visible}
       onCancel={handleModalClose}
       width={720}
+      style={{ maxWidth: '95vw' }}
       footer={[
         <Button key="close" onClick={handleModalClose}>
           Đóng
@@ -228,9 +229,10 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
                 <Table
                   dataSource={importResult.errors}
                   columns={errorColumns}
-                  rowKey="rowNumber"
+                  rowKey={(r, idx) => `${r.rowNumber}-${r.sku}-${idx}`}
                   pagination={{ pageSize: 5 }}
                   size="small"
+                  scroll={{ x: 'max-content' }}
                 />
               </div>
             )}

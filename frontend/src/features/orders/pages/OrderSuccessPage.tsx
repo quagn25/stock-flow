@@ -26,6 +26,7 @@ import { useGetMyOrderByIdQuery } from '../orderApi';
 import { useGetStoreSettingsQuery } from '../../settings/storeSettingsApi';
 import { getStoreSettings } from '../../settings/storeSettings';
 import { buildVietQrImageUrl } from '../../settings/vietqrBanks';
+import { normalizePaymentMethod, normalizePaymentStatus, getPaymentMethodLabel } from '../orderEnums';
 import type { OrderDto } from '../types';
 import { STOREFRONT_COLORS, STOREFRONT_FONTS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
@@ -43,9 +44,11 @@ export const OrderSuccessPage: React.FC = () => {
   const isMobile = screens.md === false;
 
   const passedOrder = location.state?.order as OrderDto | undefined;
+  const parsedOrderId = Number(orderId);
+  const isValidOrderId = Number.isInteger(parsedOrderId) && parsedOrderId > 0;
 
-  const { data: fetchedOrder, isLoading } = useGetMyOrderByIdQuery(Number(orderId), {
-    skip: !orderId || !!passedOrder,
+  const { data: fetchedOrder, isLoading } = useGetMyOrderByIdQuery(parsedOrderId, {
+    skip: !isValidOrderId || !!passedOrder,
   });
   const { data: remoteSettings } = useGetStoreSettingsQuery();
   const storeSettings = remoteSettings || getStoreSettings();
@@ -97,7 +100,10 @@ export const OrderSuccessPage: React.FC = () => {
     );
   }
 
-  const isBankTransfer = order.payment?.method === 'BankTransfer' || order.payment?.method === 'VNPay' || order.payment?.method === 'MoMo';
+  const normalizedMethod = normalizePaymentMethod(order.payment?.method);
+  const normalizedPayStatus = normalizePaymentStatus(order.payment?.status);
+  const isBankTransfer = normalizedMethod === 'BankTransfer' || normalizedMethod === 'VNPay' || normalizedMethod === 'MoMo';
+  const showVietQr = isBankTransfer && normalizedPayStatus !== 'Paid' && normalizedPayStatus !== 'Refunded';
   const orderCode = order.orderCode || `#SF-${order.id}`;
 
   // VietQR Napas247 URL theo cấu hình Admin
@@ -337,14 +343,14 @@ export const OrderSuccessPage: React.FC = () => {
                 </Descriptions.Item>
                 <Descriptions.Item label={<span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Hình thức thanh toán</span>}>
                   <Tag color={isBankTransfer ? 'blue' : 'green'} style={{ fontWeight: 600 }}>
-                    {order.payment?.method || 'Thanh toán tiền mặt khi nhận hàng (COD)'}
+                    {getPaymentMethodLabel(order.payment?.method)}
                   </Tag>
                 </Descriptions.Item>
               </Descriptions>
             </div>
 
             {/* VietQR Bank Transfer Card */}
-            {isBankTransfer && (
+            {showVietQr && (
               <div
                 style={{
                   backgroundColor: isDark ? '#1e293b' : '#ffffff',
@@ -449,6 +455,7 @@ export const OrderSuccessPage: React.FC = () => {
               rowKey={(r: OrderSuccessItem) => r.id || r.productId}
               pagination={false}
               size="small"
+              scroll={{ x: 'max-content' }}
               style={{ marginBottom: 20 }}
             />
 
