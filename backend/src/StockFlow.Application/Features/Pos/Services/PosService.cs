@@ -46,8 +46,14 @@ public class PosService : IPosService
             var existingOrder = await _orderRepository.FirstOrDefaultAsync(o => o.IdempotencyKey == normalizedKey);
             if (existingOrder != null)
             {
-                return BuildExistingOrderResponse(existingOrder, cashierName);
+                var detailedOrder = await _orderRepository.GetByIdWithDetailsAsync(existingOrder.Id) ?? existingOrder;
+                return BuildExistingOrderResponse(detailedOrder, cashierName);
             }
+        }
+
+        if (request.PaymentMethod != PaymentMethod.Cash && request.PaymentMethod != PaymentMethod.BankTransfer)
+        {
+            return Error.Validation("Pos.InvalidPaymentMethod", "POS chỉ hỗ trợ thanh toán Tiền mặt hoặc Chuyển khoản QR.");
         }
 
         if (request.Items == null || request.Items.Count == 0)
@@ -55,21 +61,25 @@ public class PosService : IPosService
             return Error.Validation("Pos.EmptyItems", "Đơn hàng tại quầy phải có ít nhất 1 sản phẩm.");
         }
 
-        // 1. Gộp các sản phẩm trùng lặp trong giỏ
-        var groupedItems = request.Items
+        // 1. Gộp các sản phẩm trùng lặp trong giỏ và chống overflow
+        var groupedLongItems = request.Items
             .GroupBy(i => i.ProductId)
             .Select(g => new
             {
                 ProductId = g.Key,
-                Quantity = g.Sum(x => x.Quantity),
+                Quantity = g.Sum(x => (long)x.Quantity),
                 UnitPrice = g.First().UnitPrice
             })
             .ToList();
 
-        if (groupedItems.Any(x => x.Quantity <= 0 || x.ProductId <= 0))
+        if (groupedLongItems.Any(x => x.Quantity <= 0 || x.Quantity > int.MaxValue || x.ProductId <= 0))
         {
             return Error.Validation("Pos.InvalidItems", "Sản phẩm hoặc số lượng không hợp lệ.");
         }
+
+        var groupedItems = groupedLongItems
+            .Select(x => new { x.ProductId, Quantity = (int)x.Quantity, x.UnitPrice })
+            .ToList();
 
         // 2. Tải và kiểm tra sản phẩm & tồn kho
         var productIds = groupedItems.Select(x => x.ProductId).ToList();
@@ -175,8 +185,12 @@ public class PosService : IPosService
                 return Error.Validation("Pos.InsufficientPaidAmount", $"Số tiền khách đưa ({paidAmount:N0} đ) không đủ để thanh toán ({totalAmount:N0} đ).");
             }
         }
-        else // Chuyển khoản QR hoặc phương thức khác
+        else // Chuyển khoản QR tại quầy
         {
+            if (paidAmount > 0 && paidAmount < totalAmount)
+            {
+                return Error.Validation("Pos.InsufficientPaidAmount", $"Số tiền chuyển khoản ({paidAmount:N0} đ) không đủ để thanh toán ({totalAmount:N0} đ).");
+            }
             if (paidAmount <= 0)
             {
                 paidAmount = totalAmount;
@@ -189,27 +203,38 @@ public class PosService : IPosService
         order.Confirm();
         order.CompletePosOrder();
 
-        // 7. Tạo bản ghi thanh toán
-        var payment = new Payment(0, request.PaymentMethod, totalAmount);
-        var txCode = request.PaymentMethod == PaymentMethod.Cash
-            ? $"CASH-{order.OrderCode}"
-            : (!string.IsNullOrWhiteSpace(request.TransactionCode) ? request.TransactionCode : $"QR-{order.OrderCode}");
+        // 7. Tạo bản ghi thanh toán (bỏ qua Payment(0) khi đơn giảm 100%)
+        string txCode;
+        string paymentStatusText;
+        if (totalAmount > 0)
+        {
+            var payment = new Payment(0, request.PaymentMethod, totalAmount);
+            txCode = request.PaymentMethod == PaymentMethod.Cash
+                ? $"CASH-{order.OrderCode}"
+                : (!string.IsNullOrWhiteSpace(request.TransactionCode) ? request.TransactionCode : $"QR-{order.OrderCode}");
 
-        payment.MarkAsPaid(txCode, DateTime.UtcNow);
+            payment.MarkAsPaid(txCode, DateTime.UtcNow);
 
-        var paymentEvent = new PaymentEvent(
-            paymentId: 0,
-            eventType: PaymentEventType.Paid,
-            previousStatus: PaymentStatus.Pending,
-            newStatus: PaymentStatus.Paid,
-            amount: totalAmount,
-            provider: request.PaymentMethod.ToString(),
-            referenceCode: txCode,
-            performedByUserId: cashierUserId,
-            occurredAt: DateTime.UtcNow
-        );
-        payment.Events.Add(paymentEvent);
-        order.SetPayment(payment);
+            var paymentEvent = new PaymentEvent(
+                paymentId: 0,
+                eventType: PaymentEventType.Paid,
+                previousStatus: PaymentStatus.Pending,
+                newStatus: PaymentStatus.Paid,
+                amount: totalAmount,
+                provider: request.PaymentMethod.ToString(),
+                referenceCode: txCode,
+                performedByUserId: cashierUserId,
+                occurredAt: DateTime.UtcNow
+            );
+            payment.Events.Add(paymentEvent);
+            order.SetPayment(payment);
+            paymentStatusText = payment.Status.ToString();
+        }
+        else
+        {
+            txCode = $"FREE-{order.OrderCode}";
+            paymentStatusText = PaymentStatus.Paid.ToString();
+        }
 
         // 8. Lưu vào DB và kích hoạt trừ kho trong cùng một transaction để tránh đơn hàng "ma"
         try
@@ -219,7 +244,7 @@ public class PosService : IPosService
                 await _orderRepository.AddAsync(order, ct);
                 await _unitOfWork.SaveChangesAsync(ct);
 
-                await _mediator.Publish(new OrderConfirmedEvent(order, cashierUserId), ct);
+                await _mediator.Publish(new OrderConfirmedEvent(order, cashierUserId, isFromReservation: false), ct);
                 await _unitOfWork.SaveChangesAsync(ct);
                 return true;
             });
@@ -247,7 +272,7 @@ public class PosService : IPosService
             CustomerPaidAmount = paidAmount,
             ChangeAmount = changeAmount,
             PaymentMethod = request.PaymentMethod.ToString(),
-            PaymentStatus = payment.Status.ToString(),
+            PaymentStatus = paymentStatusText,
             TransactionCode = txCode,
             Note = request.Note,
             Items = responseItems

@@ -73,10 +73,22 @@ namespace StockFlow.Application.Features.Orders.Services
                 fullAddress
             );
 
-            // Gộp các item trùng ProductId
-            var groupedRequestItems = request.Items
+            if (!string.IsNullOrWhiteSpace(request.Note))
+            {
+                order.UpdateShippingDetails(null, null, null, request.Note.Trim());
+            }
+
+            // Gộp các item trùng ProductId và chống overflow số lượng
+            var groupedLongItems = request.Items
                 .GroupBy(i => i.ProductId)
-                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(i => i.Quantity) })
+                .Select(g => new { ProductId = g.Key, Quantity = g.Sum(i => (long)i.Quantity) })
+                .ToList();
+
+            if (groupedLongItems.Any(x => x.Quantity <= 0 || x.Quantity > int.MaxValue))
+                return Error.Validation("Order.InvalidQuantity", "Số lượng sản phẩm không hợp lệ.");
+
+            var groupedRequestItems = groupedLongItems
+                .Select(x => new { x.ProductId, Quantity = (int)x.Quantity })
                 .ToList();
 
             var productIds = groupedRequestItems.Select(x => x.ProductId).ToList();
@@ -124,20 +136,23 @@ namespace StockFlow.Application.Features.Orders.Services
 
             order.CalculateTotal(shippingFee: 0, discountAmount: discountAmount, couponCode: appliedCouponCode);
 
-            var paymentToAdd = new Payment(0, request.PaymentMethod, order.TotalAmount);
-            var initialPaymentEvent = new PaymentEvent(
-                paymentId: 0,
-                eventType: PaymentEventType.Created,
-                previousStatus: null,
-                newStatus: PaymentStatus.Pending,
-                amount: order.TotalAmount,
-                provider: request.PaymentMethod.ToString(),
-                referenceCode: order.OrderCode,
-                performedByUserId: userId,
-                occurredAt: DateTime.UtcNow
-            );
-            paymentToAdd.Events.Add(initialPaymentEvent);
-            order.SetPayment(paymentToAdd);
+            if (order.TotalAmount > 0)
+            {
+                var paymentToAdd = new Payment(0, request.PaymentMethod, order.TotalAmount);
+                var initialPaymentEvent = new PaymentEvent(
+                    paymentId: 0,
+                    eventType: PaymentEventType.Created,
+                    previousStatus: null,
+                    newStatus: PaymentStatus.Pending,
+                    amount: order.TotalAmount,
+                    provider: request.PaymentMethod.ToString(),
+                    referenceCode: order.OrderCode,
+                    performedByUserId: userId,
+                    occurredAt: DateTime.UtcNow
+                );
+                paymentToAdd.Events.Add(initialPaymentEvent);
+                order.SetPayment(paymentToAdd);
+            }
 
             await _orderRepository.AddAsync(order);
             await _unitOfWork.SaveChangesAsync(); // Lưu 1 lần duy nhất
@@ -191,23 +206,26 @@ namespace StockFlow.Application.Features.Orders.Services
             if (order.Status != OrderStatus.Pending)
                 return Error.Validation("Order.CannotCancel", "Chỉ có thể tự hủy đơn khi đang ở trạng thái Chờ xác nhận.");
 
-            order.Cancel();
-
-            if (!string.IsNullOrWhiteSpace(order.CouponCode) && _couponRepository != null)
+            return await _unitOfWork.ExecuteInTransactionAsync<Result<OrderDto>>(async ct =>
             {
-                var coupon = await _couponRepository.FirstOrDefaultAsync(c => c.Code == order.CouponCode);
-                if (coupon != null)
+                order.Cancel();
+
+                if (!string.IsNullOrWhiteSpace(order.CouponCode) && _couponRepository != null)
                 {
-                    coupon.DecrementUsage();
-                    _couponRepository.Update(coupon);
+                    var coupon = await _couponRepository.FirstOrDefaultAsync(c => c.Code == order.CouponCode, ct);
+                    if (coupon != null)
+                    {
+                        coupon.DecrementUsage();
+                        _couponRepository.Update(coupon);
+                    }
                 }
-            }
 
-            await _mediator.Publish(new OrderCancelledEvent(order, userId));
-            _orderRepository.Update(order);
-            await _unitOfWork.SaveChangesAsync();
+                await _mediator.Publish(new OrderCancelledEvent(order, userId), ct);
+                _orderRepository.Update(order);
+                await _unitOfWork.SaveChangesAsync(ct);
 
-            return _mapper.Map<OrderDto>(order);
+                return _mapper.Map<OrderDto>(order);
+            });
         }
 
         public async Task<Result<PagedList<OrderDto>>> GetAllOrdersAsync(OrderListQuery query)
@@ -241,49 +259,52 @@ namespace StockFlow.Application.Features.Orders.Services
 
             try
             {
-                var currentStatus = order.Status;
-
-                switch (newStatus)
+                return await _unitOfWork.ExecuteInTransactionAsync<Result<OrderDto>>(async ct =>
                 {
-                    case OrderStatus.Confirmed:
-                        order.Confirm();
-                        await _mediator.Publish(new OrderConfirmedEvent(order, currentUserId));
-                        break;
-                    case OrderStatus.Processing:
-                        order.StartProcessing();
-                        break;
-                    case OrderStatus.Shipped:
-                        order.Ship();
-                        await _mediator.Publish(new OrderShippedEvent(order, currentUserId));
-                        break;
-                    case OrderStatus.Completed:
-                        order.Complete();
-                        await _mediator.Publish(new OrderCompletedEvent(order, currentUserId));
-                        break;
-                    case OrderStatus.Cancelled:
-                        order.Cancel();
-                        if (!string.IsNullOrWhiteSpace(order.CouponCode) && _couponRepository != null)
-                        {
-                            var coupon = await _couponRepository.FirstOrDefaultAsync(c => c.Code == order.CouponCode);
-                            if (coupon != null)
-                            {
-                                coupon.DecrementUsage();
-                                _couponRepository.Update(coupon);
-                            }
-                        }
-                        if (currentStatus == OrderStatus.Pending || currentStatus == OrderStatus.Confirmed || currentStatus == OrderStatus.Processing || currentStatus == OrderStatus.Shipped)
-                        {
-                            await _mediator.Publish(new OrderCancelledEvent(order, currentUserId));
-                        }
-                        break;
-                    default:
-                        return Error.Validation("Order.InvalidStatus", "Trạng thái không hợp lệ.");
-                }
+                    var currentStatus = order.Status;
 
-                _orderRepository.Update(order);
-                await _unitOfWork.SaveChangesAsync();
-                
-                return _mapper.Map<OrderDto>(order);
+                    switch (newStatus)
+                    {
+                        case OrderStatus.Confirmed:
+                            order.Confirm();
+                            await _mediator.Publish(new OrderConfirmedEvent(order, currentUserId), ct);
+                            break;
+                        case OrderStatus.Processing:
+                            order.StartProcessing();
+                            break;
+                        case OrderStatus.Shipped:
+                            order.Ship();
+                            await _mediator.Publish(new OrderShippedEvent(order, currentUserId), ct);
+                            break;
+                        case OrderStatus.Completed:
+                            order.Complete();
+                            await _mediator.Publish(new OrderCompletedEvent(order, currentUserId), ct);
+                            break;
+                        case OrderStatus.Cancelled:
+                            order.Cancel();
+                            if (!string.IsNullOrWhiteSpace(order.CouponCode) && _couponRepository != null)
+                            {
+                                var coupon = await _couponRepository.FirstOrDefaultAsync(c => c.Code == order.CouponCode, ct);
+                                if (coupon != null)
+                                {
+                                    coupon.DecrementUsage();
+                                    _couponRepository.Update(coupon);
+                                }
+                            }
+                            if (currentStatus == OrderStatus.Pending || currentStatus == OrderStatus.Confirmed || currentStatus == OrderStatus.Processing || currentStatus == OrderStatus.Shipped)
+                            {
+                                await _mediator.Publish(new OrderCancelledEvent(order, currentUserId), ct);
+                            }
+                            break;
+                        default:
+                            return Error.Validation("Order.InvalidStatus", "Trạng thái không hợp lệ.");
+                    }
+
+                    _orderRepository.Update(order);
+                    await _unitOfWork.SaveChangesAsync(ct);
+
+                    return _mapper.Map<OrderDto>(order);
+                });
             }
             catch (InvalidOperationException ex)
             {

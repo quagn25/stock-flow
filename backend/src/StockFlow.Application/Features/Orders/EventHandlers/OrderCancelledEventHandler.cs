@@ -12,13 +12,16 @@ public class OrderCancelledEventHandler : INotificationHandler<OrderCancelledEve
 {
     private readonly IRepository<DomainInventory, int> _inventoryRepository;
     private readonly IRepository<InventoryTransaction, long> _inventoryTransactionRepository;
+    private readonly IRepository<InventoryBatch, long>? _batchRepository;
 
     public OrderCancelledEventHandler(
         IRepository<DomainInventory, int> inventoryRepository,
-        IRepository<InventoryTransaction, long> inventoryTransactionRepository)
+        IRepository<InventoryTransaction, long> inventoryTransactionRepository,
+        IRepository<InventoryBatch, long>? batchRepository = null)
     {
         _inventoryRepository = inventoryRepository;
         _inventoryTransactionRepository = inventoryTransactionRepository;
+        _batchRepository = batchRepository;
     }
 
     public async Task Handle(OrderCancelledEvent notification, CancellationToken cancellationToken)
@@ -64,7 +67,43 @@ public class OrderCancelledEventHandler : INotificationHandler<OrderCancelledEve
             if (alreadyRestocked)
                 continue;
 
+            var runningQty = inventory.Quantity;
             inventory.AddStock(item.TotalQuantity);
+
+            if (_batchRepository != null)
+            {
+                var saleTxs = await _inventoryTransactionRepository.GetListAsync(
+                    t => t.OrderId == order.Id && t.ProductId == item.ProductId && t.Type == TransactionType.Sale && t.InventoryBatchId != null,
+                    cancellationToken);
+
+                if (saleTxs.Count > 0)
+                {
+                    foreach (var saleTx in saleTxs)
+                    {
+                        var restoreQty = Math.Abs(saleTx.QuantityChange);
+                        var batch = await _batchRepository.GetByIdAsync(saleTx.InventoryBatchId!.Value, cancellationToken);
+                        if (batch != null && (batch.Status == BatchStatus.Active || batch.Status == BatchStatus.Depleted))
+                        {
+                            batch.AddQuantity(restoreQty);
+                            _batchRepository.Update(batch);
+                        }
+
+                        runningQty += restoreQty;
+                        var batchRestockTx = new InventoryTransaction(
+                            productId: item.ProductId,
+                            type: TransactionType.OrderCancellationRestock,
+                            quantityChange: restoreQty,
+                            quantityAfter: runningQty,
+                            createdByUserId: currentUserId,
+                            orderId: order.Id,
+                            note: $"Hoàn tồn do hủy đơn {order.OrderCode}",
+                            inventoryBatchId: saleTx.InventoryBatchId
+                        );
+                        await _inventoryTransactionRepository.AddAsync(batchRestockTx, cancellationToken);
+                    }
+                    continue;
+                }
+            }
 
             var transaction = new InventoryTransaction(
                 productId: item.ProductId,

@@ -9,6 +9,6 @@ public class PaymentWebhookPayload
 
 public class PaymentGatewayOptions
 {
-    public string VnPayHashSecret { get; set; } = "TEST_VNPAY_SECRET_KEY";
-    public string MoMoSecretKey { get; set; } = "TEST_MOMO_SECRET_KEY";
+    public string VnPayHashSecret { get; set; } = string.Empty;
+    public string MoMoSecretKey { get; set; } = string.Empty;
 }

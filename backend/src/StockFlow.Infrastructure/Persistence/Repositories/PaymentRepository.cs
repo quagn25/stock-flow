@@ -86,7 +86,10 @@ public class PaymentRepository : Repository<Payment, long>, IPaymentRepository
 
         if (query.ToDate.HasValue)
         {
-            q = q.Where(x => x.CreatedAt <= query.ToDate.Value);
+            var upper = query.ToDate.Value.TimeOfDay == TimeSpan.Zero ? query.ToDate.Value.Date.AddDays(1) : query.ToDate.Value;
+            q = query.ToDate.Value.TimeOfDay == TimeSpan.Zero
+                ? q.Where(x => x.CreatedAt < upper)
+                : q.Where(x => x.CreatedAt <= upper);
         }
 
         var isDesc = string.Equals(query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);

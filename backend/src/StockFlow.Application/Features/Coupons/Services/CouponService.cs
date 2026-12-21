@@ -124,6 +124,15 @@ public class CouponService : ICouponService
         if (request.StartDate.HasValue && request.EndDate.HasValue && request.StartDate.Value > request.EndDate.Value)
             return Error.Validation("Coupon.InvalidDates", "Ngày bắt đầu không được lớn hơn ngày kết thúc.");
 
+        if (request.MaxDiscountAmount.HasValue && request.MaxDiscountAmount.Value <= 0)
+            return Error.Validation("Coupon.InvalidMaxDiscount", "Mức giảm tối đa phải lớn hơn 0.");
+
+        if (request.MinOrderAmount.HasValue && request.MinOrderAmount.Value < 0)
+            return Error.Validation("Coupon.InvalidMinOrder", "Giá trị đơn tối thiểu không được âm.");
+
+        if (request.UsageLimit.HasValue && request.UsageLimit.Value <= 0)
+            return Error.Validation("Coupon.InvalidUsageLimit", "Giới hạn lượt sử dụng phải lớn hơn 0.");
+
         var coupon = new Coupon(
             cleanCode,
             request.DiscountType,
@@ -149,6 +158,9 @@ public class CouponService : ICouponService
         if (coupon == null)
             return Error.NotFound("Coupon.NotFound", $"Không tìm thấy mã giảm giá với ID = {id}.");
 
+        if (string.IsNullOrWhiteSpace(request.Code))
+            return Error.Validation("Coupon.CodeRequired", "Mã giảm giá không được để trống.");
+
         var cleanCode = request.Code.Trim().ToUpperInvariant();
         if (coupon.Code != cleanCode)
         {
@@ -165,6 +177,15 @@ public class CouponService : ICouponService
 
         if (request.StartDate.HasValue && request.EndDate.HasValue && request.StartDate.Value > request.EndDate.Value)
             return Error.Validation("Coupon.InvalidDates", "Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+
+        if (request.MaxDiscountAmount.HasValue && request.MaxDiscountAmount.Value <= 0)
+            return Error.Validation("Coupon.InvalidMaxDiscount", "Mức giảm tối đa phải lớn hơn 0.");
+
+        if (request.MinOrderAmount.HasValue && request.MinOrderAmount.Value < 0)
+            return Error.Validation("Coupon.InvalidMinOrder", "Giá trị đơn tối thiểu không được âm.");
+
+        if (request.UsageLimit.HasValue && request.UsageLimit.Value <= 0)
+            return Error.Validation("Coupon.InvalidUsageLimit", "Giới hạn lượt sử dụng phải lớn hơn 0.");
 
         coupon.Update(
             cleanCode,

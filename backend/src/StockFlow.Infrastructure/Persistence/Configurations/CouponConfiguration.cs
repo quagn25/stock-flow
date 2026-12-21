@@ -41,6 +41,7 @@ public class CouponConfiguration : IEntityTypeConfiguration<Coupon>
 
         builder.Property(c => c.TimesUsed)
             .IsRequired()
+            .IsConcurrencyToken()
             .HasDefaultValue(0);
     }
 }

@@ -51,6 +51,11 @@ public class PosController : ControllerBase
             return NotFound(result.Error);
         }
 
+        if (result.Error.Code.StartsWith("Conflict.", StringComparison.Ordinal))
+        {
+            return Conflict(result.Error);
+        }
+
         return BadRequest(result.Error);
     }
 

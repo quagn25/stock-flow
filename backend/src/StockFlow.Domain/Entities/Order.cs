@@ -84,6 +84,9 @@ namespace StockFlow.Domain.Entities
 
         public void UpdateShippingDetails(string? carrierName, string? trackingCode, DateTime? estimatedDeliveryDate = null, string? shippingNotes = null)
         {
+            if (Status == OrderStatus.Completed || Status == OrderStatus.Cancelled)
+                throw new InvalidOperationException("Cannot update shipping details for completed or cancelled orders");
+
             CarrierName = string.IsNullOrWhiteSpace(carrierName) ? null : carrierName.Trim();
             TrackingCode = string.IsNullOrWhiteSpace(trackingCode) ? null : trackingCode.Trim();
             EstimatedDeliveryDate = estimatedDeliveryDate;
@@ -123,6 +126,7 @@ namespace StockFlow.Domain.Entities
         public void Cancel()
         {
             if (Status == OrderStatus.Completed) throw new InvalidOperationException("Cannot cancel completed orders");
+            if (Status == OrderStatus.Cancelled) throw new InvalidOperationException("Order is already cancelled");
             Status = OrderStatus.Cancelled;
         }
     }

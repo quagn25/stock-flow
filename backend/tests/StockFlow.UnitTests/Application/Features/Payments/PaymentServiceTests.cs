@@ -30,6 +30,10 @@ public class PaymentServiceTests
     {
         _paymentRepoMock = new Mock<IPaymentRepository>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
+        _unitOfWorkMock.Setup(u => u.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task<bool>>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>((fn, ct) => fn(ct));
         _providerFactoryMock = new Mock<IPaymentProviderFactory>();
         _loggerMock = new Mock<ILogger<PaymentService>>();
         _mediatorMock = new Mock<MediatR.IMediator>();

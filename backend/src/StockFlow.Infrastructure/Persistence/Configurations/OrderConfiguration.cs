@@ -21,6 +21,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.Status)
             .HasConversion<string>() // Lưu dạng String ("Pending", "Confirmed"...) vào DB
             .HasMaxLength(30)
+            .IsConcurrencyToken()
             .IsRequired();
 
         // Cấu hình kiểu dữ liệu tiền tệ decimal(18,2)
