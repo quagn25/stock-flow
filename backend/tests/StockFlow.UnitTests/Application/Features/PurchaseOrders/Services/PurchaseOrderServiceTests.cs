@@ -144,4 +144,35 @@ public class PurchaseOrderServiceTests
         _mockPoRepo.Verify(r => r.AddAsync(It.IsAny<PurchaseOrder>(), It.IsAny<CancellationToken>()), Times.Once);
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task ReceiveAsync_UpdatesProductCostPriceUsingWeightedAverageCost()
+    {
+        // Arrange
+        var product = new Product("SKU-WAC", "Sữa", 30000m, 10000m, 1); // old cost = 10,000
+        typeof(BaseEntity<int>).GetProperty("Id")!.SetValue(product, 1);
+
+        var inventory = new DomainInventory(1);
+        inventory.AddStock(10); // old qty = 10 -> old value = 100,000
+
+        var po = new PurchaseOrder("PO-WAC", 1, Guid.NewGuid(), null);
+        var item = new PurchaseOrderItem(1, 1, 10, 20000m); // recv qty = 10, cost = 20,000 -> recv value = 200,000
+        po.ReplaceItems(new List<PurchaseOrderItem> { item });
+        po.Confirm();
+
+        _mockPoRepo.Setup(r => r.GetPurchaseOrderWithDetailsAsync(1, default)).ReturnsAsync(po);
+        _mockInventoryRepo.Setup(r => r.GetListAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<DomainInventory, bool>>>(), default))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+        _mockProductRepo.Setup(r => r.GetListAsync(It.IsAny<System.Linq.Expressions.Expression<System.Func<Product, bool>>>(), default))
+            .ReturnsAsync(new List<Product> { product });
+
+        // Act
+        var result = await _service.ReceiveAsync(1, Guid.NewGuid());
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(20, inventory.Quantity);
+        // WAC = (10 * 10,000 + 10 * 20,000) / 20 = 15,000
+        Assert.Equal(15000m, product.CostPrice);
+    }
 }

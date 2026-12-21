@@ -69,4 +69,45 @@ public class InventoryTests
         var inventory = new Inventory(1);
         Assert.Throws<ArgumentException>(() => inventory.UpdateMinimumStock(-5));
     }
+
+    [Fact]
+    public void ReserveAndCommitReservation_UpdatesQuantityAndReservedCorrectly()
+    {
+        var inventory = new Inventory(1);
+        inventory.AddStock(10);
+        inventory.ReserveStock(4);
+
+        Assert.Equal(10, inventory.Quantity);
+        Assert.Equal(4, inventory.ReservedQuantity);
+        Assert.Equal(6, inventory.AvailableQuantity);
+
+        Assert.Throws<BusinessRuleException>(() => inventory.ReserveStock(7));
+
+        inventory.CommitReservation(4);
+        Assert.Equal(6, inventory.Quantity);
+        Assert.Equal(0, inventory.ReservedQuantity);
+        Assert.Equal(6, inventory.AvailableQuantity);
+    }
+
+    [Fact]
+    public void ReleaseReservation_RestoresAvailableQuantity()
+    {
+        var inventory = new Inventory(1);
+        inventory.AddStock(10);
+        inventory.ReserveStock(5);
+        inventory.ReleaseReservation(3);
+
+        Assert.Equal(10, inventory.Quantity);
+        Assert.Equal(2, inventory.ReservedQuantity);
+        Assert.Equal(8, inventory.AvailableQuantity);
+    }
+
+    [Fact]
+    public void UpdateMaximumStock_LessThanMinimumStock_ThrowsBusinessRuleException()
+    {
+        var inventory = new Inventory(1, minimumStock: 10);
+        Assert.Throws<BusinessRuleException>(() => inventory.UpdateMaximumStock(5));
+        inventory.UpdateMaximumStock(50);
+        Assert.Equal(50, inventory.MaximumStock);
+    }
 }
