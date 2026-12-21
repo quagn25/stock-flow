@@ -59,7 +59,9 @@ public class InventoryRepository : IInventoryRepository
                 ProductSKU = i.Product.SKU,
                 ProductName = i.Product.Name,
                 Quantity = i.Quantity,
-                MinimumStock = i.MinimumStock
+                ReservedQuantity = i.ReservedQuantity,
+                MinimumStock = i.MinimumStock,
+                MaximumStock = i.MaximumStock
             })
             .ToListAsync(cancellationToken);
 
@@ -96,8 +98,8 @@ public class InventoryRepository : IInventoryRepository
 
         if (query.ToDate.HasValue)
         {
-            var endOfDay = query.ToDate.Value.Date.AddDays(1).AddTicks(-1);
-            dbQuery = dbQuery.Where(it => it.CreatedAt <= endOfDay);
+            var endOfDay = query.ToDate.Value.Date.AddDays(1);
+            dbQuery = dbQuery.Where(it => it.CreatedAt < endOfDay);
         }
 
         if (query.CreatedByUserId.HasValue)

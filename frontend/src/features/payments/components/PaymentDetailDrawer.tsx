@@ -1,5 +1,5 @@
 import React from 'react';
-import { Drawer, Descriptions, Divider, Spin, Button, Space, Typography } from 'antd';
+import { Drawer, Descriptions, Divider, Spin, Button, Space, Typography, Grid } from 'antd';
 import { CheckCircleOutlined, AuditOutlined, RollbackOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { useGetAdminPaymentByIdQuery } from '../paymentApi';
 import PaymentStatusTag from './PaymentStatusTag';
@@ -16,6 +16,8 @@ interface Props {
 }
 
 const PaymentDetailDrawer: React.FC<Props> = ({ paymentId, onClose, onAction }) => {
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md === false;
   const { data: payment, isLoading, isError } = useGetAdminPaymentByIdQuery(paymentId as number, {
     skip: !paymentId,
   });
@@ -23,7 +25,7 @@ const PaymentDetailDrawer: React.FC<Props> = ({ paymentId, onClose, onAction }) 
   return (
     <Drawer
       title={`Chi tiết thanh toán #${payment?.id || ''}`}
-      width={680}
+      width={isMobile ? '100%' : 680}
       open={!!paymentId}
       onClose={onClose}
     >
@@ -38,7 +40,7 @@ const PaymentDetailDrawer: React.FC<Props> = ({ paymentId, onClose, onAction }) 
           {/* Allowed actions row */}
           {payment.allowedActions && payment.allowedActions.length > 0 && (
             <div style={{ marginBottom: 16, display: 'flex', gap: '8px' }}>
-              <Space>
+              <Space wrap>
                 {payment.allowedActions.includes('confirm-cod') && (
                   <Button
                     type="primary"
@@ -79,7 +81,7 @@ const PaymentDetailDrawer: React.FC<Props> = ({ paymentId, onClose, onAction }) 
             </div>
           )}
 
-          <Descriptions title="Thông tin giao dịch" bordered column={2} size="small">
+          <Descriptions title="Thông tin giao dịch" bordered column={isMobile ? 1 : 2} size="small">
             <Descriptions.Item label="Mã giao dịch">
               {payment.transactionCode ? <Text code>{payment.transactionCode}</Text> : 'Chưa có'}
             </Descriptions.Item>
@@ -115,7 +117,7 @@ const PaymentDetailDrawer: React.FC<Props> = ({ paymentId, onClose, onAction }) 
 
           <Divider />
 
-          <Descriptions title="Đơn hàng liên kết" bordered column={2} size="small">
+          <Descriptions title="Đơn hàng liên kết" bordered column={isMobile ? 1 : 2} size="small">
             <Descriptions.Item label="Mã đơn hàng">
               <Text strong>{payment.orderCode}</Text>
             </Descriptions.Item>

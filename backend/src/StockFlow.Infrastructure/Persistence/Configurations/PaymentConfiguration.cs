@@ -22,6 +22,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.Status)
             .HasConversion<string>()
             .HasMaxLength(30)
+            .IsConcurrencyToken()
             .IsRequired();
 
         builder.Property(p => p.TransactionCode)

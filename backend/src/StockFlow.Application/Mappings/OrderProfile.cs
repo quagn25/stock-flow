@@ -10,13 +10,15 @@ public class OrderProfile : Profile
     public OrderProfile()
     {
         CreateMap<Order, OrderDto>()
-            .ForMember(dest => dest.CustomerName, opt => opt.MapFrom(src => src.Customer.FullName))
+            .ForMember(dest => dest.CustomerName, opt => opt.MapFrom(src => src.Customer != null ? src.Customer.FullName : string.Empty))
             .ForMember(dest => dest.AllowedActions, opt => opt.MapFrom(src => GetAllowedActions(src.Status)))
             .ForMember(dest => dest.Items, opt => opt.MapFrom(src => src.OrderItems));
 
         CreateMap<OrderItem, OrderItemDto>()
             .ForMember(dest => dest.ProductName, opt => opt.MapFrom(src => src.Product.Name))
             .ForMember(dest => dest.ProductSku, opt => opt.MapFrom(src => src.Product.SKU));
+
+        CreateMap<Payment, PaymentDto>();
     }
 
     private List<string> GetAllowedActions(OrderStatus status)

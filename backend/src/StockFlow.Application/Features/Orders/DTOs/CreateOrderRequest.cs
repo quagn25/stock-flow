@@ -10,6 +10,8 @@ namespace StockFlow.Application.Features.Orders.DTOs
         public PaymentMethod PaymentMethod { get; set; }
 
         public string? CouponCode { get; set; }
+
+        public string? Note { get; set; }
         
         // Hoặc truyền danh sách sản phẩm. 
         // Trong hệ thống bán hàng thực tế sẽ có Cart, nhưng để làm nhanh ta có thể truyền thẳng danh sách.

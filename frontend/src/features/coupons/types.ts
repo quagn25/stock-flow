@@ -55,6 +55,16 @@ export interface UpdateCouponRequest {
   isActive: boolean;
 }
 
+export interface AvailableCouponDto {
+  code: string;
+  description?: string;
+  discountType: DiscountType;
+  discountValue: number;
+  maxDiscountAmount?: number;
+  minOrderAmount?: number;
+  endDate?: string;
+}
+
 export interface ValidateCouponRequest {
   code: string;
   orderAmount: number;

@@ -9,7 +9,7 @@ namespace StockFlow.API.Controllers;
 
 [ApiController]
 [Route("api/admin/reviews")]
-[Authorize(Roles = "Admin,Staff")]
+[Authorize(Roles = "Admin")]
 public class AdminReviewsController(IProductReviewService reviewService) : ControllerBase
 {
     [HttpGet]

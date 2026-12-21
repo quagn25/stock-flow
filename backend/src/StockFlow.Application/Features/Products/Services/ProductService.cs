@@ -36,7 +36,7 @@ public class ProductService(
         var skuExists = await productRepository
             .AnyAsync(p => p.SKU == skuUpper, cancellationToken);
         if (skuExists)
-            return Error.Conflict("Conflict.Product.SkuExists", "Mã SKU này đã tồn tại.");
+            return Error.Conflict("Product.SkuExists", "Mã SKU này đã tồn tại.");
 
         // Check Category existence
         var category = await categoryRepository.GetByIdAsync(request.CategoryId, cancellationToken);
@@ -67,7 +67,7 @@ public class ProductService(
             product.SellingPrice, product.CostPrice, product.IsActive,
             product.CategoryId, category.Name,
             product.CreatedAt, product.UpdatedAt,
-            product.ImageUrl, product.Unit, product.Barcode);
+            product.ImageUrl, product.Unit, product.Barcode, 0, false);
     }
 
     public async Task<Result> UpdateProductAsync(int id, UpdateProductRequest request, CancellationToken cancellationToken = default)
@@ -90,9 +90,9 @@ public class ProductService(
             costPrice: request.CostPrice,
             categoryId: request.CategoryId,
             description: request.Description,
-            imageUrl: request.ImageUrl,
-            unit: request.Unit,
-            barcode: request.Barcode
+            imageUrl: request.ImageUrl ?? product.ImageUrl,
+            unit: request.Unit ?? product.Unit,
+            barcode: request.Barcode ?? product.Barcode
         );
 
         productRepository.Update(product);
@@ -126,11 +126,15 @@ public class ProductService(
         return Result.Success();
     }
 
-    private static ProductDto MapToDto(Product product) =>
-        new(
+    private static ProductDto MapToDto(Product product)
+    {
+        var available = product.Inventory?.AvailableQuantity ?? 0;
+        return new(
             product.Id, product.SKU, product.Name, product.Description,
             product.SellingPrice, product.CostPrice, product.IsActive,
             product.CategoryId, product.Category?.Name ?? string.Empty,
             product.CreatedAt, product.UpdatedAt,
-            product.ImageUrl, product.Unit, product.Barcode);
+            product.ImageUrl, product.Unit, product.Barcode,
+            available, available > 0);
+    }
 }

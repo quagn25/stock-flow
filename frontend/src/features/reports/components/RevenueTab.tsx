@@ -61,36 +61,36 @@ export const RevenueTab: React.FC<RevenueTabProps> = ({ filter }) => {
       {/* KPI Cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={8}>
-          <Card bordered={false} style={{ background: '#f6ffed', border: '1px solid #b7eb8f' }}>
+          <Card variant="outlined">
             <Statistic
               title="Tổng doanh thu"
               value={data?.totalRevenue || 0}
               precision={0}
               prefix={<DollarOutlined />}
               suffix="₫"
-              valueStyle={{ color: '#3f8600', fontWeight: 'bold' }}
+              styles={{ content: { color: '#10b981', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} style={{ background: '#e6f7ff', border: '1px solid #91d5ff' }}>
+          <Card variant="outlined">
             <Statistic
               title="Tổng đơn hàng hoàn tất"
               value={data?.totalOrders || 0}
               prefix={<ShoppingCartOutlined />}
-              valueStyle={{ color: '#1890ff', fontWeight: 'bold' }}
+              styles={{ content: { color: '#3b82f6', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} style={{ background: '#fff7e6', border: '1px solid #ffd591' }}>
+          <Card variant="outlined">
             <Statistic
               title="Giá trị đơn trung bình (AOV)"
               value={data?.averageOrderValue || 0}
               precision={0}
               prefix={<LineChartOutlined />}
               suffix="₫"
-              valueStyle={{ color: '#d46b08', fontWeight: 'bold' }}
+              styles={{ content: { color: '#f59e0b', fontWeight: 700 } }}
             />
           </Card>
         </Col>
@@ -117,7 +117,7 @@ export const RevenueTab: React.FC<RevenueTabProps> = ({ filter }) => {
                       height: '100%',
                     }}
                   >
-                    <div style={{ fontSize: 11, color: '#595959', marginBottom: 4, whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 4, whiteSpace: 'nowrap' }}>
                       {item.revenue > 0 ? (item.revenue >= 1000000 ? `${(item.revenue / 1000000).toFixed(1)}M` : `${(item.revenue / 1000).toFixed(0)}k`) : '0'}
                     </div>
                     <div
@@ -150,6 +150,7 @@ export const RevenueTab: React.FC<RevenueTabProps> = ({ filter }) => {
           columns={columns}
           dataSource={dataPoints}
           pagination={{ pageSize: 10 }}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
     </div>

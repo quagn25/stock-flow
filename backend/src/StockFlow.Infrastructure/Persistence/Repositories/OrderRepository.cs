@@ -66,7 +66,10 @@ namespace StockFlow.Infrastructure.Persistence.Repositories
 
             if (query.ToDate.HasValue)
             {
-                q = q.Where(x => x.CreatedAt <= query.ToDate.Value);
+                var upper = query.ToDate.Value.TimeOfDay == TimeSpan.Zero ? query.ToDate.Value.Date.AddDays(1) : query.ToDate.Value;
+                q = query.ToDate.Value.TimeOfDay == TimeSpan.Zero
+                    ? q.Where(x => x.CreatedAt < upper)
+                    : q.Where(x => x.CreatedAt <= upper);
             }
 
             bool isDescending = string.Equals(query.SortDirection, "asc", StringComparison.OrdinalIgnoreCase) ? false : true;
@@ -90,27 +93,25 @@ namespace StockFlow.Infrastructure.Persistence.Repositories
 
         public async Task<string> GenerateOrderCodeAsync()
         {
-            // Định dạng mã: ORD-YYYYMMDD-XXXX
+            // Định dạng mã: ORD-YYYYMMDD-XXXX (sắp xếp theo số thay vì chuỗi để tránh kẹt ở 9999 -> 10000)
             var datePart = DateTime.UtcNow.ToString("yyyyMMdd");
             var prefix = $"ORD-{datePart}-";
 
-            var lastOrder = await _dbSet
+            var existingCodes = await _dbSet
                 .Where(x => x.OrderCode.StartsWith(prefix))
-                .OrderByDescending(x => x.OrderCode)
-                .FirstOrDefaultAsync();
+                .Select(x => x.OrderCode)
+                .ToListAsync();
 
-            if (lastOrder == null)
+            var maxNumber = 0;
+            foreach (var code in existingCodes)
             {
-                return prefix + "0001";
+                if (int.TryParse(code.Substring(prefix.Length), out var num) && num > maxNumber)
+                {
+                    maxNumber = num;
+                }
             }
 
-            var lastNumberStr = lastOrder.OrderCode.Substring(prefix.Length);
-            if (int.TryParse(lastNumberStr, out int lastNumber))
-            {
-                return prefix + (lastNumber + 1).ToString("D4");
-            }
-
-            return prefix + "0001";
+            return prefix + (maxNumber + 1).ToString("D4");
         }
     }
 }

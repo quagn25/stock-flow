@@ -35,7 +35,8 @@ public class LowStockAlertNotificationHandler : INotificationHandler<LowStockAle
                 message: $"Sản phẩm '{notification.ProductName}' (ID: {notification.ProductId}) sắp hết hàng. Hiện còn {notification.CurrentQuantity} (mức tối thiểu: {notification.MinimumStock}).",
                 resourceUrl: "/admin/inventory",
                 relatedEntityId: notification.ProductId,
-                ct: ct);
+                ct: ct,
+                saveChanges: false);
         }
     }
 }

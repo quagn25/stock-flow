@@ -1,0 +1,12 @@
+[
+  {
+    "customer_id": "C001",
+    "name": "An Nguyen",
+    "segment": "loyal"
+  },
+  {
+    "customer_id": "C002",
+    "name": "Binh Tran",
+    "segment": "new"
+  }
+]

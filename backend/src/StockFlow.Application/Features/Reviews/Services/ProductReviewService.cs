@@ -77,6 +77,11 @@ public class ProductReviewService(
             return Error.Validation("Review.EmptyComment", "Vui lòng nhập nội dung đánh giá của bạn.");
         }
 
+        if (request.Comment.Trim().Length > 2000)
+        {
+            return Error.Validation("Review.CommentTooLong", "Nội dung đánh giá không được vượt quá 2000 ký tự.");
+        }
+
         var isVerified = await productReviewRepository.HasCustomerPurchasedProductAsync(customer.Id, productId, cancellationToken);
 
         // Auto approve review so users see their review right away; Admin can moderate or reject later.
@@ -146,6 +151,10 @@ public class ProductReviewService(
         else if (status == ReviewStatus.Rejected)
         {
             review.Reject();
+        }
+        else
+        {
+            return Error.Validation("Review.InvalidStatus", "Trạng thái duyệt đánh giá không hợp lệ.");
         }
 
         productReviewRepository.Update(review);

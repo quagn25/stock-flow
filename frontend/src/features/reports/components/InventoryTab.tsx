@@ -83,42 +83,42 @@ export const InventoryTab: React.FC = () => {
       {/* KPI Cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false}>
+          <Card variant="outlined">
             <Statistic
               title="Tổng sản phẩm"
               value={data?.totalProducts || 0}
               prefix={<InboxOutlined />}
-              valueStyle={{ fontWeight: 'bold' }}
+              styles={{ content: { fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false} style={{ background: '#f6ffed' }}>
+          <Card variant="outlined">
             <Statistic
               title="Tồn kho an toàn"
               value={data?.healthyStockCount || 0}
               prefix={<CheckCircleOutlined />}
-              valueStyle={{ color: '#52c41a', fontWeight: 'bold' }}
+              styles={{ content: { color: '#10b981', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false} style={{ background: '#fffbe6' }}>
+          <Card variant="outlined">
             <Statistic
               title="Sắp hết hàng (Low Stock)"
               value={data?.lowStockCount || 0}
               prefix={<WarningOutlined />}
-              valueStyle={{ color: '#faad14', fontWeight: 'bold' }}
+              styles={{ content: { color: '#f59e0b', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={6}>
-          <Card bordered={false} style={{ background: '#fff1f0' }}>
+          <Card variant="outlined">
             <Statistic
               title="Hết hàng (Out of Stock)"
               value={data?.outOfStockCount || 0}
               prefix={<CloseCircleOutlined />}
-              valueStyle={{ color: '#ff4d4f', fontWeight: 'bold' }}
+              styles={{ content: { color: '#ef4444', fontWeight: 700 } }}
             />
           </Card>
         </Col>
@@ -147,6 +147,7 @@ export const InventoryTab: React.FC = () => {
           columns={columns}
           dataSource={filteredItems}
           pagination={{ pageSize: 10 }}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
     </div>

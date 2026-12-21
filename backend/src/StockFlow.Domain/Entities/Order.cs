@@ -13,6 +13,7 @@ namespace StockFlow.Domain.Entities
         public decimal DiscountAmount { get; private set; }
         public decimal TotalAmount { get; private set; }
         public string? CouponCode { get; private set; }
+        public string? IdempotencyKey { get; private set; }
 
         public string RecipientName { get; private set; } = string.Empty;
         public string RecipientPhone { get; private set; } = string.Empty;
@@ -52,10 +53,15 @@ namespace StockFlow.Domain.Entities
             TotalAmount = 0;
         }
 
-        public void AddItem(int productId, int quantity, decimal unitPrice)
+        public void AddItem(int productId, int quantity, decimal unitPrice, decimal unitCost = 0)
         {
-            var item = new OrderItem(Id, productId, quantity, unitPrice);
+            var item = new OrderItem(Id, productId, quantity, unitPrice, unitCost);
             OrderItems.Add(item);
+        }
+
+        public void SetIdempotencyKey(string? idempotencyKey)
+        {
+            IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
         }
 
         public void CalculateTotal(decimal shippingFee = 0, decimal discountAmount = 0, string? couponCode = null)
@@ -78,6 +84,9 @@ namespace StockFlow.Domain.Entities
 
         public void UpdateShippingDetails(string? carrierName, string? trackingCode, DateTime? estimatedDeliveryDate = null, string? shippingNotes = null)
         {
+            if (Status == OrderStatus.Completed || Status == OrderStatus.Cancelled)
+                throw new InvalidOperationException("Cannot update shipping details for completed or cancelled orders");
+
             CarrierName = string.IsNullOrWhiteSpace(carrierName) ? null : carrierName.Trim();
             TrackingCode = string.IsNullOrWhiteSpace(trackingCode) ? null : trackingCode.Trim();
             EstimatedDeliveryDate = estimatedDeliveryDate;
@@ -117,6 +126,7 @@ namespace StockFlow.Domain.Entities
         public void Cancel()
         {
             if (Status == OrderStatus.Completed) throw new InvalidOperationException("Cannot cancel completed orders");
+            if (Status == OrderStatus.Cancelled) throw new InvalidOperationException("Order is already cancelled");
             Status = OrderStatus.Cancelled;
         }
     }

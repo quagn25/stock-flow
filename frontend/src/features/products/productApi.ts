@@ -1,4 +1,5 @@
 import { api } from '../../store/api';
+import { downloadFileWithAuth } from '../../store/authorizedDownload';
 import type {
   ProductDto,
   CreateProductRequest,
@@ -13,10 +14,13 @@ export const productApi = api.injectEndpoints({
       query: (params) => {
         let url = '/Products';
         const queryParts = [];
-        if (params.search) queryParts.push(`search=${encodeURIComponent(params.search)}`);
+        const term = params.searchTerm ?? params.search;
+        if (term) queryParts.push(`searchTerm=${encodeURIComponent(term)}`);
         if (params.categoryId) queryParts.push(`categoryId=${params.categoryId}`);
         if (params.isActive !== undefined) queryParts.push(`isActive=${params.isActive}`);
-        
+        if (params.pageNumber) queryParts.push(`pageNumber=${params.pageNumber}`);
+        queryParts.push(`pageSize=${params.pageSize ?? 200}`);
+
         if (queryParts.length > 0) {
           url += '?' + queryParts.join('&');
         }
@@ -63,7 +67,7 @@ export const productApi = api.injectEndpoints({
         method: 'POST',
         body: formData,
       }),
-      invalidatesTags: ['Product', 'Inventory'],
+      invalidatesTags: ['Product', 'Inventory', 'Category', 'InventoryTransaction'],
     }),
   }),
 });
@@ -77,36 +81,20 @@ export const {
   useImportProductsExcelMutation,
 } = productApi;
 
-export const downloadProductsExcel = async (token?: string | null) => {
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5075/api';
-  const response = await fetch(`${baseUrl}/Products/export-excel`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) throw new Error('Không thể tải file Excel sản phẩm');
-  const blob = await response.blob();
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Vegist_SanPham_${new Date().toISOString().slice(0, 10)}.xlsx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.URL.revokeObjectURL(url);
+export const downloadProductsExcel = async (_token?: string | null) => {
+  void _token;
+  await downloadFileWithAuth(
+    '/Products/export-excel',
+    `StockFlow_SanPham_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    'Không thể tải file Excel sản phẩm'
+  );
 };
 
-export const downloadProductImportTemplate = async (token?: string | null) => {
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5075/api';
-  const response = await fetch(`${baseUrl}/Products/import-template`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) throw new Error('Không thể tải file mẫu Excel');
-  const blob = await response.blob();
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'Mau_Nhap_SanPham_Vegist.xlsx';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.URL.revokeObjectURL(url);
+export const downloadProductImportTemplate = async (_token?: string | null) => {
+  void _token;
+  await downloadFileWithAuth(
+    '/Products/import-template',
+    'Mau_Nhap_SanPham_StockFlow.xlsx',
+    'Không thể tải file mẫu Excel'
+  );
 };

@@ -33,6 +33,7 @@ public class OrderConfirmedNotificationHandler : INotificationHandler<OrderConfi
             message: $"Đơn hàng #{order.OrderCode} của bạn đã được xác nhận và đang được xử lý.",
             resourceUrl: $"/orders/{order.Id}",
             relatedEntityId: order.Id,
-            ct: ct);
+            ct: ct,
+            saveChanges: false);
     }
 }

@@ -34,7 +34,7 @@ export const LowStockAlert: React.FC = () => {
           <List.Item>
             <List.Item.Meta
               title={item.productName}
-              description={`SKU: ${item.sku} | Tồn: ${item.quantity} | Min: ${item.minimumStock}`}
+              description={`SKU: ${item.productSKU || item.sku || '-'} | Tồn: ${item.quantity} | Min: ${item.minimumStock}`}
             />
           </List.Item>
         )}

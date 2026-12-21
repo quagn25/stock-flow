@@ -34,6 +34,14 @@ public class Coupon : BaseEntity<int>
         if (discountValue <= 0) throw new ArgumentException("Discount value must be greater than zero", nameof(discountValue));
         if (discountType == DiscountType.Percentage && discountValue > 100)
             throw new ArgumentException("Percentage discount cannot exceed 100%", nameof(discountValue));
+        if (maxDiscountAmount.HasValue && maxDiscountAmount.Value <= 0)
+            throw new ArgumentException("Max discount amount must be greater than zero", nameof(maxDiscountAmount));
+        if (minOrderAmount.HasValue && minOrderAmount.Value < 0)
+            throw new ArgumentException("Min order amount cannot be negative", nameof(minOrderAmount));
+        if (usageLimit.HasValue && usageLimit.Value <= 0)
+            throw new ArgumentException("Usage limit must be greater than zero", nameof(usageLimit));
+        if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            throw new ArgumentException("Start date cannot be after end date", nameof(startDate));
 
         Code = code.Trim().ToUpperInvariant();
         DiscountType = discountType;
@@ -64,6 +72,14 @@ public class Coupon : BaseEntity<int>
         if (discountValue <= 0) throw new ArgumentException("Discount value must be greater than zero", nameof(discountValue));
         if (discountType == DiscountType.Percentage && discountValue > 100)
             throw new ArgumentException("Percentage discount cannot exceed 100%", nameof(discountValue));
+        if (maxDiscountAmount.HasValue && maxDiscountAmount.Value <= 0)
+            throw new ArgumentException("Max discount amount must be greater than zero", nameof(maxDiscountAmount));
+        if (minOrderAmount.HasValue && minOrderAmount.Value < 0)
+            throw new ArgumentException("Min order amount cannot be negative", nameof(minOrderAmount));
+        if (usageLimit.HasValue && usageLimit.Value <= 0)
+            throw new ArgumentException("Usage limit must be greater than zero", nameof(usageLimit));
+        if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            throw new ArgumentException("Start date cannot be after end date", nameof(startDate));
 
         Code = code.Trim().ToUpperInvariant();
         DiscountType = discountType;
@@ -132,7 +148,7 @@ public class Coupon : BaseEntity<int>
             calculated = DiscountValue;
         }
 
-        return Math.Min(calculated, orderAmount);
+        return Math.Max(0, Math.Min(calculated, orderAmount));
     }
 
     public void IncrementUsage()

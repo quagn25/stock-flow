@@ -10,6 +10,7 @@ namespace StockFlow.Application.Features.Orders.Services
         Task<Result<OrderDto>> CreateOrderAsync(Guid userId, CreateOrderRequest request);
         Task<Result<PagedList<OrderDto>>> GetMyOrdersAsync(Guid userId, OrderListQuery query);
         Task<Result<OrderDto>> GetMyOrderByIdAsync(Guid userId, long id);
+        Task<Result<OrderDto>> CancelMyOrderAsync(Guid userId, long id);
         
         // For Admin & Staff
         Task<Result<PagedList<OrderDto>>> GetAllOrdersAsync(OrderListQuery query);

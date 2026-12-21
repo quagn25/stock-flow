@@ -70,10 +70,10 @@ export const RegisterPage: React.FC = () => {
     <AuthLayout
       titlePrefix="Tạo tài khoản"
       serifSuffix="thành viên"
-      subtitle="Đăng ký ngay để nhận ưu đãi chào mừng và trải nghiệm mua sắm nông sản sạch tiện lợi."
-      heroQuote="Khởi đầu lối sống xanh cùng thực phẩm hữu cơ."
-      heroSubtitle="Cam kết nông sản chuẩn sạch VietGAP từ những nông trại xanh liên kết uy tín."
-      heroImage="https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&q=80"
+      subtitle="Đăng ký ngay để nhận ưu đãi chào mừng và trải nghiệm mua sắm trực tuyến tiện lợi."
+      heroQuote="Tạo tài khoản siêu thị mini StockFlow."
+      heroSubtitle="Lưu sẵn địa chỉ giao hàng, xem lại lịch sử đơn và đặt mua lại nhu yếu phẩm chỉ trong vài giây."
+      heroImage="https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80"
     >
       {errorMsg && (
         <Alert
@@ -185,12 +185,16 @@ export const RegisterPage: React.FC = () => {
           name="password"
           rules={[
             { required: true, message: 'Vui lòng nhập mật khẩu!' },
-            { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
+            { min: 8, message: 'Mật khẩu phải có ít nhất 8 ký tự!' },
+            {
+              pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z\d]).+$/,
+              message: 'Mật khẩu cần gồm chữ hoa, chữ thường, số và ký tự đặc biệt!',
+            },
           ]}
           style={{ marginBottom: 16 }}
         >
           <Input.Password
-            placeholder="Tối thiểu 6 ký tự"
+            placeholder="Tối thiểu 8 ký tự (hoa, thường, số, ký tự đặc biệt)"
             prefix={<LockOutlined style={{ color: STOREFRONT_COLORS.textMuted, marginRight: 6 }} />}
             style={{
               height: 46,
@@ -252,7 +256,7 @@ export const RegisterPage: React.FC = () => {
           <Checkbox style={{ color: isDark ? '#94a3b8' : '#555555', fontSize: 12.5, fontWeight: 500 }}>
             Tôi đồng ý với{' '}
             <span style={{ color: STOREFRONT_COLORS.primary, fontWeight: 700 }}>Điều khoản dịch vụ</span> &{' '}
-            <span style={{ color: STOREFRONT_COLORS.primary, fontWeight: 700 }}>Chính sách bảo mật</span> của Vegist.
+            <span style={{ color: STOREFRONT_COLORS.primary, fontWeight: 700 }}>Chính sách bảo mật</span> của StockFlow.
           </Checkbox>
         </Form.Item>
 
@@ -276,7 +280,7 @@ export const RegisterPage: React.FC = () => {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              boxShadow: '0 4px 14px rgba(203, 75, 39, 0.25)',
+              boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
             }}
           >
             TẠO TÀI KHOẢN NGAY <ArrowRightOutlined />

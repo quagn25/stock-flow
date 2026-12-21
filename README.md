@@ -13,6 +13,12 @@ StockFlow is a personal backend engineering project designed to model a realisti
 
 > **Project status:** In development. Features marked as planned are part of the roadmap and may not be implemented yet.
 
+## Data Engineering Portfolio Track
+
+This repository also contains a production-style local data platform built on top of the retail domain. It demonstrates ETL/ELT, Bronze/Silver/Gold layers, Parquet, DuckDB analytics marts, data-quality gates, orchestration, contracts, tests, and CI:
+
+- [StockFlow Data Platform](data-platform/README.md)
+
 ---
 
 ## Table of Contents

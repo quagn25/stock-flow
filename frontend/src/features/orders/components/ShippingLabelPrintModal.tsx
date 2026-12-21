@@ -3,6 +3,7 @@ import { Modal, Button, Tag } from 'antd';
 import { PrinterOutlined, CloseOutlined, CarOutlined } from '@ant-design/icons';
 import type { OrderDto } from '../types';
 import { getStoreSettings } from '../../settings/storeSettings';
+import { normalizePaymentMethod, normalizePaymentStatus } from '../orderEnums';
 
 interface ShippingLabelPrintModalProps {
   visible: boolean;
@@ -18,13 +19,18 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
   const printContentRef = useRef<HTMLDivElement>(null);
   const storeSettings = useMemo(() => getStoreSettings(), []);
 
-  if (!order) return null;
+  if (!visible || !order) return null;
 
   const handlePrint = () => {
     window.print();
   };
 
-  const isCod = order.payment?.method === 'COD';
+  const paymentMethod = normalizePaymentMethod(order.payment?.method);
+  const paymentStatus = normalizePaymentStatus(order.payment?.status);
+  const isCod = paymentMethod === 'COD';
+  const isPaid = paymentStatus === 'Paid';
+  const isRefunded = paymentStatus === 'Refunded';
+  const shouldCollectCod = isCod && !isPaid && !isRefunded;
   const carrier = order.carrierName || 'Giao Hàng Tiết Kiệm (GHTK)';
   const tracking = order.trackingCode || `SF-${order.orderCode.replace(/[^a-zA-Z0-9]/g, '')}`;
 
@@ -32,7 +38,9 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
     <Modal
       open={visible}
       onCancel={onClose}
+      destroyOnHidden
       width={500}
+      style={{ maxWidth: '95vw' }}
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <CarOutlined style={{ color: '#2563eb', fontSize: 20 }} />
@@ -151,7 +159,7 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
             border: '2px solid #000000',
             padding: '6px 8px',
             marginBottom: '6px',
-            background: isCod ? '#fef3c7' : '#f0fdf4',
+            background: shouldCollectCod ? '#fef3c7' : isPaid ? '#f0fdf4' : '#fee2e2',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -162,11 +170,17 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
               TIỀN THU NGƯỜI NHẬN (COD):
             </div>
             <div style={{ fontSize: '9px', color: '#555' }}>
-              {isCod ? 'Thu đúng số tiền ghi trên phiếu' : 'Đã thanh toán trước - Không thu thêm'}
+              {shouldCollectCod
+                ? 'Thu đúng số tiền ghi trên phiếu'
+                : isPaid
+                ? 'Đã thanh toán trước - Không thu thêm'
+                : isRefunded
+                ? 'Đơn đã hoàn tiền'
+                : 'Chưa xác nhận thanh toán - Kiểm tra trước khi giao'}
             </div>
           </div>
-          <div style={{ fontSize: '18px', fontWeight: 900, color: isCod ? '#b45309' : '#15803d' }}>
-            {isCod ? `${order.totalAmount.toLocaleString('vi-VN')} đ` : '0 đ'}
+          <div style={{ fontSize: '18px', fontWeight: 900, color: shouldCollectCod ? '#b45309' : isPaid ? '#15803d' : '#b91c1c' }}>
+            {shouldCollectCod ? `${order.totalAmount.toLocaleString('vi-VN')} đ` : '0 đ'}
           </div>
         </div>
 
@@ -174,7 +188,7 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
         <div style={{ fontSize: '9.5px', borderTop: '1px solid #000000', paddingTop: '4px' }}>
           <div style={{ fontWeight: 800 }}>CHỈ DẪN GIAO HÀNG:</div>
           <div>• Cho xem hàng, không cho thử hàng.</div>
-          <div>• Hàng rau củ tươi sạch organic, xin nhẹ tay & giao sớm.</div>
+          <div>• Hàng thực phẩm thiết yếu, xin nhẹ tay &amp; giao đúng hẹn.</div>
           {order.shippingNotes && (
             <div style={{ fontWeight: 700, color: '#dc2626' }}>• Ghi chú: {order.shippingNotes}</div>
           )}
@@ -182,7 +196,7 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', textAlign: 'center' }}>
             <div style={{ width: '45%' }}>
               <div style={{ fontWeight: 700 }}>Chữ ký người gửi</div>
-              <div style={{ height: '24px', fontSize: '9px', fontStyle: 'italic', marginTop: '12px' }}>Vegist Mart</div>
+              <div style={{ height: '24px', fontSize: '9px', fontStyle: 'italic', marginTop: '12px' }}>{storeSettings.storeName}</div>
             </div>
             <div style={{ width: '45%' }}>
               <div style={{ fontWeight: 700 }}>Chữ ký người nhận</div>
@@ -192,32 +206,39 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
         </div>
       </div>
 
-      {/* Global CSS for A6 Parcel Thermal Label Print */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
+      {/* Global CSS for A6 Parcel Thermal Label Print — only mounted while modal is open */}
+      {visible && (
+        <style>{`
+          @media print {
+            body * {
+              visibility: hidden !important;
+            }
+            #shipping-label-a6, #shipping-label-a6 * {
+              visibility: visible !important;
+            }
+            #shipping-label-a6 {
+              position: fixed !important;
+              left: 0 !important;
+              top: 0 !important;
+              width: 100mm !important;
+              height: 150mm !important;
+              margin: 0 !important;
+              padding: 6mm !important;
+              border: 1px solid #000 !important;
+              background: #ffffff !important;
+              color: #000000 !important;
+              box-shadow: none !important;
+            }
+            .ant-modal-close, .ant-modal-footer, .ant-modal-header {
+              display: none !important;
+            }
+            @page {
+              size: 100mm 150mm;
+              margin: 0;
+            }
           }
-          #shipping-label-a6, #shipping-label-a6 * {
-            visibility: visible !important;
-          }
-          #shipping-label-a6 {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100mm !important;
-            height: 150mm !important;
-            margin: 0 !important;
-            padding: 6mm !important;
-            border: 1px solid #000 !important;
-            box-shadow: none !important;
-          }
-          @page {
-            size: 100mm 150mm;
-            margin: 0;
-          }
-        }
-      `}</style>
+        `}</style>
+      )}
     </Modal>
   );
 };

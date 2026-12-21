@@ -30,7 +30,7 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request, CancellationToken cancellationToken)
     {
         var result = await categoryService.CreateAsync(request, cancellationToken);
@@ -41,7 +41,7 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateCategoryRequest request, CancellationToken cancellationToken)
     {
         var result = await categoryService.UpdateAsync(id, request, cancellationToken);
@@ -55,7 +55,7 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     }
 
     [HttpPatch("{id}/status")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ToggleStatus(int id, CancellationToken cancellationToken)
     {
         var result = await categoryService.ToggleStatusAsync(id, cancellationToken);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   Form,
@@ -29,7 +29,8 @@ import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { clearCart, setCheckoutOpen, applyCoupon, removeCoupon } from '../cartSlice';
 import type { PaymentMethod } from '../../orders/types';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useValidateCouponMutation } from '../../coupons/couponApi';
+import { useValidateCouponMutation, useGetAvailableCouponsQuery } from '../../coupons/couponApi';
+import { useTheme } from '../../../context/ThemeContext';
 
 const { Text, Paragraph } = Typography;
 const { TextArea } = Input;
@@ -40,6 +41,7 @@ export const CheckoutModal: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
+  const { isDark } = useTheme();
   const { items, isCheckoutOpen, appliedCoupon } = useAppSelector((state) => state.cart);
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
@@ -50,6 +52,9 @@ export const CheckoutModal: React.FC = () => {
   const [couponInput, setCouponInput] = useState('');
 
   const [validateCoupon, { isLoading: isValidatingCoupon }] = useValidateCouponMutation();
+  const { data: availableCoupons = [] } = useGetAvailableCouponsQuery(undefined, {
+    skip: !isCheckoutOpen,
+  });
 
   const { data: addresses, isLoading: isAddressLoading, refetch: refetchAddresses } = useGetMyAddressesQuery(
     undefined,
@@ -61,16 +66,20 @@ export const CheckoutModal: React.FC = () => {
 
   const subTotal = items.reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0);
 
-  // Tính lại chiết khấu voucher thực tế theo subTotal
+  // Tính lại chiết khấu voucher thực tế theo subTotal (không dùng stale discountAmount làm trần)
   let currentDiscount = 0;
+  let couponBelowMin = false;
   if (appliedCoupon && subTotal > 0) {
-    if (appliedCoupon.discountType === 1) {
+    if (appliedCoupon.minOrderAmount && subTotal < appliedCoupon.minOrderAmount) {
+      couponBelowMin = true;
+      currentDiscount = 0;
+    } else if (appliedCoupon.discountType === 1) {
       currentDiscount = Math.round(subTotal * (appliedCoupon.discountValue / 100));
-      if (appliedCoupon.discountAmount && currentDiscount > appliedCoupon.discountAmount) {
-        currentDiscount = appliedCoupon.discountAmount;
+      if (appliedCoupon.maxDiscountAmount && appliedCoupon.maxDiscountAmount > 0 && currentDiscount > appliedCoupon.maxDiscountAmount) {
+        currentDiscount = appliedCoupon.maxDiscountAmount;
       }
     } else {
-      currentDiscount = Math.min(appliedCoupon.discountAmount, subTotal);
+      currentDiscount = Math.min(appliedCoupon.discountValue || appliedCoupon.discountAmount, subTotal);
     }
   }
 
@@ -80,13 +89,11 @@ export const CheckoutModal: React.FC = () => {
     dispatch(setCheckoutOpen(false));
   };
 
-  // Chọn địa chỉ mặc định khi mở modal
-  useEffect(() => {
-    if (addresses && addresses.length > 0 && selectedAddressId === null) {
-      const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0];
-      setSelectedAddressId(defaultAddr.id);
-    }
-  }, [addresses, selectedAddressId]);
+  const effectiveAddressId =
+    selectedAddressId ??
+    (addresses && addresses.length > 0
+      ? (addresses.find((a) => a.isDefault) || addresses[0]).id
+      : null);
 
   const handleAddNewAddress = async () => {
     try {
@@ -106,19 +113,21 @@ export const CheckoutModal: React.FC = () => {
     }
   };
 
-  const handleApplyCoupon = async () => {
-    if (!couponInput.trim()) {
+  const handleApplyCoupon = async (overrideCode?: string) => {
+    const codeToApply = (overrideCode ?? couponInput).trim().toUpperCase();
+    if (!codeToApply) {
       message.warning('Vui lòng nhập mã ưu đãi.');
       return;
     }
 
     try {
       const res = await validateCoupon({
-        code: couponInput.trim(),
+        code: codeToApply,
         orderAmount: subTotal,
       }).unwrap();
 
       if (res.isValid) {
+        const matchedMeta = availableCoupons.find((c) => c.code.toUpperCase() === res.code.toUpperCase());
         dispatch(
           applyCoupon({
             code: res.code,
@@ -126,6 +135,8 @@ export const CheckoutModal: React.FC = () => {
             discountType: res.discountType,
             discountValue: res.discountValue,
             discountAmount: res.discountAmount,
+            maxDiscountAmount: matchedMeta?.maxDiscountAmount,
+            minOrderAmount: matchedMeta?.minOrderAmount,
           })
         );
         message.success({
@@ -148,7 +159,7 @@ export const CheckoutModal: React.FC = () => {
       return;
     }
 
-    if (!selectedAddressId) {
+    if (!effectiveAddressId) {
       setErrorMessage('Vui lòng chọn địa chỉ giao hàng.');
       return;
     }
@@ -163,10 +174,10 @@ export const CheckoutModal: React.FC = () => {
       const note = form.getFieldValue('note') || '';
 
       const orderPayload = {
-        customerAddressId: selectedAddressId,
+        customerAddressId: effectiveAddressId,
         paymentMethod,
         note,
-        couponCode: appliedCoupon?.code,
+        couponCode: couponBelowMin ? undefined : appliedCoupon?.code,
         items: items.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
@@ -290,7 +301,12 @@ export const CheckoutModal: React.FC = () => {
             {isAddingNewAddress && (
               <Card
                 size="small"
-                style={{ marginBottom: 16, background: '#fafafa', borderRadius: '8px', border: '1px dashed #d9d9d9' }}
+                style={{
+                  marginBottom: 16,
+                  background: isDark ? '#1e293b' : '#f8fafc',
+                  borderRadius: '8px',
+                  border: isDark ? '1px dashed #475569' : '1px dashed #cbd5e1',
+                }}
                 title={<span style={{ fontSize: '13px' }}>Thông tin địa chỉ mới</span>}
                 extra={
                   <Button type="text" size="small" onClick={() => setIsAddingNewAddress(false)}>
@@ -379,7 +395,7 @@ export const CheckoutModal: React.FC = () => {
               )
             ) : (
               <Radio.Group
-                value={selectedAddressId}
+                value={effectiveAddressId}
                 onChange={(e) => setSelectedAddressId(e.target.value)}
                 style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}
               >
@@ -390,8 +406,18 @@ export const CheckoutModal: React.FC = () => {
                     style={{
                       borderRadius: '8px',
                       cursor: 'pointer',
-                      border: selectedAddressId === addr.id ? '2px solid #0D9468' : '1px solid #e5e7eb',
-                      backgroundColor: selectedAddressId === addr.id ? '#f0fdf4' : '#fff',
+                      border: effectiveAddressId === addr.id
+                        ? '2px solid #0D9468'
+                        : isDark
+                        ? '1px solid #334155'
+                        : '1px solid #e2e8f0',
+                      backgroundColor: effectiveAddressId === addr.id
+                        ? isDark
+                          ? 'rgba(13, 148, 104, 0.16)'
+                          : '#f0fdf4'
+                        : isDark
+                        ? '#111827'
+                        : '#ffffff',
                     }}
                     onClick={() => setSelectedAddressId(addr.id)}
                   >
@@ -403,7 +429,7 @@ export const CheckoutModal: React.FC = () => {
                           <Text type="secondary">• {addr.phone}</Text>
                           {addr.isDefault && <Tag color="green">Mặc định</Tag>}
                         </div>
-                        <Text style={{ fontSize: '13px', color: '#4b5563', display: 'block', marginTop: '2px' }}>
+                        <Text type="secondary" style={{ fontSize: '13px', display: 'block', marginTop: '2px' }}>
                           {addr.addressLine}, {addr.ward}, {addr.district}, {addr.province}
                         </Text>
                       </div>
@@ -471,8 +497,8 @@ export const CheckoutModal: React.FC = () => {
             style={{
               padding: '12px 14px',
               borderRadius: '10px',
-              background: '#f0fdf4',
-              border: '1px dashed #86efac',
+              background: isDark ? 'rgba(13, 148, 104, 0.12)' : '#f0fdf4',
+              border: isDark ? '1px dashed #047857' : '1px dashed #86efac',
               marginBottom: 16,
             }}
           >
@@ -482,12 +508,18 @@ export const CheckoutModal: React.FC = () => {
                   <GiftOutlined style={{ color: '#0D9468', fontSize: '18px' }} />
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Tag color="green" style={{ fontWeight: 600, fontSize: '12px', margin: 0 }}>
+                      <Tag color={couponBelowMin ? 'warning' : 'green'} style={{ fontWeight: 600, fontSize: '12px', margin: 0 }}>
                         {appliedCoupon.code}
                       </Tag>
-                      <Text strong style={{ color: '#0D9468', fontSize: '13px' }}>
-                        -{currentDiscount.toLocaleString('vi-VN')} ₫
-                      </Text>
+                      {couponBelowMin ? (
+                        <Text type="warning" style={{ fontSize: '12px' }}>
+                          Cần đơn từ {(appliedCoupon.minOrderAmount ?? 0).toLocaleString('vi-VN')} ₫
+                        </Text>
+                      ) : (
+                        <Text strong style={{ color: '#0D9468', fontSize: '13px' }}>
+                          -{currentDiscount.toLocaleString('vi-VN')} ₫
+                        </Text>
+                      )}
                     </div>
                     {appliedCoupon.description && (
                       <Text type="secondary" style={{ fontSize: '11px', display: 'block' }}>
@@ -516,21 +548,62 @@ export const CheckoutModal: React.FC = () => {
                 </div>
                 <Space.Compact orientation="horizontal" style={{ width: '100%' }}>
                   <Input
-                    placeholder="Nhập mã ưu đãi (VD: VEGIST10)"
+                    placeholder="Nhập mã ưu đãi (VD: CHAO2026)"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    onPressEnter={handleApplyCoupon}
+                    onPressEnter={() => handleApplyCoupon()}
                     style={{ textTransform: 'uppercase' }}
                   />
                   <Button
                     type="primary"
-                    onClick={handleApplyCoupon}
+                    onClick={() => handleApplyCoupon()}
                     loading={isValidatingCoupon}
                     style={{ backgroundColor: '#0D9468' }}
                   >
                     Áp dụng
                   </Button>
                 </Space.Compact>
+
+                {availableCoupons.length > 0 && (
+                  <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {availableCoupons.map((c) => {
+                      const minOrder = c.minOrderAmount ?? 0;
+                      const eligible = subTotal >= minOrder;
+                      const remaining = Math.max(0, minOrder - subTotal);
+                      const benefit =
+                        c.discountType === 1
+                          ? `-${c.discountValue}%${c.maxDiscountAmount ? ` (tối đa ${c.maxDiscountAmount.toLocaleString('vi-VN')}₫)` : ''}`
+                          : `-${c.discountValue.toLocaleString('vi-VN')}₫`;
+
+                      return (
+                        <Tag
+                          key={c.code}
+                          color={eligible ? 'green' : 'default'}
+                          onClick={() => {
+                            if (eligible) {
+                              handleApplyCoupon(c.code);
+                            } else {
+                              message.info(`Mua thêm ${remaining.toLocaleString('vi-VN')}₫ để dùng mã ${c.code}.`);
+                            }
+                          }}
+                          style={{
+                            cursor: 'pointer',
+                            margin: 0,
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            fontSize: 11.5,
+                            borderStyle: 'dashed',
+                            opacity: eligible ? 1 : 0.72,
+                          }}
+                          title={c.description}
+                        >
+                          <strong>{c.code}</strong> {benefit}
+                          {!eligible && ` · Thêm ${remaining.toLocaleString('vi-VN')}₫`}
+                        </Tag>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -545,7 +618,8 @@ export const CheckoutModal: React.FC = () => {
           {/* 5. Tóm tắt giỏ hàng & Tiền */}
           <div
             style={{
-              background: '#f8fafc',
+              background: isDark ? '#1e293b' : '#f8fafc',
+              border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
               padding: '14px 16px',
               borderRadius: '10px',
               display: 'flex',
@@ -553,21 +627,21 @@ export const CheckoutModal: React.FC = () => {
               gap: '6px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
-              <span>Tạm tính ({items.length} món):</span>
-              <span>{subTotal.toLocaleString('vi-VN')} ₫</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <Text type="secondary">Tạm tính ({items.length} món):</Text>
+              <Text>{subTotal.toLocaleString('vi-VN')} ₫</Text>
             </div>
 
-            {appliedCoupon && (
+            {appliedCoupon && !couponBelowMin && (
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0D9468' }}>
                 <span>Ưu đãi ({appliedCoupon.code}):</span>
                 <span>-{currentDiscount.toLocaleString('vi-VN')} ₫</span>
               </div>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
-              <span>Phí vận chuyển:</span>
-              <span style={{ color: '#0D9468', fontWeight: 500 }}>Miễn phí</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <Text type="secondary">Phí vận chuyển:</Text>
+              <Text type="secondary">Chưa áp phí</Text>
             </div>
 
             <Divider style={{ margin: '6px 0' }} />

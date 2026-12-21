@@ -11,14 +11,13 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Foreign keys were already dropped in MySQL prior to migration failure
-            // migrationBuilder.DropForeignKey(
-            //     name: "fk_inventory_transactions_orders_order_id",
-            //     table: "Inventory_Transactions");
-            // 
-            // migrationBuilder.DropForeignKey(
-            //     name: "fk_inventory_transactions_purchase_orders_purchase_order_id",
-            //     table: "Inventory_Transactions");
+            migrationBuilder.DropForeignKey(
+                name: "fk_inventory_transactions_orders_order_id",
+                table: "Inventory_Transactions");
+
+            migrationBuilder.DropForeignKey(
+                name: "fk_inventory_transactions_purchase_orders_purchase_order_id",
+                table: "Inventory_Transactions");
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "version",

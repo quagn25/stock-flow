@@ -16,6 +16,7 @@ export interface PosCheckoutRequest {
   discountAmount: number;
   transactionCode?: string;
   note?: string;
+  idempotencyKey?: string;
 }
 
 export interface PosCheckoutItemDto {

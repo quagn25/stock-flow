@@ -22,4 +22,22 @@ describe('PaymentMethodTag Component', () => {
     render(<PaymentMethodTag method="MoMo" />);
     expect(screen.getByText('Ví MoMo')).toBeInTheDocument();
   });
+
+  it('renders numeric method from backend correctly', () => {
+    // 1: COD, 2: VNPay, 3: MoMo, 4: BankTransfer, 5: Cash
+    const { rerender } = render(<PaymentMethodTag method={1} />);
+    expect(screen.getByText('COD')).toBeInTheDocument();
+
+    rerender(<PaymentMethodTag method={2} />);
+    expect(screen.getByText('VNPay')).toBeInTheDocument();
+
+    rerender(<PaymentMethodTag method={3} />);
+    expect(screen.getByText('Ví MoMo')).toBeInTheDocument();
+
+    rerender(<PaymentMethodTag method={4} />);
+    expect(screen.getByText('Chuyển khoản')).toBeInTheDocument();
+
+    rerender(<PaymentMethodTag method={5} />);
+    expect(screen.getByText('Tiền mặt')).toBeInTheDocument();
+  });
 });

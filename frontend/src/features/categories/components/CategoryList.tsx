@@ -3,6 +3,7 @@ import { Table, Button, Space, Switch, message, Typography } from 'antd';
 import { EditOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useGetCategoriesQuery, useToggleCategoryStatusMutation } from '../categoryApi';
+import { ConfirmAction } from '../../../components/common';
 import type { CategoryDto } from '../types';
 
 const { Text } = Typography;
@@ -57,15 +58,22 @@ const CategoryList: React.FC<CategoryListProps> = ({ onEdit, canEdit = true }) =
       ],
       onFilter: (value, record) => record.isActive === value,
       render: (isActive: boolean, record) => (
-        <Switch 
-          checked={isActive} 
-          onChange={(checked) => handleToggleStatus(record.id, checked)}
+        <ConfirmAction
+          title={isActive ? 'Khóa danh mục này?' : 'Mở khóa danh mục này?'}
+          description={`Danh mục "${record.name}"`}
+          danger={isActive}
           disabled={!canEdit}
-          checkedChildren="Bật"
-          unCheckedChildren="Tắt"
-          aria-label={isActive ? "Khóa danh mục" : "Mở khóa danh mục"}
-          title={isActive ? "Khóa danh mục" : "Mở khóa danh mục"}
-        />
+          onConfirm={() => handleToggleStatus(record.id, !isActive)}
+        >
+          <Switch
+            checked={isActive}
+            disabled={!canEdit}
+            checkedChildren="Bật"
+            unCheckedChildren="Tắt"
+            aria-label={isActive ? 'Khóa danh mục' : 'Mở khóa danh mục'}
+            title={isActive ? 'Khóa danh mục' : 'Mở khóa danh mục'}
+          />
+        </ConfirmAction>
       ),
     },
     {

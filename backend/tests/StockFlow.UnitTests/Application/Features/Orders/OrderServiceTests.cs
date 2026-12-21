@@ -49,6 +49,12 @@ public class OrderServiceTests
         _validatorMock.Setup(v => v.ValidateAsync(It.IsAny<CreateOrderRequest>(), default))
             .ReturnsAsync(new ValidationResult()); // Valid by default
 
+        _unitOfWorkMock.Setup(u => u.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task<StockFlow.Application.Common.Models.Result<OrderDto>>>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<StockFlow.Application.Common.Models.Result<OrderDto>>>, CancellationToken>(
+                (fn, ct) => fn(ct));
+
         _orderService = new OrderService(
             _orderRepoMock.Object,
             _customerRepoMock.Object,

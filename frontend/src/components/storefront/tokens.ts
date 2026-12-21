@@ -1,27 +1,27 @@
 /**
- * Storefront Design Tokens - Vegist Home 17 Aesthetic
- * Centralized theme constants for high consistency across all customer pages.
+ * Storefront Design Tokens - StockFlow Mini-Supermarket
+ * One neutral ground, one deep ink, one brand accent (#0D9468).
  */
 
 export const STOREFRONT_COLORS = {
-  primary: '#cb4b27', // Terracotta Rust Orange
-  primaryDark: '#ba3e1a',
-  secondary: '#6ca027', // Olive Green
-  secondaryLight: '#79a206', // Leaf Green
-  yellow: '#f5be05', // Gold / Star / Discount
-  textDark: '#222222',
-  textMuted: '#777777',
-  textLight: '#999999',
-  bgLight: '#faf8f5', // Warm Cream Storefront Background
-  cardBgIvory: '#fcfbf7', // Ivory Category Card Background
-  borderLight: '#eee8e0',
-  borderIvory: '#f2ede4',
-  darkBg: '#0f172a',
-  darkCardBg: '#1e293b',
-  darkBorder: '#334155',
+  primary: '#0D9468', // StockFlow Brand Emerald
+  primaryDark: '#0A7552',
+  secondary: '#0F766E', // Deep Teal-Green accent for secondary CTAs
+  secondaryLight: '#10B981',
+  yellow: '#D97706', // Amber for stars / warnings only
+  textDark: '#0F172A',
+  textMuted: '#64748B',
+  textLight: '#94A3B8',
+  bgLight: '#F8FAFC', // Clean neutral storefront ground
+  cardBgIvory: '#F1F5F9', // Subtle neutral tone step
+  borderLight: '#E2E8F0',
+  borderIvory: '#E2E8F0',
+  darkBg: '#090D16',
+  darkCardBg: '#111827',
+  darkBorder: '#1F2937',
 } as const;
 
 export const STOREFRONT_FONTS = {
-  serif: "'Playfair Display', Georgia, serif",
+  serif: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
 } as const;

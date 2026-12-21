@@ -65,14 +65,17 @@ public class MoMoPaymentProvider : IPaymentGatewayProvider
                     orderCode = momoOrderId;
                 }
 
-                if (!string.IsNullOrEmpty(signature))
+                if (!string.IsNullOrWhiteSpace(secretKey) && !string.IsNullOrEmpty(signature))
                 {
                     var rawHash = $"amount={rawAmount}&orderId={momoOrderId}&resultCode={resultCode}&transId={transId}";
                     var expectedSignature = HmacSha256(secretKey, rawHash);
-                    isValidSignature = string.Equals(expectedSignature, signature, StringComparison.OrdinalIgnoreCase);
+                    var expectedBytes = Encoding.UTF8.GetBytes(expectedSignature.ToLowerInvariant());
+                    var actualBytes = Encoding.UTF8.GetBytes(signature.Trim().ToLowerInvariant());
+                    isValidSignature = expectedBytes.Length == actualBytes.Length
+                        && CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
                 }
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
             {
                 errorMessage = "Invalid JSON body format.";
             }

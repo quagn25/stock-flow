@@ -40,7 +40,7 @@ export const InventoryTransactionList: React.FC<InventoryTransactionListProps> =
       render: (_, record) => (
         <Space direction="vertical" size={0}>
           <Text strong>{record.productName}</Text>
-          <Text type="secondary" style={{ fontSize: '12px' }}>{record.sku}</Text>
+          <Text type="secondary" style={{ fontSize: '12px' }}>{record.productSKU || record.sku}</Text>
         </Space>
       ),
       hidden: !!productId, // Hide if viewing within a specific product drawer
@@ -49,16 +49,46 @@ export const InventoryTransactionList: React.FC<InventoryTransactionListProps> =
       title: 'Loại',
       dataIndex: 'type',
       key: 'type',
-      render: (type: string) => {
+      render: (type: string | number) => {
         let color = 'default';
-        let label = type;
-        switch (type) {
-          case 'Import': color = 'blue'; label = 'Nhập PO'; break;
-          case 'Sale': color = 'green'; label = 'Bán hàng'; break;
-          case 'OrderCancellationRestock': color = 'cyan'; label = 'Hoàn hàng (Hủy đơn)'; break;
-          case 'ManualIssue': color = 'red'; label = 'Xuất thủ công'; break;
-          case 'AdjustmentIn': color = 'geekblue'; label = 'Kiểm kê (Tăng)'; break;
-          case 'AdjustmentOut': color = 'volcano'; label = 'Kiểm kê (Giảm)'; break;
+        let label = String(type);
+        const typeStr = String(type);
+        switch (typeStr) {
+          case 'Import':
+          case '1':
+            color = 'blue';
+            label = 'Nhập PO';
+            break;
+          case 'Sale':
+          case '2':
+            color = 'green';
+            label = 'Bán hàng';
+            break;
+          case 'Return':
+          case '3':
+            color = 'purple';
+            label = 'Khách trả hàng';
+            break;
+          case 'AdjustmentIn':
+          case '4':
+            color = 'geekblue';
+            label = 'Kiểm kê (Tăng)';
+            break;
+          case 'AdjustmentOut':
+          case '5':
+            color = 'volcano';
+            label = 'Kiểm kê (Giảm)';
+            break;
+          case 'OrderCancellationRestock':
+          case '6':
+            color = 'cyan';
+            label = 'Hoàn hàng (Hủy đơn)';
+            break;
+          case 'ManualIssue':
+          case '7':
+            color = 'red';
+            label = 'Xuất thủ công';
+            break;
         }
         return <Tag color={color}>{label}</Tag>;
       }
@@ -88,8 +118,8 @@ export const InventoryTransactionList: React.FC<InventoryTransactionListProps> =
     },
     {
       title: 'Người thực hiện',
-      dataIndex: 'createdByUserFullName',
-      key: 'createdByUserFullName',
+      key: 'createdByUserName',
+      render: (_, record) => record.createdByUserName || record.createdByUserFullName || '-',
     },
     {
       title: 'Ghi chú / Tham chiếu',
@@ -109,7 +139,10 @@ export const InventoryTransactionList: React.FC<InventoryTransactionListProps> =
           placeholder="Lọc theo loại giao dịch"
           allowClear
           style={{ width: 200 }}
-          onChange={(val) => setType(val)}
+          onChange={(val) => {
+            setType(val);
+            setPage(1);
+          }}
           options={[
             { value: 'Import', label: 'Nhập hàng từ PO' },
             { value: 'Sale', label: 'Bán hàng (Trừ kho)' },
@@ -122,10 +155,11 @@ export const InventoryTransactionList: React.FC<InventoryTransactionListProps> =
         <RangePicker 
           onChange={(dates) => {
             if (dates && dates[0] && dates[1]) {
-              setDateRange([dates[0].toISOString(), dates[1].toISOString()]);
+              setDateRange([dates[0].startOf('day').toISOString(), dates[1].endOf('day').toISOString()]);
             } else {
               setDateRange(undefined);
             }
+            setPage(1);
           }}
         />
       </Space>
@@ -146,6 +180,7 @@ export const InventoryTransactionList: React.FC<InventoryTransactionListProps> =
             setPageSize(s);
           }
         }}
+        scroll={{ x: 'max-content' }}
       />
     </div>
   );

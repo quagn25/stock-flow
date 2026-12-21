@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using StockFlow.Application.Features.Payments.Providers;
 using StockFlow.Application.Features.Payments.Services;
 
@@ -9,6 +10,8 @@ namespace StockFlow.API.Controllers;
 [Route("api/payments/webhooks")]
 [ApiController]
 [AllowAnonymous]
+[EnableRateLimiting("AuthRateLimit")]
+[RequestSizeLimit(65536)]
 public class PaymentWebhooksController : ControllerBase
 {
     private readonly IPaymentService _paymentService;

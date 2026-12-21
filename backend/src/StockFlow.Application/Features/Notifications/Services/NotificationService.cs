@@ -67,11 +67,15 @@ public class NotificationService : INotificationService
         string message,
         string? resourceUrl = null,
         long? relatedEntityId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool saveChanges = true)
     {
         var notification = new Notification(
             recipientUserId, type, title, message, resourceUrl, relatedEntityId);
         await _notificationRepository.AddAsync(notification, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        if (saveChanges)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
     }
 }

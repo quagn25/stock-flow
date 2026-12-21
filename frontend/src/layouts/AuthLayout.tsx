@@ -19,9 +19,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
   titlePrefix,
   serifSuffix,
   subtitle,
-  heroQuote = 'Tươi ngon từ nông trại, an lành cho mỗi bữa ăn.',
-  heroSubtitle = 'Hàng ngàn sản phẩm nông sản hữu cơ, trái cây sạch và hạt dinh dưỡng cao cấp được tuyển chọn nghiêm ngặt.',
-  heroImage = 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=800&q=80',
+  heroQuote = 'Thực phẩm thiết yếu, mua sắm gọn gàng mỗi ngày.',
+  heroSubtitle = 'Hệ thống siêu thị mini StockFlow giúp bạn dễ dàng chọn mua rau củ, sữa, đồ uống và hàng tiêu dùng với giá minh bạch, hạn dùng rõ ràng.',
+  heroImage = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80',
 }) => {
   const { isDark, toggleTheme } = useTheme();
 
@@ -36,7 +36,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
       }}
     >
       {/* ==========================================================
-          LEFT HERO PANEL: Vegist Organic Branding & Visual Showcase
+          LEFT HERO PANEL: StockFlow Branding & Showcase
           (Hidden on mobile/tablet < 992px)
          ========================================================== */}
       <div
@@ -82,30 +82,40 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
 
         {/* Brand Header */}
         <div style={{ position: 'relative', zIndex: 2 }}>
-          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-            <div style={{ color: '#ffffff', display: 'flex', alignItems: 'center' }}>
-              <svg width="36" height="36" viewBox="0 0 40 40" fill="none">
-                <path d="M20 5C14 5 10 11 11 19C12 25 18 29 20 29C22 29 28 25 29 19C30 11 26 5 20 5Z" fill="#ffffff" />
-                <path d="M20 5V29" stroke="#cb4b27" strokeWidth="1.5" strokeLinecap="round" />
-                <path d="M12 14C8 12 5 15 6 20C7 24 12 26 14 26C13 22 13 17 12 14Z" fill="#79a206" />
-                <path d="M28 14C32 12 35 15 34 20C33 24 28 26 26 26C27 22 27 17 28 14Z" fill="#79a206" />
+          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                border: '1px solid rgba(255, 255, 255, 0.28)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
             </div>
             <div>
               <span
                 style={{
-                  fontSize: 26,
-                  fontWeight: 900,
+                  fontSize: 24,
+                  fontWeight: 800,
                   letterSpacing: '-0.02em',
                   color: '#ffffff',
-                  lineHeight: 1,
+                  lineHeight: 1.05,
                   display: 'block',
                 }}
               >
-                Vegist
+                StockFlow
               </span>
-              <span style={{ fontSize: 9.5, fontWeight: 700, color: 'rgba(255,255,255,0.85)', letterSpacing: '0.15em' }}>
-                ORGANIC STORE
+              <span style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.85)', letterSpacing: '0.12em' }}>
+                SIÊU THỊ MINI
               </span>
             </div>
           </Link>
@@ -115,17 +125,16 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         <div style={{ position: 'relative', zIndex: 2, margin: '40px 0' }}>
           <h1
             style={{
-              fontFamily: STOREFRONT_FONTS.serif,
-              fontStyle: 'italic',
-              fontWeight: 400,
-              fontSize: 'clamp(28px, 2.8vw, 42px)',
+              fontFamily: STOREFRONT_FONTS.sans,
+              fontWeight: 700,
+              fontSize: 'clamp(28px, 2.6vw, 38px)',
               lineHeight: 1.25,
               color: '#ffffff',
               margin: '0 0 16px 0',
               letterSpacing: '-0.02em',
             }}
           >
-            "{heroQuote}"
+            {heroQuote}
           </h1>
           <p
             style={{
@@ -140,68 +149,59 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             {heroSubtitle}
           </p>
 
-          {/* Plate Image with Yellow Circular Sticker Badge */}
+          {/* Clean Rounded Showcase Image */}
           <div style={{ position: 'relative', display: 'inline-block' }}>
             <div
               style={{
-                width: 'clamp(180px, 20vw, 240px)',
-                height: 'clamp(180px, 20vw, 240px)',
-                borderRadius: '50%',
+                width: 'clamp(190px, 20vw, 250px)',
+                height: 'clamp(190px, 20vw, 250px)',
+                borderRadius: 20,
                 overflow: 'hidden',
-                boxShadow: '0 16px 36px rgba(0, 0, 0, 0.25)',
-                border: '6px solid rgba(255, 255, 255, 0.2)',
+                boxShadow: '0 16px 36px rgba(0, 0, 0, 0.2)',
+                border: '4px solid rgba(255, 255, 255, 0.22)',
               }}
             >
               <img
                 src={heroImage}
-                alt="Vegist Farm"
+                alt="Không gian siêu thị mini StockFlow"
+                loading="eager"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             </div>
 
-            {/* Rotating Yellow Badge */}
+            {/* Clean Label Pill */}
             <div
               style={{
                 position: 'absolute',
-                top: -10,
-                right: -10,
-                width: 76,
-                height: 76,
-                borderRadius: '50%',
-                backgroundColor: STOREFRONT_COLORS.yellow,
-                color: STOREFRONT_COLORS.textDark,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                textAlign: 'center',
-                padding: 6,
-                fontSize: 8,
-                fontWeight: 900,
-                lineHeight: 1.15,
-                transform: 'rotate(12deg)',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                bottom: 12,
+                right: -12,
+                borderRadius: 8,
+                backgroundColor: '#ffffff',
+                color: STOREFRONT_COLORS.primaryDark,
+                padding: '6px 12px',
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: '0.02em',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.14)',
               }}
             >
-              <span style={{ fontSize: 11 }}>🌱</span>
-              <span>100% ORGANIC</span>
-              <span style={{ fontSize: 7, opacity: 0.85 }}>VEGIST 2026</span>
+              Quản lý hạn dùng FEFO
             </div>
           </div>
 
           {/* Trust Points */}
           <div style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: '#ffffff' }}>
-              <CheckCircleFilled style={{ color: STOREFRONT_COLORS.yellow, fontSize: 16 }} />
-              <span>Nông sản tươi đạt tiêu chuẩn VietGAP & GlobalGAP</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: '#ffffff' }}>
+              <CheckCircleFilled style={{ color: '#a7f3d0', fontSize: 16 }} />
+              <span>Hàng hóa thiết yếu đa dạng, niêm yết giá rõ ràng</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: '#ffffff' }}>
-              <CheckCircleFilled style={{ color: STOREFRONT_COLORS.yellow, fontSize: 16 }} />
-              <span>Giao hàng hỏa tốc trong 2 giờ tại nội thành</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: '#ffffff' }}>
+              <CheckCircleFilled style={{ color: '#a7f3d0', fontSize: 16 }} />
+              <span>Theo dõi trạng thái đơn hàng & mua lại chỉ một chạm</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: '#ffffff' }}>
-              <CheckCircleFilled style={{ color: STOREFRONT_COLORS.yellow, fontSize: 16 }} />
-              <span>Tích điểm thành viên & ưu đãi độc quyền tới 50%</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, color: '#ffffff' }}>
+              <CheckCircleFilled style={{ color: '#a7f3d0', fontSize: 16 }} />
+              <span>Áp dụng mã ưu đãi trực tiếp ngay trong bước thanh toán</span>
             </div>
           </div>
         </div>
@@ -212,16 +212,16 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             position: 'relative',
             zIndex: 2,
             fontSize: 12,
-            color: 'rgba(255, 255, 255, 0.75)',
+            color: 'rgba(255, 255, 255, 0.8)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            borderTop: '1px solid rgba(255, 255, 255, 0.15)',
+            borderTop: '1px solid rgba(255, 255, 255, 0.18)',
             paddingTop: 16,
           }}
         >
-          <span>© 2026 Vegist Organic Storefront</span>
-          <span>Hotline: 1900 6868</span>
+          <span>© 2026 StockFlow</span>
+          <span>Siêu thị mini & POS</span>
         </div>
       </div>
 
@@ -312,17 +312,27 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         >
           {/* Mobile Brand Logo */}
           <div style={{ textAlign: 'center', marginBottom: 20 }} className="auth-mobile-logo">
-            <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-              <div style={{ color: STOREFRONT_COLORS.primary, display: 'flex', alignItems: 'center' }}>
-                <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
-                  <path d="M20 5C14 5 10 11 11 19C12 25 18 29 20 29C22 29 28 25 29 19C30 11 26 5 20 5Z" fill="#cb4b27" />
-                  <path d="M20 5V29" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
-                  <path d="M12 14C8 12 5 15 6 20C7 24 12 26 14 26C13 22 13 17 12 14Z" fill="#79a206" />
-                  <path d="M28 14C32 12 35 15 34 20C33 24 28 26 26 26C27 22 27 17 28 14Z" fill="#79a206" />
+            <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 8,
+                  backgroundColor: STOREFRONT_COLORS.primary,
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
                 </svg>
               </div>
-              <span style={{ fontSize: 24, fontWeight: 900, color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark, letterSpacing: '-0.02em' }}>
-                Vegist
+              <span style={{ fontSize: 22, fontWeight: 800, color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark, letterSpacing: '-0.02em' }}>
+                StockFlow
               </span>
             </Link>
           </div>
@@ -331,26 +341,16 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           <div style={{ marginBottom: 28 }}>
             <h2
               style={{
-                fontSize: 'clamp(24px, 2.5vw, 30px)',
-                fontWeight: 900,
+                fontSize: 'clamp(24px, 2.5vw, 28px)',
+                fontWeight: 800,
                 color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
                 margin: '0 0 8px 0',
                 letterSpacing: '-0.02em',
-                lineHeight: 1.2,
+                lineHeight: 1.25,
               }}
             >
               {titlePrefix}{' '}
-              <span
-                style={{
-                  fontFamily: STOREFRONT_FONTS.serif,
-                  fontWeight: 400,
-                  fontStyle: 'italic',
-                  textDecoration: 'underline',
-                  textDecorationColor: STOREFRONT_COLORS.primary,
-                  textUnderlineOffset: '5px',
-                  textDecorationThickness: '2px',
-                }}
-              >
+              <span style={{ color: STOREFRONT_COLORS.primary }}>
                 {serifSuffix}
               </span>
             </h2>
@@ -381,7 +381,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             marginTop: 24,
           }}
         >
-          An toàn • Bảo mật • Chuẩn nông sản hữu cơ Vegist Store
+          An toàn · Bảo mật · Siêu thị mini StockFlow
         </div>
       </div>
 

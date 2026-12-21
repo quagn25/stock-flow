@@ -40,10 +40,13 @@ public class VnPayPaymentProvider : IPaymentGatewayProvider
 
         bool isValidSignature = false;
 
-        if (!string.IsNullOrEmpty(vnp_SecureHash))
+        if (!string.IsNullOrWhiteSpace(hashSecret) && !string.IsNullOrEmpty(vnp_SecureHash))
         {
             var calculatedHash = HmacSha512(hashSecret, rawData);
-            isValidSignature = string.Equals(calculatedHash, vnp_SecureHash, StringComparison.OrdinalIgnoreCase);
+            var expectedBytes = Encoding.UTF8.GetBytes(calculatedHash.ToLowerInvariant());
+            var actualBytes = Encoding.UTF8.GetBytes(vnp_SecureHash.Trim().ToLowerInvariant());
+            isValidSignature = expectedBytes.Length == actualBytes.Length
+                && CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
         }
 
         decimal amount = 0;

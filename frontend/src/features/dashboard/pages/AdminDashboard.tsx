@@ -5,6 +5,7 @@ import {
   SyncOutlined,
   PlusOutlined,
   AlertOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -16,16 +17,17 @@ import {
   useGetCategoryDistributionQuery,
   useGetRecentTransactionsQuery,
 } from '../../reports/reportApi';
-import { useGetLowStockAlertsQuery } from '../../inventory/inventoryApi';
+import { useGetLowStockAlertsQuery, useGetExpiringBatchesQuery } from '../../inventory/inventoryApi';
+import { useGetProductsQuery } from '../../products/productApi';
 import { useAppSelector } from '../../../store/hooks';
 import { useTheme } from '../../../context/ThemeContext';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 
-import { DashboardHeroCard } from '../components/DashboardHeroCard';
 import { XntKpiCards } from '../components/XntKpiCards';
 import { MonthlyXntComboChart } from '../components/MonthlyXntComboChart';
 import { CategoryStockDonutChart } from '../components/CategoryStockDonutChart';
 import { RecentTransactionsFeed } from '../components/RecentTransactionsFeed';
+import { ImportProductModal } from '../../products/components/ImportProductModal';
 
 export const AdminDashboard: React.FC = () => {
   useDocumentTitle('Trung Tâm Quản Trị Kho XNT');
@@ -34,6 +36,7 @@ export const AdminDashboard: React.FC = () => {
   const { isDark } = useTheme();
 
   const [selectedPeriod, setSelectedPeriod] = useState<string>('month');
+  const [isImportModalVisible, setIsImportModalVisible] = useState(false);
 
   // Queries
   const { data: metrics, isLoading: isMetricsLoading, refetch: refetchMetrics } = useGetMetricsQuery(selectedPeriod);
@@ -42,6 +45,14 @@ export const AdminDashboard: React.FC = () => {
   const { data: recentTransactions, isLoading: isTxLoading } = useGetRecentTransactionsQuery(6);
   const { data: topProductsReport, isLoading: isTopLoading } = useGetTopProductsQuery({ top: 5 });
   const { data: lowStockData, isLoading: isLowStockLoading } = useGetLowStockAlertsQuery({ pageSize: 5 });
+  const { data: expiringBatches = [], isLoading: isExpiringLoading } = useGetExpiringBatchesQuery(30);
+  const { data: allProducts = [] } = useGetProductsQuery({});
+
+  const productNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    allProducts.forEach((p) => map.set(p.id, p.name));
+    return map;
+  }, [allProducts]);
 
   // Order fulfillment calculation
   const completed = metrics?.completedOrders || 0;
@@ -57,9 +68,10 @@ export const AdminDashboard: React.FC = () => {
   const periodLabel = useMemo(() => {
     const now = dayjs();
     switch (selectedPeriod) {
-      case 'quarter':
+      case 'quarter': {
         const q = Math.floor(now.month() / 3) + 1;
         return `Quý ${q}/${now.year()} (01/${(q - 1) * 3 + 1} - 30/${q * 3})`;
+      }
       case 'year':
         return `Năm ${now.year()} (01/01 - 31/12)`;
       case 'all':
@@ -89,19 +101,16 @@ export const AdminDashboard: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 32 }}>
-      {/* 1. Header Action Bar with Synchronized Period Filter */}
+      {/* 1. Header Action Bar (no redundant hero banner) */}
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h1 style={{ fontSize: 24, fontWeight: 800, color: colors.textMain, margin: 0, letterSpacing: '-0.02em' }}>
-              Trung tâm Điều hành & Quản lý Kho Xuất - Nhập - Tồn (XNT)
+            <h1 style={{ fontSize: 22, fontWeight: 700, color: colors.textMain, margin: 0, letterSpacing: '-0.02em' }}>
+              Tổng quan Kho & Kinh doanh
             </h1>
-            <Tag color="success" style={{ borderRadius: 6, fontWeight: 700, fontSize: 11, border: 'none' }}>
-              Trực tuyến
-            </Tag>
           </div>
-          <p style={{ margin: '4px 0 0 0', color: colors.textMuted, fontSize: 13.5 }}>
-            Xin chào, <strong>{user?.fullName || 'Quản trị viên'}</strong>. Theo dõi vốn lưu động, tồn kho an toàn và hiệu quả kinh doanh thời gian thực.
+          <p style={{ margin: '4px 0 0 0', color: colors.textMuted, fontSize: 13 }}>
+            {user?.fullName || 'Quản trị viên'} · Kỳ báo cáo: <strong style={{ color: colors.textMain }}>{periodLabel}</strong>
           </p>
         </div>
 
@@ -139,6 +148,21 @@ export const AdminDashboard: React.FC = () => {
           </Button>
 
           <Button
+            icon={<UploadOutlined />}
+            onClick={() => setIsImportModalVisible(true)}
+            style={{
+              height: 38,
+              borderRadius: 8,
+              borderColor: isDark ? '#374151' : '#e2e8f0',
+              backgroundColor: colors.cardBg,
+              color: colors.textMain,
+              fontWeight: 500,
+            }}
+          >
+            Nhập Excel
+          </Button>
+
+          <Button
             type="primary"
             icon={<PlusOutlined />}
             onClick={() => navigate('/admin/purchase-orders')}
@@ -155,32 +179,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Date Range Chip */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: -8 }}>
-        <span
-          style={{
-            fontSize: 12,
-            padding: '4px 10px',
-            borderRadius: 6,
-            backgroundColor: isDark ? '#1f2937' : '#f1f5f9',
-            color: colors.textMuted,
-            fontWeight: 500,
-            border: `1px solid ${isDark ? '#374151' : '#e2e8f0'}`,
-          }}
-        >
-          Kỳ báo cáo đang chọn: <strong style={{ color: colors.textMain }}>{periodLabel}</strong>
-        </span>
-      </div>
-
-      {/* 2. Hero Card: Giá trị tồn kho & Vòng tròn tỷ lệ an toàn */}
-      <DashboardHeroCard
-        metrics={metrics}
-        isLoading={isMetricsLoading}
-        isDark={isDark}
-        periodLabel={periodLabel}
-      />
-
-      {/* 3. 4 Clean Authentic Operational Metric Cards (XNT KPIs) */}
+      {/* 2. 5 Flat Typographic KPIs (no gradients, no pastel icon boxes, no fake fallbacks) */}
       <XntKpiCards
         metrics={metrics}
         isLoading={isMetricsLoading}
@@ -217,21 +216,21 @@ export const AdminDashboard: React.FC = () => {
             isDark={isDark}
           />
 
-          {/* Top Selling Products with Medals */}
+          {/* Top Selling Products (clean tabular ranks, single brand hue bar) */}
           <Card
             bordered={false}
             style={{
-              borderRadius: 14,
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+              borderRadius: 10,
+              boxShadow: 'none',
               border: colors.cardBorder,
               backgroundColor: colors.cardBg,
             }}
-            bodyStyle={{ padding: '22px 24px' }}
+            bodyStyle={{ padding: '20px 22px' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: colors.textMain }}>Top 5 sản phẩm xuất nhiều nhất</div>
-                <div style={{ fontSize: 12, color: colors.textMuted }}>Dẫn đầu về doanh thu và sản lượng xuất bán trong kỳ</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: colors.textMain }}>Top 5 sản phẩm xuất nhiều nhất</div>
+                <div style={{ fontSize: 12, color: colors.textMuted }}>Xếp theo doanh thu xuất bán thực tế</div>
               </div>
               <Button
                 type="link"
@@ -241,7 +240,7 @@ export const AdminDashboard: React.FC = () => {
                   padding: '4px 8px',
                   fontSize: 13,
                   fontWeight: 600,
-                  color: '#059669',
+                  color: '#0d9468',
                 }}
               >
                 Tất cả →
@@ -255,9 +254,8 @@ export const AdminDashboard: React.FC = () => {
                 Chưa có dữ liệu sản phẩm xuất bán trong kỳ.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {topProductsReport?.products.map((item, index) => {
-                  const medals = ['#f5b301', '#9aa5b8', '#cd7f32', '#94a3b8', '#94a3b8'];
                   const maxRevenue = topProductsReport.products[0]?.totalRevenue || 1;
                   const ratio = Math.min(100, Math.round((item.totalRevenue / maxRevenue) * 100));
 
@@ -268,52 +266,43 @@ export const AdminDashboard: React.FC = () => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        padding: '12px 14px',
-                        borderRadius: 10,
+                        padding: '10px 12px',
+                        borderRadius: 8,
                         backgroundColor: colors.itemBg,
                         border: `1px solid ${colors.divider}`,
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1, paddingRight: 16 }}>
-                        {/* Medal Badge */}
-                        <div
+                        <span
                           style={{
-                            width: 26,
-                            height: 26,
-                            borderRadius: '50%',
-                            backgroundColor: medals[index % medals.length],
-                            color: '#ffffff',
-                            fontWeight: 800,
-                            fontSize: 12,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            width: 22,
+                            fontWeight: 600,
+                            fontSize: 13,
+                            color: colors.textMuted,
+                            fontVariantNumeric: 'tabular-nums',
                             flexShrink: 0,
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
                           }}
                         >
-                          {index + 1}
-                        </div>
+                          {index + 1}.
+                        </span>
 
-                        {/* Title and Volume Bar */}
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
                             <span style={{ fontWeight: 600, color: colors.textMain, fontSize: 13.5, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                               {item.productName}
                             </span>
-                            <span style={{ fontSize: 12, color: colors.textMuted, flexShrink: 0, marginLeft: 8 }}>
-                              {item.totalQuantitySold.toLocaleString()} đơn vị
+                            <span style={{ fontSize: 12, color: colors.textMuted, flexShrink: 0, marginLeft: 8, fontVariantNumeric: 'tabular-nums' }}>
+                              {item.totalQuantitySold.toLocaleString('vi-VN')} đv
                             </span>
                           </div>
 
-                          {/* Volume Progress Bar */}
-                          <div style={{ height: 6, borderRadius: 3, backgroundColor: isDark ? '#374151' : '#e2e8f0', overflow: 'hidden' }}>
+                          <div style={{ height: 4, borderRadius: 2, backgroundColor: isDark ? '#374151' : '#e2e8f0', overflow: 'hidden' }}>
                             <div
                               style={{
                                 width: `${ratio}%`,
                                 height: '100%',
-                                background: 'linear-gradient(90deg, #fb923c, #ea580c)',
-                                borderRadius: 3,
+                                backgroundColor: '#0d9468',
+                                borderRadius: 2,
                               }}
                             />
                           </div>
@@ -321,11 +310,11 @@ export const AdminDashboard: React.FC = () => {
                       </div>
 
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontWeight: 700, color: '#059669', fontSize: 14, fontVariantNumeric: 'tabular-nums' }}>
+                        <div style={{ fontWeight: 700, color: colors.textMain, fontSize: 13.5, fontVariantNumeric: 'tabular-nums' }}>
                           {item.totalRevenue.toLocaleString('vi-VN')} ₫
                         </div>
                         <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>
-                          SKU: {item.sku}
+                          {item.sku}
                         </div>
                       </div>
                     </div>
@@ -336,20 +325,104 @@ export const AdminDashboard: React.FC = () => {
           </Card>
         </Col>
 
-        {/* Right Column: Cảnh Báo Tồn Kho & Tiến Độ Xử Lý Đơn */}
+        {/* Right Column: Lô sắp hết hạn FEFO, Cảnh Báo Tồn Kho & Tiến Độ Đơn */}
         <Col xs={24} xl={10} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Cảnh báo lô hàng sắp hết hạn (FEFO) */}
+          <Card
+            bordered={false}
+            style={{
+              borderRadius: 10,
+              boxShadow: 'none',
+              border: expiringBatches.some((b) => (b.daysUntilExpiry ?? 99) <= 7)
+                ? (isDark ? '1px solid #7f1d1d' : '1px solid #fecaca')
+                : colors.cardBorder,
+              backgroundColor: colors.cardBg,
+            }}
+            bodyStyle={{ padding: '20px 22px' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: colors.textMain }}>
+                    Lô sắp hết hạn (FEFO)
+                  </span>
+                  {expiringBatches.length > 0 && (
+                    <Tag color="warning" style={{ borderRadius: 6, padding: '0 7px', fontWeight: 600, fontSize: 11, margin: 0 }}>
+                      {expiringBatches.length} lô
+                    </Tag>
+                  )}
+                </div>
+                <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
+                  Hạn sử dụng còn ≤ 30 ngày cần ưu tiên xuất trước
+                </div>
+              </div>
+              <Button
+                type="link"
+                onClick={() => navigate('/admin/inventory')}
+                style={{ height: 34, padding: '4px 8px', fontSize: 13, fontWeight: 600, color: '#0d9468' }}
+              >
+                Xem kho →
+              </Button>
+            </div>
+
+            {isExpiringLoading ? (
+              <div style={{ padding: '24px 0', textAlign: 'center' }}><Spin /></div>
+            ) : expiringBatches.length === 0 ? (
+              <div style={{ padding: '18px 0', textAlign: 'center', color: colors.textMuted, fontSize: 13 }}>
+                Không có lô hàng nào sắp hết hạn trong 30 ngày tới.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {expiringBatches.slice(0, 5).map((batch) => {
+                  const days = batch.daysUntilExpiry ?? 0;
+                  const isUrgent = days <= 7;
+                  return (
+                    <div
+                      key={batch.id}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        backgroundColor: colors.itemBg,
+                        border: `1px solid ${colors.divider}`,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13, color: colors.textMain, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {productNameById.get(batch.productId) || `SP #${batch.productId}`}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                          {batch.batchNumber} · Còn {batch.quantity} đv
+                        </div>
+                      </div>
+                      <Tag
+                        color={days < 0 || isUrgent ? 'error' : 'warning'}
+                        style={{ margin: 0, fontWeight: 600, fontSize: 11.5, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}
+                      >
+                        {days < 0 ? `Quá hạn ${Math.abs(days)}d` : days === 0 ? 'Hết hạn hôm nay' : `Còn ${days} ngày`}
+                      </Tag>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
           {/* Cảnh Báo Tồn Kho Dưới Định Mức với nút gom đơn */}
           <Card
             bordered={false}
             style={{
-              borderRadius: 14,
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+              borderRadius: 10,
+              boxShadow: 'none',
               border: (lowStockData?.items?.length || 0) > 0 
                 ? (isDark ? '1px solid #7c2d12' : '1px solid #fed7aa')
                 : colors.cardBorder,
               backgroundColor: colors.cardBg,
             }}
-            bodyStyle={{ padding: '22px 24px' }}
+            bodyStyle={{ padding: '20px 22px' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div>
@@ -539,6 +612,12 @@ export const AdminDashboard: React.FC = () => {
           </Card>
         </Col>
       </Row>
+
+      <ImportProductModal
+        visible={isImportModalVisible}
+        onClose={() => setIsImportModalVisible(false)}
+        onSuccess={() => refetchMetrics()}
+      />
     </div>
   );
 };

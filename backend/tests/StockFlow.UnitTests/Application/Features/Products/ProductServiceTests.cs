@@ -74,7 +74,7 @@ public class ProductServiceTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("Conflict.Conflict.Product.SkuExists", result.Error.Code);
+        Assert.Equal("Conflict.Product.SkuExists", result.Error.Code);
         
         _productRepositoryMock.Verify(repo => repo.AddAsync(It.IsAny<Product>(), It.IsAny<CancellationToken>()), Times.Never);
     }

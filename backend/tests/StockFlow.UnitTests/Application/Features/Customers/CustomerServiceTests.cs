@@ -108,4 +108,28 @@ public class CustomerServiceTests
         Assert.Single(result.Value.Items);
         Assert.Equal(5, result.Value.Items.First().TotalOrders);
     }
+
+    [Fact]
+    public async Task GetCustomerByIdAsync_WhenCustomerExists_ReturnsCustomerSummaryWithTotalOrders()
+    {
+        // Arrange
+        var customer = new Customer(Guid.NewGuid(), "CUST-001", "Customer One", "cust1@test.com", "0909090909");
+        typeof(BaseEntity<int>).GetProperty("Id")?.SetValue(customer, 10);
+        var order1 = new Order("ORD-001", 10, "Customer One", "0909090909", "Address 1");
+        var order2 = new Order("ORD-002", 10, "Customer One", "0909090909", "Address 1");
+        customer.Orders.Add(order1);
+        customer.Orders.Add(order2);
+
+        _customerRepoMock.Setup(repo => repo.GetByIdWithOrdersAsync(10))
+            .ReturnsAsync(customer);
+
+        // Act
+        var result = await _customerService.GetCustomerByIdAsync(10);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(10, result.Value.Id);
+        Assert.Equal("Customer One", result.Value.FullName);
+        Assert.Equal(2, result.Value.TotalOrders);
+    }
 }

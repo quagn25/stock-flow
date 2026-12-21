@@ -21,11 +21,13 @@ import { InventoryTab } from '../components/InventoryTab';
 import { PurchaseTab } from '../components/PurchaseTab';
 import { PaymentTab } from '../components/PaymentTab';
 import { CustomerTab } from '../components/CustomerTab';
+import { useTheme } from '../../../context/ThemeContext';
 
 const { Title, Paragraph } = Typography;
 
 export const ReportsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<string>('revenue');
   const [filter, setFilter] = useState<ReportDateRangeQuery>({
     groupBy: 'Day',
@@ -108,7 +110,7 @@ export const ReportsPage: React.FC = () => {
   const showDateFilter = activeTab !== 'inventory';
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
         <div>
           <Title level={2} style={{ marginBottom: 8 }}>Báo Cáo & Phân Tích</Title>
@@ -124,10 +126,13 @@ export const ReportsPage: React.FC = () => {
             cursor: 'pointer',
             padding: '12px 18px',
             borderRadius: 12,
-            background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
-            border: '1px solid #a7f3d0',
+            background: isDark
+              ? 'linear-gradient(135deg, #064e3b 0%, #065f46 100%)'
+              : 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
+            border: isDark ? '1px solid #047857' : '1px solid #a7f3d0',
             display: 'flex',
             alignItems: 'center',
+            flexWrap: 'wrap',
             gap: 14,
             boxShadow: '0 2px 8px rgba(5, 150, 105, 0.08)',
             transition: 'all 0.2s ease',
@@ -144,15 +149,16 @@ export const ReportsPage: React.FC = () => {
               justifyContent: 'center',
               color: '#fff',
               fontSize: 18,
+              flexShrink: 0,
             }}
           >
             <CalculatorOutlined />
           </div>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#065f46' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: isDark ? '#ecfdf5' : '#065f46' }}>
               Báo Cáo Tổng Hợp Xuất - Nhập - Tồn (XNT) Mới
             </div>
-            <div style={{ fontSize: 11.5, color: '#047857' }}>
+            <div style={{ fontSize: 11.5, color: isDark ? '#a7f3d0' : '#047857' }}>
               Bảng cân đối 4 khối, tính lãi gộp và xuất file Excel kế toán
             </div>
           </div>

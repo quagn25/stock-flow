@@ -9,7 +9,8 @@ public record IdentityUserDto(
     bool IsActive,
     bool IsLockedOut,
     IList<string> Roles,
-    string? PhoneNumber = null);
+    string? PhoneNumber = null,
+    string? SecurityStamp = null);
 
 public interface IIdentityService
 {

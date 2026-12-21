@@ -1,5 +1,6 @@
 import { api } from '../../store/api';
 import type {
+  AvailableCouponDto,
   CouponDto,
   CouponListQuery,
   CreateCouponRequest,
@@ -37,7 +38,7 @@ export const couponApi = api.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [{ type: 'Coupon', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Coupon', id: 'LIST' }, { type: 'Coupon', id: 'AVAILABLE' }],
     }),
 
     updateCoupon: builder.mutation<CouponDto, { id: number; data: UpdateCouponRequest }>({
@@ -49,6 +50,7 @@ export const couponApi = api.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'Coupon', id },
         { type: 'Coupon', id: 'LIST' },
+        { type: 'Coupon', id: 'AVAILABLE' },
       ],
     }),
 
@@ -57,7 +59,7 @@ export const couponApi = api.injectEndpoints({
         url: `/admin/coupons/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [{ type: 'Coupon', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Coupon', id: 'LIST' }, { type: 'Coupon', id: 'AVAILABLE' }],
     }),
 
     toggleCouponStatus: builder.mutation<{ success: boolean; isActive: boolean }, number>({
@@ -68,7 +70,13 @@ export const couponApi = api.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'Coupon', id },
         { type: 'Coupon', id: 'LIST' },
+        { type: 'Coupon', id: 'AVAILABLE' },
       ],
+    }),
+
+    getAvailableCoupons: builder.query<AvailableCouponDto[], void>({
+      query: () => '/coupons/available',
+      providesTags: [{ type: 'Coupon', id: 'AVAILABLE' }],
     }),
 
     validateCoupon: builder.mutation<ValidateCouponResponse, ValidateCouponRequest>({
@@ -88,5 +96,6 @@ export const {
   useUpdateCouponMutation,
   useDeleteCouponMutation,
   useToggleCouponStatusMutation,
+  useGetAvailableCouponsQuery,
   useValidateCouponMutation,
 } = couponApi;

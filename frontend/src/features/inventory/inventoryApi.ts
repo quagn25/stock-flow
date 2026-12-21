@@ -1,4 +1,5 @@
 import { api } from '../../store/api';
+import { downloadFileWithAuth } from '../../store/authorizedDownload';
 import type { 
   InventoryDto, 
   InventoryDetailDto, 
@@ -10,7 +11,8 @@ import type {
   AdjustInventoryRequest,
   ManualIssueRequest,
   StocktakeRequest,
-  UpdateMinimumStockRequest
+  UpdateMinimumStockRequest,
+  InventoryBatchDto
 } from './types';
 
 export const inventoryApi = api.injectEndpoints({
@@ -18,7 +20,12 @@ export const inventoryApi = api.injectEndpoints({
     getInventoryList: builder.query<PagedList<InventoryDto>, InventoryListQuery>({
       query: (params) => ({
         url: '/inventory',
-        params,
+        params: {
+          pageIndex: params.pageIndex ?? params.pageNumber ?? 1,
+          pageSize: params.pageSize ?? 10,
+          searchTerm: params.searchTerm || undefined,
+          lowStockOnly: params.lowStockOnly ?? params.onlyLowStock ?? undefined,
+        },
       }),
       providesTags: ['Inventory'],
     }),
@@ -36,8 +43,15 @@ export const inventoryApi = api.injectEndpoints({
     getLowStockAlerts: builder.query<PagedList<InventoryDto>, LowStockQuery>({
       query: (params) => ({
         url: '/inventory/alerts/low-stock',
-        params,
+        params: {
+          pageIndex: params.pageIndex ?? params.pageNumber ?? 1,
+          pageSize: params.pageSize ?? 10,
+        },
       }),
+      providesTags: ['Inventory'],
+    }),
+    getExpiringBatches: builder.query<InventoryBatchDto[], number | void>({
+      query: (days = 30) => `/inventory/batches/expiring?days=${days ?? 30}`,
       providesTags: ['Inventory'],
     }),
     updateMinimumStock: builder.mutation<void, UpdateMinimumStockRequest>({
@@ -92,25 +106,18 @@ export const {
   useGetInventoryDetailQuery,
   useGetInventoryTransactionsQuery,
   useGetLowStockAlertsQuery,
+  useGetExpiringBatchesQuery,
   useUpdateMinimumStockMutation,
   useAdjustInventoryMutation,
   useManualIssueMutation,
   useStocktakeMutation,
 } = inventoryApi;
 
-export const downloadInventoryExcel = async (token?: string | null) => {
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5075/api';
-  const response = await fetch(`${baseUrl}/Inventory/export-excel`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) throw new Error('Không thể tải file Excel tồn kho');
-  const blob = await response.blob();
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `StockFlow_TonKho_${new Date().toISOString().slice(0, 10)}.xlsx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.URL.revokeObjectURL(url);
+export const downloadInventoryExcel = async (_token?: string | null) => {
+  void _token;
+  await downloadFileWithAuth(
+    '/Inventory/export-excel',
+    `StockFlow_TonKho_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    'Không thể tải file Excel tồn kho'
+  );
 };

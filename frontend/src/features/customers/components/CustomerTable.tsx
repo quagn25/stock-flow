@@ -104,12 +104,13 @@ const CustomerTable: React.FC = () => {
         rowKey="id"
         loading={isLoading}
         pagination={{
-          current: data?.pageNumber || 1,
-          pageSize: data?.pageSize || 10,
+          current: data?.page || data?.pageNumber || query.pageNumber || 1,
+          pageSize: data?.pageSize || query.pageSize || 10,
           total: data?.totalCount || 0,
           showSizeChanger: true,
         }}
         onChange={handleTableChange}
+        scroll={{ x: 'max-content' }}
       />
     </div>
   );

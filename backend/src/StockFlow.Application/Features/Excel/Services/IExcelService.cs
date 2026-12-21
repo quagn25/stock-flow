@@ -13,5 +13,5 @@ public interface IExcelService
     byte[] ExportInventoryToExcel(IEnumerable<InventoryExportDto> inventories);
     byte[] ExportXntReportToExcel(XntSummaryReportDto report);
     byte[] GenerateProductImportTemplate();
-    Task<ProductImportResultDto> ImportProductsFromExcelAsync(Stream stream, CancellationToken cancellationToken = default);
+    Task<ProductImportResultDto> ImportProductsFromExcelAsync(Stream stream, Guid createdByUserId, CancellationToken cancellationToken = default);
 }

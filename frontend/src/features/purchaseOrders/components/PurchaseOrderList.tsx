@@ -70,13 +70,26 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
     }
   };
 
-  const renderStatus = (status: PurchaseOrderStatus) => {
+  const renderStatus = (status: PurchaseOrderStatus | string | number) => {
     switch (status) {
-      case PurchaseOrderStatus.Draft: return <Tag color="default">Nháp</Tag>;
-      case PurchaseOrderStatus.Ordered: return <Tag color="processing">Đã đặt</Tag>;
-      case PurchaseOrderStatus.Received: return <Tag color="success">Đã nhận</Tag>;
-      case PurchaseOrderStatus.Cancelled: return <Tag color="error">Đã hủy</Tag>;
-      default: return <Tag>{status}</Tag>;
+      case PurchaseOrderStatus.Draft:
+      case 'Draft':
+      case '1':
+        return <Tag color="default">Nháp</Tag>;
+      case PurchaseOrderStatus.Ordered:
+      case 'Ordered':
+      case '2':
+        return <Tag color="processing">Đã đặt</Tag>;
+      case PurchaseOrderStatus.Received:
+      case 'Received':
+      case '3':
+        return <Tag color="success">Đã nhận</Tag>;
+      case PurchaseOrderStatus.Cancelled:
+      case 'Cancelled':
+      case '4':
+        return <Tag color="error">Đã hủy</Tag>;
+      default:
+        return <Tag>{status}</Tag>;
     }
   };
 
@@ -94,12 +107,17 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
       dataIndex: 'supplierName',
       key: 'supplierName',
     },
-    {
-      title: 'Tổng tiền',
-      dataIndex: 'totalAmount',
-      key: 'totalAmount',
-      render: (amount: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount),
-    },
+    ...(canEdit
+      ? [
+          {
+            title: 'Tổng tiền',
+            dataIndex: 'totalAmount',
+            key: 'totalAmount',
+            render: (amount: number) =>
+              new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount),
+          },
+        ]
+      : []),
     {
       title: 'Ngày dự kiến',
       dataIndex: 'expectedDeliveryDate',
@@ -115,35 +133,41 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
     {
       title: 'Thao tác',
       key: 'actions',
-      render: (_text: unknown, record: PurchaseOrderDto) => (
-        <Space size="small">
-          {canEdit && record.status === PurchaseOrderStatus.Draft && (
-            <Button size="small" type="primary" ghost icon={<EditOutlined />} onClick={() => onEdit(record)}>Sửa</Button>
-          )}
-          {canEdit && record.status === PurchaseOrderStatus.Draft && (
-            <Popconfirm title="Bạn có chắc muốn xác nhận đặt hàng?" onConfirm={() => handleConfirm(record.id)}>
-              <Button size="small" type="primary" icon={<CheckCircleOutlined />}>Xác nhận</Button>
-            </Popconfirm>
-          )}
-          {canEdit && record.status === PurchaseOrderStatus.Ordered && (
-            <Popconfirm title="Xác nhận đã nhận đủ hàng và nhập kho?" onConfirm={() => handleReceive(record.id)}>
-              <Button size="small" style={{ backgroundColor: '#52c41a', color: 'white' }} icon={<FileDoneOutlined />}>Nhận hàng</Button>
-            </Popconfirm>
-          )}
-          {canEdit && (record.status === PurchaseOrderStatus.Draft || record.status === PurchaseOrderStatus.Ordered) && (
-            <Popconfirm title="Bạn có chắc chắn muốn hủy đơn này?" onConfirm={() => handleCancel(record.id)}>
-              <Button size="small" danger icon={<CloseCircleOutlined />}>Hủy</Button>
-            </Popconfirm>
-          )}
-          <Button
-            size="small"
-            icon={<PrinterOutlined />}
-            onClick={() => setSelectedPOForPrint(record)}
-          >
-            In phiếu
-          </Button>
-        </Space>
-      ),
+      render: (_text: unknown, record: PurchaseOrderDto) => {
+        const status = record.status as unknown;
+        const isDraft = status === PurchaseOrderStatus.Draft || status === 'Draft' || status === '1' || status === 1;
+        const isOrdered = status === PurchaseOrderStatus.Ordered || status === 'Ordered' || status === '2' || status === 2;
+
+        return (
+          <Space size="small">
+            {canEdit && isDraft && (
+              <Button size="small" type="primary" ghost icon={<EditOutlined />} onClick={() => onEdit(record)}>Sửa</Button>
+            )}
+            {canEdit && isDraft && (
+              <Popconfirm title="Bạn có chắc muốn xác nhận đặt hàng?" onConfirm={() => handleConfirm(record.id)}>
+                <Button size="small" type="primary" icon={<CheckCircleOutlined />}>Xác nhận</Button>
+              </Popconfirm>
+            )}
+            {canEdit && isOrdered && (
+              <Popconfirm title="Xác nhận đã nhận đủ hàng và nhập kho?" onConfirm={() => handleReceive(record.id)}>
+                <Button size="small" style={{ backgroundColor: '#52c41a', color: 'white' }} icon={<FileDoneOutlined />}>Nhận hàng</Button>
+              </Popconfirm>
+            )}
+            {canEdit && (isDraft || isOrdered) && (
+              <Popconfirm title="Bạn có chắc chắn muốn hủy đơn này?" onConfirm={() => handleCancel(record.id)}>
+                <Button size="small" danger icon={<CloseCircleOutlined />}>Hủy</Button>
+              </Popconfirm>
+            )}
+            <Button
+              size="small"
+              icon={<PrinterOutlined />}
+              onClick={() => setSelectedPOForPrint(record)}
+            >
+              In phiếu
+            </Button>
+          </Space>
+        );
+      },
     },
   ];
 
@@ -163,14 +187,12 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
           allowClear
           onChange={(value) => setSupplierId(value)}
           showSearch
+          optionFilterProp="label"
+          options={suppliers?.map((s) => ({ value: s.id, label: s.name }))}
           filterOption={(input, option) =>
-            (option?.children as unknown as string).toLowerCase().includes(input.toLowerCase())
+            String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
           }
-        >
-          {suppliers?.map(s => (
-            <Option key={s.id} value={s.id}>{s.name}</Option>
-          ))}
-        </Select>
+        />
         <Select
           placeholder="Tất cả Trạng thái"
           style={{ width: 150 }}
@@ -190,6 +212,7 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
         rowKey="id"
         loading={isLoading || isFetching}
         pagination={{ pageSize: 10 }}
+        scroll={{ x: 'max-content' }}
       />
 
       {selectedPOForPrint && (

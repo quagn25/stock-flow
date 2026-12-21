@@ -17,8 +17,8 @@ const CARRIER_OPTIONS = [
   { value: 'Giao Hàng Nhanh (GHN)', label: 'Giao Hàng Nhanh (GHN)' },
   { value: 'Viettel Post', label: 'Viettel Post' },
   { value: 'Shopee Xpress (SPX)', label: 'Shopee Xpress (SPX)' },
-  { value: 'GrabExpress Nông Sản', label: 'GrabExpress Nông Sản' },
-  { value: 'Shipper Nội Bộ Vegist', label: 'Shipper Nội Bộ Vegist' },
+  { value: 'GrabExpress', label: 'GrabExpress' },
+  { value: 'Shipper Nội Bộ StockFlow', label: 'Shipper Nội Bộ StockFlow' },
 ];
 
 export const ShippingUpdateModal: React.FC<ShippingUpdateModalProps> = ({
@@ -56,7 +56,12 @@ export const ShippingUpdateModal: React.FC<ShippingUpdateModalProps> = ({
     form.setFieldsValue({ trackingCode: randomCode });
   };
 
-  const handleFinish = async (values: any) => {
+  const handleFinish = async (values: {
+    carrierName: string;
+    trackingCode?: string;
+    estimatedDeliveryDate?: { toISOString: () => string };
+    shippingNotes?: string;
+  }) => {
     try {
       await updateShippingMutation({
         id: order.id,
@@ -76,8 +81,9 @@ export const ShippingUpdateModal: React.FC<ShippingUpdateModalProps> = ({
       if (onOpenPrintLabel) {
         onOpenPrintLabel();
       }
-    } catch (err: any) {
-      message.error(err?.data?.description || err?.data?.message || 'Lỗi khi cập nhật vận chuyển!');
+    } catch (err: unknown) {
+      const error = err as { data?: { description?: string; message?: string } };
+      message.error(error?.data?.description || error?.data?.message || 'Lỗi khi cập nhật vận chuyển!');
     }
   };
 

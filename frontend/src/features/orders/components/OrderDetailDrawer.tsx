@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Drawer, Descriptions, Divider, Spin, Button, Tag } from 'antd';
+import { Drawer, Descriptions, Divider, Spin, Button, Tag, Grid } from 'antd';
 import { PrinterOutlined, CarOutlined, EditOutlined } from '@ant-design/icons';
 import WarehouseDocumentPrintModal from '../../../components/common/WarehouseDocumentPrintModal';
 import { useGetAdminOrderByIdQuery } from '../orderApi';
 import OrderStatusTag from './OrderStatusTag';
 import PaymentStatusTag from './PaymentStatusTag';
+import PaymentMethodTag from '../../payments/components/PaymentMethodTag';
 import OrderItemsTable from './OrderItemsTable';
 import OrderActions from './OrderActions';
 import { ShippingLabelPrintModal } from './ShippingLabelPrintModal';
@@ -16,18 +17,35 @@ interface Props {
 }
 
 const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md === false;
   const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
   const [showLabelModal, setShowLabelModal] = useState<boolean>(false);
   const [showShippingUpdateModal, setShowShippingUpdateModal] = useState<boolean>(false);
+  const [prevOrderId, setPrevOrderId] = useState<number | null>(orderId);
+
+  if (prevOrderId !== orderId) {
+    setPrevOrderId(orderId);
+    setShowPrintModal(false);
+    setShowLabelModal(false);
+    setShowShippingUpdateModal(false);
+  }
 
   const { data: order, isLoading, isError } = useGetAdminOrderByIdQuery(orderId as number, {
     skip: !orderId,
   });
 
+  const normalizedStatus = String(order?.status ?? '').toLowerCase();
+  const isTerminalOrder =
+    normalizedStatus === 'completed' ||
+    normalizedStatus === 'cancelled' ||
+    normalizedStatus === '5' ||
+    normalizedStatus === '6';
+
   return (
     <Drawer
       title={`Chi tiết đơn hàng: ${order?.orderCode || ''}`}
-      width={740}
+      width={isMobile ? '100%' : 740}
       open={!!orderId}
       onClose={onClose}
     >
@@ -51,12 +69,14 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
             <Button
               icon={<CarOutlined />}
               onClick={() => setShowLabelModal(true)}
-              style={{ fontWeight: 600, color: '#2563eb', borderColor: '#93c5fd' }}
+              disabled={isTerminalOrder}
+              style={{ fontWeight: 600, color: isTerminalOrder ? undefined : '#2563eb', borderColor: isTerminalOrder ? undefined : '#93c5fd' }}
             >
               In Tem Bưu Kiện A6
             </Button>
             <Button
               icon={<EditOutlined />}
+              disabled={isTerminalOrder}
               onClick={() => setShowShippingUpdateModal(true)}
             >
               Gán Mã Vận Đơn
@@ -81,6 +101,7 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
                   size="small"
                   type="link"
                   icon={<EditOutlined />}
+                  disabled={isTerminalOrder}
                   onClick={() => setShowShippingUpdateModal(true)}
                 >
                   Chỉnh sửa
@@ -88,7 +109,7 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
               </div>
             }
             bordered
-            column={2}
+            column={isMobile ? 1 : 2}
             size="small"
           >
             <Descriptions.Item label="Đơn vị vận chuyển">
@@ -127,7 +148,7 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
               {new Date(order.createdAt).toLocaleString('vi-VN')}
             </Descriptions.Item>
             <Descriptions.Item label="Phương thức TT">
-              {order.payment?.method || 'N/A'}
+              <PaymentMethodTag method={order.payment?.method} />
             </Descriptions.Item>
             <Descriptions.Item label="Trạng thái TT">
               <PaymentStatusTag status={order.payment?.status} />
@@ -186,11 +207,13 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
           )}
 
           {/* Shipping Parcel Label Modal */}
-          <ShippingLabelPrintModal
-            visible={showLabelModal}
-            order={order}
-            onClose={() => setShowLabelModal(false)}
-          />
+          {showLabelModal && (
+            <ShippingLabelPrintModal
+              visible={showLabelModal}
+              order={order}
+              onClose={() => setShowLabelModal(false)}
+            />
+          )}
 
           {/* Shipping Details Update Modal */}
           <ShippingUpdateModal

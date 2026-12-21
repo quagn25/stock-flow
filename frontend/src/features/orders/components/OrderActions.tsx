@@ -1,5 +1,6 @@
 import React from 'react';
-import { Button, Popconfirm, message } from 'antd';
+import { Button, message } from 'antd';
+import { ConfirmAction } from '../../../components/common';
 import type { OrderDto } from '../types';
 import {
   useConfirmOrderMutation,
@@ -44,8 +45,9 @@ const OrderActions: React.FC<Props> = ({ order }) => {
           message.success('Đã hủy đơn hàng');
           break;
       }
-    } catch (error: any) {
-      message.error(error?.data?.message || 'Có lỗi xảy ra');
+    } catch (error: unknown) {
+      const err = error as { data?: { message?: string } };
+      message.error(err?.data?.message || 'Có lỗi xảy ra');
     }
   };
 
@@ -54,7 +56,7 @@ const OrderActions: React.FC<Props> = ({ order }) => {
   return (
     <>
       {order.allowedActions.includes('Confirm') && (
-        <Popconfirm
+        <ConfirmAction
           title="Xác nhận đơn hàng?"
           description="Hành động này sẽ trừ tồn kho. Tiếp tục?"
           onConfirm={() => handleAction('Confirm')}
@@ -62,35 +64,46 @@ const OrderActions: React.FC<Props> = ({ order }) => {
           <Button size="small" type="primary" loading={isLoading}>
             Xác nhận
           </Button>
-        </Popconfirm>
+        </ConfirmAction>
       )}
       {order.allowedActions.includes('Processing') && (
-        <Button size="small" type="primary" onClick={() => handleAction('Processing')} loading={isLoading}>
-          Xử lý
-        </Button>
+        <ConfirmAction
+          title="Chuyển đơn sang đang xử lý?"
+          onConfirm={() => handleAction('Processing')}
+        >
+          <Button size="small" type="primary" loading={isLoading}>
+            Xử lý
+          </Button>
+        </ConfirmAction>
       )}
       {order.allowedActions.includes('Shipped') && (
-        <Button size="small" type="primary" onClick={() => handleAction('Shipped')} loading={isLoading}>
-          Giao hàng
-        </Button>
+        <ConfirmAction
+          title="Xác nhận giao hàng?"
+          onConfirm={() => handleAction('Shipped')}
+        >
+          <Button size="small" type="primary" loading={isLoading}>
+            Giao hàng
+          </Button>
+        </ConfirmAction>
       )}
       {order.allowedActions.includes('Complete') && (
-        <Popconfirm title="Hoàn thành đơn hàng?" onConfirm={() => handleAction('Complete')}>
+        <ConfirmAction title="Hoàn thành đơn hàng?" onConfirm={() => handleAction('Complete')}>
           <Button size="small" type="primary" loading={isLoading}>
             Hoàn thành
           </Button>
-        </Popconfirm>
+        </ConfirmAction>
       )}
       {order.allowedActions.includes('Cancel') && (
-        <Popconfirm
+        <ConfirmAction
           title="Hủy đơn hàng?"
           description="Bạn có chắc chắn muốn hủy đơn hàng này? Đơn đã xác nhận sẽ được hoàn lại tồn kho."
+          danger
           onConfirm={() => handleAction('Cancel')}
         >
           <Button size="small" danger loading={isLoading}>
             Hủy
           </Button>
-        </Popconfirm>
+        </ConfirmAction>
       )}
     </>
   );

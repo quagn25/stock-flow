@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Features.Customers.Repositories;
@@ -32,6 +33,9 @@ public class PosServiceTests
         _productRepoMock = new Mock<IRepository<Product, int>>();
         _inventoryRepoMock = new Mock<IRepository<DomainInventory, int>>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
+        _unitOfWorkMock
+            .Setup(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task<bool>>, CancellationToken>((action, ct) => action(ct));
         _mediatorMock = new Mock<IMediator>();
 
         _orderRepoMock.Setup(r => r.GenerateOrderCodeAsync())
@@ -100,7 +104,7 @@ public class PosServiceTests
         };
 
         // Act
-        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request);
+        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request, allowManualDiscount: true);
 
         // Assert
         Assert.True(result.IsSuccess);
@@ -305,11 +309,237 @@ public class PosServiceTests
             .Returns(Task.CompletedTask);
 
         // Act
-        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request);
+        var result = await _posService.CheckoutAsync(cashierId, "Thu ngân A", request, allowManualDiscount: true);
 
         // Assert
         Assert.True(result.IsSuccess);
         Assert.True(orderSavedBeforeEvent);
+        _unitOfWorkMock.Verify(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_IgnoresClientUnitPriceAndUsesDbSellingPrice()
+    {
+        // Arrange
+        var product = CreateProduct(1, "Sữa tươi", 50000m);
+        var inventory = new DomainInventory(1, 5);
+        inventory.AddStock(20);
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+
+        var defaultCustomer = CreateCustomer(1, "Khách lẻ tại quầy", "0900000000");
+        _customerRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Customer, bool>>>()))
+            .ReturnsAsync(new List<Customer> { defaultCustomer });
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest>
+            {
+                new() { ProductId = 1, Quantity = 2, UnitPrice = 0m } // Client cố tình gửi giá 0đ
+            },
+            PaymentMethod = PaymentMethod.Cash,
+            CustomerPaidAmount = 100000m
+        };
+
+        // Act
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(100000m, result.Value.TotalAmount);
+        Assert.Equal(50000m, result.Value.Items.Single().UnitPrice);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_WhenDiscountExceedsSubTotal_ReturnsInvalidDiscountError()
+    {
+        // Arrange
+        var product = CreateProduct(1, "Bánh quy", 40000m);
+        var inventory = new DomainInventory(1, 5);
+        inventory.AddStock(10);
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+
+        var defaultCustomer = CreateCustomer(1, "Khách lẻ tại quầy", "0900000000");
+        _customerRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Customer, bool>>>()))
+            .ReturnsAsync(new List<Customer> { defaultCustomer });
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest> { new() { ProductId = 1, Quantity = 1 } },
+            PaymentMethod = PaymentMethod.Cash,
+            DiscountAmount = 50000m,
+            CustomerPaidAmount = 50000m
+        };
+
+        // Act
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request, allowManualDiscount: true);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Pos.InvalidDiscount", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_WhenNonAdminSendsManualDiscount_ReturnsForbiddenError()
+    {
+        var product = CreateProduct(1, "Bánh quy", 30000m);
+        var inventory = new DomainInventory(1, 5);
+        inventory.AddStock(10);
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+        var defaultCustomer = CreateCustomer(1, "Khách lẻ tại quầy", "0900000000");
+        _customerRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Customer, bool>>>()))
+            .ReturnsAsync(new List<Customer> { defaultCustomer });
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest> { new() { ProductId = 1, Quantity = 1 } },
+            PaymentMethod = PaymentMethod.Cash,
+            DiscountAmount = 5000m,
+            CustomerPaidAmount = 30000m
+        };
+
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Nhân viên", request, allowManualDiscount: false);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Forbidden.Pos.DiscountNotAllowed", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_WhenRetailCustomerMissing_ReturnsRetailCustomerNotSeededError()
+    {
+        // Arrange
+        var product = CreateProduct(1, "Trà xanh", 20000m);
+        var inventory = new DomainInventory(1, 5);
+        inventory.AddStock(10);
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+        _customerRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Customer, bool>>>()))
+            .ReturnsAsync(new List<Customer>());
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest> { new() { ProductId = 1, Quantity = 1 } },
+            PaymentMethod = PaymentMethod.Cash,
+            CustomerPaidAmount = 20000m
+        };
+
+        // Act
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Pos.RetailCustomerNotSeeded", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_WhenConcurrencyConflictOccurs_ReturnsConflictError()
+    {
+        // Arrange
+        var product = CreateProduct(1, "Cà phê", 60000m);
+        var inventory = new DomainInventory(1, 5);
+        inventory.AddStock(10);
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+
+        var defaultCustomer = CreateCustomer(1, "Khách lẻ tại quầy", "0900000000");
+        _customerRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Customer, bool>>>()))
+            .ReturnsAsync(new List<Customer> { defaultCustomer });
+
+        _unitOfWorkMock
+            .Setup(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DbUpdateConcurrencyException("Concurrency conflict"));
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest> { new() { ProductId = 1, Quantity = 1 } },
+            PaymentMethod = PaymentMethod.Cash,
+            CustomerPaidAmount = 60000m
+        };
+
+        // Act
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal("Conflict.Inventory.ConcurrencyConflict", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_WithExistingIdempotencyKey_ReturnsExistingOrderWithoutCreatingDuplicate()
+    {
+        // Arrange
+        var existingOrder = new Order("ORD-EXISTING-001", 1, "Khách lẻ", "0900000000", "Tại quầy");
+        existingOrder.AddItem(1, 2, 50000m, 30000m);
+        existingOrder.CalculateTotal();
+        existingOrder.SetIdempotencyKey("idem-key-123");
+
+        _orderRepoMock
+            .Setup(r => r.FirstOrDefaultAsync(It.IsAny<Expression<Func<Order, bool>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existingOrder);
+
+        var request = new PosCheckoutRequest
+        {
+            IdempotencyKey = "idem-key-123",
+            Items = new List<PosCheckoutItemRequest> { new() { ProductId = 1, Quantity = 2 } },
+            PaymentMethod = PaymentMethod.Cash,
+            CustomerPaidAmount = 100000m
+        };
+
+        // Act
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("ORD-EXISTING-001", result.Value.OrderCode);
+        Assert.Equal(100000m, result.Value.TotalAmount);
+        _orderRepoMock.Verify(r => r.AddAsync(It.IsAny<Order>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mediatorMock.Verify(m => m.Publish(It.IsAny<OrderConfirmedEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CheckoutAsync_WhenStockIsReservedByOnlineOrders_ChecksAvailableQuantity()
+    {
+        // Arrange
+        var product = CreateProduct(1, "Gạo ST25", 120000m);
+        var inventory = new DomainInventory(1, 5);
+        inventory.AddStock(10);
+        inventory.ReserveStock(8); // AvailableQuantity = 2
+
+        _productRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<Product, bool>>>()))
+            .ReturnsAsync(new List<Product> { product });
+        _inventoryRepoMock.Setup(r => r.GetListAsync(It.IsAny<Expression<Func<DomainInventory, bool>>>()))
+            .ReturnsAsync(new List<DomainInventory> { inventory });
+
+        var request = new PosCheckoutRequest
+        {
+            Items = new List<PosCheckoutItemRequest> { new() { ProductId = 1, Quantity = 3 } },
+            PaymentMethod = PaymentMethod.Cash,
+            CustomerPaidAmount = 360000m
+        };
+
+        // Act
+        var result = await _posService.CheckoutAsync(Guid.NewGuid(), "Thu ngân", request);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Pos.InsufficientStock", result.Error.Code);
     }
 }

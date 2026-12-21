@@ -17,7 +17,7 @@ export const InventoryDetailDrawer: React.FC<InventoryDetailDrawerProps> = ({
   onClose,
 }) => {
   const { data, isLoading, error } = useGetInventoryDetailQuery(productId as number, {
-    skip: !productId,
+    skip: !visible || !productId,
   });
 
   return (
@@ -34,11 +34,13 @@ export const InventoryDetailDrawer: React.FC<InventoryDetailDrawerProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <div>
             <Title level={4}>{data.productName}</Title>
-            <Text type="secondary">SKU: {data.sku}</Text>
+            <Text type="secondary">SKU: {data.productSKU || data.sku || '-'}</Text>
           </div>
 
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="Danh mục">{data.categoryName}</Descriptions.Item>
+            {data.categoryName && (
+              <Descriptions.Item label="Danh mục">{data.categoryName}</Descriptions.Item>
+            )}
             <Descriptions.Item label="Trạng thái">
               {data.quantity === 0 ? (
                 <Badge status="error" text="Hết hàng" />

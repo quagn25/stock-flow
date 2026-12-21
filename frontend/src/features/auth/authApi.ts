@@ -39,7 +39,7 @@ export const authApi = api.injectEndpoints({
         body: data,
       }),
     }),
-    resetPassword: builder.mutation<{ message: string }, { email: string; token: string; newPassword: string }>({
+    resetPassword: builder.mutation<{ message: string }, { email: string; token: string; newPassword: string; confirmPassword?: string }>({
       query: (data) => ({
         url: '/auth/reset-password',
         method: 'POST',

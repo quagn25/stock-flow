@@ -5,5 +5,5 @@ namespace StockFlow.Application.Features.Pos.Services;
 
 public interface IPosService
 {
-    Task<Result<PosCheckoutResponseDto>> CheckoutAsync(Guid cashierUserId, string cashierName, PosCheckoutRequest request);
+    Task<Result<PosCheckoutResponseDto>> CheckoutAsync(Guid cashierUserId, string cashierName, PosCheckoutRequest request, bool allowManualDiscount = false);
 }

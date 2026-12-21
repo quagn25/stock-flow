@@ -90,8 +90,8 @@ public class DashboardService : IDashboardService
             ? Math.Round((double)(grossProfit / outflowVal * 100), 1) 
             : 0;
 
-        // Estimated prior period value for comparison pill
-        var previousInvValue = Math.Round(totalInvValue * 0.94m, 0);
+        // Không bịa tăng trưởng giả (* 0.94m) khi chưa có snapshot tồn kho kỳ trước
+        var previousInvValue = totalInvValue;
 
         var metrics = new DashboardMetricsDto
         {
@@ -124,5 +124,22 @@ public class DashboardService : IDashboardService
         };
 
         return Result.Success(metrics);
+    }
+
+    public async Task<Result<StaffDashboardSummaryDto>> GetStaffSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var todayUtc = DateTime.UtcNow.Date;
+        var pendingOrders = await _orderRepository.CountAsync(o => o.Status == OrderStatus.Pending, cancellationToken);
+        var processingOrders = await _orderRepository.CountAsync(o => o.Status == OrderStatus.Processing || o.Status == OrderStatus.Shipped, cancellationToken);
+        var completedToday = await _orderRepository.CountAsync(o => o.Status == OrderStatus.Completed && o.CreatedAt >= todayUtc, cancellationToken);
+        var lowStockProducts = await _inventoryRepository.CountAsync(i => i.Quantity <= i.MinimumStock, cancellationToken);
+
+        return Result.Success(new StaffDashboardSummaryDto
+        {
+            PendingOrders = pendingOrders,
+            ProcessingOrders = processingOrders,
+            LowStockProducts = lowStockProducts,
+            CompletedOrdersToday = completedToday
+        });
     }
 }

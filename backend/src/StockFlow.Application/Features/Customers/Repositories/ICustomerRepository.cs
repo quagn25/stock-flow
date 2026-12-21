@@ -8,6 +8,7 @@ public interface ICustomerRepository : IRepository<Customer, int>
 {
     Task<Customer?> GetByUserIdAsync(Guid userId);
     Task<Customer?> GetByUserIdWithAddressesAsync(Guid userId);
+    Task<Customer?> GetByIdWithOrdersAsync(int id);
     Task<(IEnumerable<CustomerSummaryDto> Items, int TotalCount)> GetPagedCustomersAsync(CustomerListQuery query);
     Task<bool> ExistsByUserIdAsync(Guid userId);
 }

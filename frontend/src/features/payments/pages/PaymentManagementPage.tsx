@@ -103,10 +103,10 @@ export const PaymentManagementPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <div style={{ marginBottom: 24 }}>
         <Title level={2} style={{ marginBottom: 8 }}>Quản lý thanh toán</Title>
-        <p style={{ color: '#666' }}>Theo dõi, xác nhận thu tiền COD, đối soát chuyển khoản và xử lý hoàn tiền.</p>
+        <Typography.Text type="secondary">Theo dõi, xác nhận thu tiền COD, đối soát chuyển khoản và xử lý hoàn tiền.</Typography.Text>
       </div>
 
       {/* KPI Cards */}

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using StockFlow.Application.Abstractions.Identity;
@@ -16,12 +18,19 @@ public class RefreshTokenService : IRefreshTokenService
         _userManager = userManager;
     }
 
+    private static string HashToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
     public async Task SaveRefreshTokenAsync(Guid userId, string token, DateTime expiryTime, CancellationToken cancellationToken = default)
     {
+        var hashedToken = HashToken(token);
         var user = await _userManager.FindByIdAsync(userId.ToString());
         if (user != null)
         {
-            user.RefreshToken = token;
+            user.RefreshToken = hashedToken;
             user.RefreshTokenExpiryTime = expiryTime;
             await _userManager.UpdateAsync(user);
         }
@@ -29,7 +38,7 @@ public class RefreshTokenService : IRefreshTokenService
         _dbContext.UserRefreshTokens.Add(new UserRefreshToken
         {
             UserId = userId,
-            Token = token,
+            Token = hashedToken,
             ExpiryTime = expiryTime,
             IsRevoked = false
         });
@@ -43,8 +52,10 @@ public class RefreshTokenService : IRefreshTokenService
         DateTime newExpiryTime,
         CancellationToken cancellationToken = default)
     {
+        var hashedOldToken = HashToken(oldToken);
+        var hashedNewToken = HashToken(newToken);
         var existingToken = await _dbContext.UserRefreshTokens
-            .FirstOrDefaultAsync(t => t.UserId == userId && t.Token == oldToken, cancellationToken);
+            .FirstOrDefaultAsync(t => t.UserId == userId && t.Token == hashedOldToken, cancellationToken);
 
         // Token Reuse Detection
         if (existingToken != null && (existingToken.IsRevoked || existingToken.ReplacedByToken != null))
@@ -64,6 +75,7 @@ public class RefreshTokenService : IRefreshTokenService
             {
                 user.RefreshToken = null;
                 user.RefreshTokenExpiryTime = null;
+                await _userManager.UpdateSecurityStampAsync(user);
                 await _userManager.UpdateAsync(user);
             }
 
@@ -84,13 +96,13 @@ public class RefreshTokenService : IRefreshTokenService
         // Mark old token as revoked and replaced
         existingToken.IsRevoked = true;
         existingToken.RevokedAt = DateTime.UtcNow;
-        existingToken.ReplacedByToken = newToken;
+        existingToken.ReplacedByToken = hashedNewToken;
 
         // Add new token
         _dbContext.UserRefreshTokens.Add(new UserRefreshToken
         {
             UserId = userId,
-            Token = newToken,
+            Token = hashedNewToken,
             ExpiryTime = newExpiryTime,
             IsRevoked = false
         });
@@ -98,12 +110,19 @@ public class RefreshTokenService : IRefreshTokenService
         var targetUser = await _userManager.FindByIdAsync(userId.ToString());
         if (targetUser != null)
         {
-            targetUser.RefreshToken = newToken;
+            targetUser.RefreshToken = hashedNewToken;
             targetUser.RefreshTokenExpiryTime = newExpiryTime;
             await _userManager.UpdateAsync(targetUser);
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new RefreshTokenValidationResult(RefreshTokenStatus.ReusedCompromised);
+        }
         return new RefreshTokenValidationResult(RefreshTokenStatus.Valid);
     }
 
@@ -119,8 +138,9 @@ public class RefreshTokenService : IRefreshTokenService
 
         if (!string.IsNullOrWhiteSpace(token))
         {
+            var hashedToken = HashToken(token);
             var tokenEntity = await _dbContext.UserRefreshTokens
-                .FirstOrDefaultAsync(t => t.UserId == userId && t.Token == token, cancellationToken);
+                .FirstOrDefaultAsync(t => t.UserId == userId && t.Token == hashedToken, cancellationToken);
 
             if (tokenEntity != null)
             {

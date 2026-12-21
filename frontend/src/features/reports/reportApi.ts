@@ -83,7 +83,7 @@ export const reportApi = api.injectEndpoints({
 
     getRecentTransactions: builder.query<RecentTransactionItem[], number | void>({
       query: (limit) => `/reports/recent-transactions?limit=${limit || 6}`,
-      providesTags: ['Order', 'PurchaseOrder'],
+      providesTags: ['Order', 'PurchaseOrder', 'InventoryTransaction'],
     }),
 
     getXntSummaryReport: builder.query<XntSummaryReportDto, XntReportQuery>({

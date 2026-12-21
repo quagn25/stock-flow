@@ -94,7 +94,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 fontWeight: 800,
                 textTransform: 'uppercase',
                 letterSpacing: '0.04em',
-                boxShadow: '0 4px 14px rgba(203, 75, 39, 0.25)',
+                boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
               }}
             >
               Quay lại Đăng nhập
@@ -171,7 +171,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 8,
-                  boxShadow: '0 4px 14px rgba(203, 75, 39, 0.25)',
+                  boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
                 }}
               >
                 GỬI LIÊN KẾT KHÔI PHỤC <ArrowRightOutlined />

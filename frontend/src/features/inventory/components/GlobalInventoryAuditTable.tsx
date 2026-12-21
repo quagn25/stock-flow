@@ -263,6 +263,7 @@ export const GlobalInventoryAuditTable: React.FC = () => {
         columns={columns}
         dataSource={data?.items || []}
         loading={isLoading || isFetching}
+        scroll={{ x: 'max-content' }}
         pagination={{
           current: page,
           pageSize,

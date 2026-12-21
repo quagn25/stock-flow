@@ -21,22 +21,39 @@ public class PosController : ControllerBase
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout([FromBody] PosCheckoutRequest request)
     {
+        if (string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            && Request.Headers.TryGetValue("Idempotency-Key", out var headerValues))
+        {
+            request.IdempotencyKey = headerValues.FirstOrDefault();
+        }
+
         var userId = GetUserId();
         var userName = User.FindFirstValue(ClaimTypes.Name) 
             ?? User.FindFirstValue("fullName") 
             ?? User.FindFirstValue(ClaimTypes.Email) 
             ?? "Thu ngân";
 
-        var result = await _posService.CheckoutAsync(userId, userName, request);
+        var isAdmin = User.IsInRole("Admin");
+        var result = await _posService.CheckoutAsync(userId, userName, request, allowManualDiscount: isAdmin);
 
         if (result.IsSuccess)
         {
             return Ok(result.Value);
         }
 
+        if (result.Error.Code.StartsWith("Forbidden.", StringComparison.Ordinal))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, result.Error);
+        }
+
         if (result.Error.Code.Contains("NotFound"))
         {
             return NotFound(result.Error);
+        }
+
+        if (result.Error.Code.StartsWith("Conflict.", StringComparison.Ordinal))
+        {
+            return Conflict(result.Error);
         }
 
         return BadRequest(result.Error);

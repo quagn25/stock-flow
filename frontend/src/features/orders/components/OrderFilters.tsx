@@ -19,12 +19,14 @@ const OrderFilters: React.FC<Props> = ({ initialValues, onFilter, onReset }) => 
       status: values.status as OrderListQuery['status'],
       paymentStatus: values.paymentStatus as OrderListQuery['paymentStatus'],
       paymentMethod: values.paymentMethod as OrderListQuery['paymentMethod'],
+      fromDate: undefined,
+      toDate: undefined,
     };
 
-    const dateRange = values.dateRange as [{ toISOString: () => string }, { toISOString: () => string }] | undefined;
-    if (dateRange && dateRange.length === 2) {
-      filterValues.fromDate = dateRange[0]?.toISOString();
-      filterValues.toDate = dateRange[1]?.toISOString();
+    const dateRange = values.dateRange as Array<{ startOf: (u: string) => { toISOString: () => string }; endOf: (u: string) => { toISOString: () => string } }> | undefined;
+    if (dateRange && dateRange.length === 2 && dateRange[0] && dateRange[1]) {
+      filterValues.fromDate = dateRange[0].startOf('day').toISOString();
+      filterValues.toDate = dateRange[1].endOf('day').toISOString();
     }
 
     onFilter(filterValues);

@@ -33,6 +33,7 @@ import { useGetXntSummaryReportQuery } from '../reportApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
 import { useTheme } from '../../../context/ThemeContext';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
+import { downloadFileWithAuth } from '../../../store/authorizedDownload';
 import type { XntReportItemDto } from '../types';
 
 const { RangePicker } = DatePicker;
@@ -58,6 +59,7 @@ export const XntReportPage: React.FC = () => {
     data: reportData,
     isLoading,
     isFetching,
+    isError,
     refetch,
   } = useGetXntSummaryReportQuery({
     fromDate: dateRange[0].toISOString(),
@@ -90,11 +92,12 @@ export const XntReportPage: React.FC = () => {
       case 'month':
         setDateRange([now.startOf('month'), now.endOf('day')]);
         break;
-      case 'quarter':
+      case 'quarter': {
         const currentQuarter = Math.floor(now.month() / 3);
         const startOfQ = now.month(currentQuarter * 3).startOf('month');
         setDateRange([startOfQ, now.endOf('day')]);
         break;
+      }
       case 'year':
         setDateRange([now.startOf('year'), now.endOf('day')]);
         break;
@@ -105,35 +108,21 @@ export const XntReportPage: React.FC = () => {
   const handleExportExcel = async () => {
     try {
       setIsExporting(true);
-      const token = localStorage.getItem('token');
       const params = new URLSearchParams();
       if (dateRange[0]) params.append('fromDate', dateRange[0].toISOString());
       if (dateRange[1]) params.append('toDate', dateRange[1].toISOString());
       if (selectedCategory) params.append('categoryId', selectedCategory.toString());
       if (searchTerm) params.append('searchTerm', searchTerm.trim());
 
-      const response = await fetch(`/api/reports/xnt-summary/export-excel?${params.toString()}`, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Lỗi khi xuất file Excel');
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `BaoCao_XNT_${dayjs().format('YYYYMMDD_HHmmss')}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+      await downloadFileWithAuth(
+        `/reports/xnt-summary/export-excel?${params.toString()}`,
+        `BaoCao_XNT_${dayjs().format('YYYYMMDD_HHmmss')}.xlsx`,
+        'Lỗi khi xuất file Excel'
+      );
       message.success('Đã xuất file Excel Báo cáo XNT thành công!');
-    } catch (err: any) {
-      message.error(err?.message || 'Không thể xuất file Excel');
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Không thể xuất file Excel';
+      message.error(errorMessage);
     } finally {
       setIsExporting(false);
     }
@@ -153,7 +142,7 @@ export const XntReportPage: React.FC = () => {
           key: 'stt',
           width: 50,
           align: 'center' as const,
-          render: (_: any, __: any, index: number) => index + 1,
+          render: (_: unknown, __: XntReportItemDto, index: number) => index + 1,
         },
         {
           title: 'Mã SKU',
@@ -269,7 +258,7 @@ export const XntReportPage: React.FC = () => {
           width: 110,
           align: 'right' as const,
           render: (v: number) => (
-            <span style={{ color: '#0f172a', fontWeight: 600 }}>{v.toLocaleString()} ₫</span>
+            <span style={{ color: colors.textMain, fontWeight: 600 }}>{v.toLocaleString()} ₫</span>
           ),
         },
       ],
@@ -365,6 +354,10 @@ export const XntReportPage: React.FC = () => {
             .no-print {
               display: none !important;
             }
+            .print-header-block,
+            .print-footer-block {
+              display: block !important;
+            }
             @page {
               size: A4 landscape;
               margin: 8mm;
@@ -374,6 +367,25 @@ export const XntReportPage: React.FC = () => {
       }} />
 
       {/* 1. Header Navigation Banner */}
+      {isError && (
+        <div
+          className="no-print"
+          role="alert"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 10,
+            border: '1px solid #fecaca',
+            backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+            color: isDark ? '#fecaca' : '#991b1b',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <span>Không thể tải dữ liệu báo cáo Xuất - Nhập - Tồn.</span>
+          <Button size="small" onClick={() => refetch()}>Thử lại</Button>
+        </div>
+      )}
       <div
         className="no-print"
         style={{
@@ -417,7 +429,7 @@ export const XntReportPage: React.FC = () => {
         </div>
 
         {/* Quick Route Switches */}
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Button
             onClick={() => navigate('/admin/reports')}
             icon={<BarChartOutlined />}
@@ -485,7 +497,7 @@ export const XntReportPage: React.FC = () => {
               value={selectedCategory}
               onChange={setSelectedCategory}
               style={{ width: 180 }}
-              options={(categoriesData || []).map((c: any) => ({
+              options={(categoriesData || []).map((c) => ({
                 label: c.name,
                 value: c.id,
               }))}
@@ -518,8 +530,8 @@ export const XntReportPage: React.FC = () => {
         <div style={{ display: 'none' }} className="print-header-block">
           <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #059669', paddingBottom: 10, marginBottom: 16 }}>
             <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#059669' }}>VEGIST - HỆ THỐNG QUẢN TRỊ KHO NÔNG SẢN STOCKFLOW</div>
-              <div style={{ fontSize: 11, color: '#64748b' }}>Trụ sở: 123 Đường Nông Sản, KCN Tân Bình Mở Rộng, TP. HCM | Hotline: 1900 6868</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: '#059669' }}>STOCKFLOW - HỆ THỐNG QUẢN TRỊ KHO SIÊU THỊ MINI</div>
+              <div style={{ fontSize: 11, color: '#64748b' }}>Báo cáo tổng hợp Xuất - Nhập - Tồn &amp; Lãi gộp</div>
             </div>
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 14, fontWeight: 800 }}>BÁO CÁO TỔNG HỢP XUẤT - NHẬP - TỒN</div>
@@ -551,20 +563,20 @@ export const XntReportPage: React.FC = () => {
                 style={{
                   backgroundColor: colors.cardBg,
                   borderRadius: 12,
-                  border: '1px solid #bfdbfe',
+                  border: isDark ? '1px solid #1e3a8a' : '1px solid #bfdbfe',
                   boxShadow: '0 2px 6px rgba(37, 99, 235, 0.06)',
                 }}
-                bodyStyle={{ padding: '14px 16px' }}
+                styles={{ body: { padding: '14px 16px' } }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isDark ? 'rgba(59,130,246,0.18)' : '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#60a5fa' : '#2563eb' }}>
                     <InboxOutlined />
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#1d4ed8', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: isDark ? '#93c5fd' : '#1d4ed8', textTransform: 'uppercase' }}>
                     Tồn Đầu Kỳ
                   </span>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#1e40af', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: isDark ? '#60a5fa' : '#1e40af', fontVariantNumeric: 'tabular-nums' }}>
                   {((reportData?.totalBeginningValue || 0) / 1_000_000).toFixed(1)} Tr ₫
                 </div>
                 <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>
@@ -579,20 +591,20 @@ export const XntReportPage: React.FC = () => {
                 style={{
                   backgroundColor: colors.cardBg,
                   borderRadius: 12,
-                  border: '1px solid #a7f3d0',
+                  border: isDark ? '1px solid #065f46' : '1px solid #a7f3d0',
                   boxShadow: '0 2px 6px rgba(5, 150, 105, 0.06)',
                 }}
-                bodyStyle={{ padding: '14px 16px' }}
+                styles={{ body: { padding: '14px 16px' } }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#059669' }}>
+                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#34d399' : '#059669' }}>
                     <ImportOutlined />
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#047857', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: isDark ? '#6ee7b7' : '#047857', textTransform: 'uppercase' }}>
                     + Nhập Trong Kỳ
                   </span>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#065f46', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: isDark ? '#34d399' : '#065f46', fontVariantNumeric: 'tabular-nums' }}>
                   {((reportData?.totalInflowValue || 0) / 1_000_000).toFixed(1)} Tr ₫
                 </div>
                 <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>
@@ -607,20 +619,20 @@ export const XntReportPage: React.FC = () => {
                 style={{
                   backgroundColor: colors.cardBg,
                   borderRadius: 12,
-                  border: '1px solid #fed7aa',
+                  border: isDark ? '1px solid #9a3412' : '1px solid #fed7aa',
                   boxShadow: '0 2px 6px rgba(234, 88, 12, 0.06)',
                 }}
-                bodyStyle={{ padding: '14px 16px' }}
+                styles={{ body: { padding: '14px 16px' } }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c' }}>
+                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#fb923c' : '#ea580c' }}>
                     <ExportOutlined />
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#c2410c', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: isDark ? '#fdba74' : '#c2410c', textTransform: 'uppercase' }}>
                     − Xuất Trong Kỳ
                   </span>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#9a3412', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: isDark ? '#fb923c' : '#9a3412', fontVariantNumeric: 'tabular-nums' }}>
                   {((reportData?.totalOutflowValue || 0) / 1_000_000).toFixed(1)} Tr ₫
                 </div>
                 <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>
@@ -635,20 +647,20 @@ export const XntReportPage: React.FC = () => {
                 style={{
                   backgroundColor: colors.cardBg,
                   borderRadius: 12,
-                  border: '1px solid #c7d2fe',
+                  border: isDark ? '1px solid #3730a3' : '1px solid #c7d2fe',
                   boxShadow: '0 2px 6px rgba(99, 102, 241, 0.06)',
                 }}
-                bodyStyle={{ padding: '14px 16px' }}
+                styles={{ body: { padding: '14px 16px' } }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: '#eef2ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4f46e5' }}>
+                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isDark ? 'rgba(99,102,241,0.18)' : '#eef2ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#818cf8' : '#4f46e5' }}>
                     <InboxOutlined />
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#4338ca', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: isDark ? '#a5b4fc' : '#4338ca', textTransform: 'uppercase' }}>
                     = Tồn Cuối Kỳ
                   </span>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#3730a3', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: isDark ? '#818cf8' : '#3730a3', fontVariantNumeric: 'tabular-nums' }}>
                   {((reportData?.totalEndingValue || 0) / 1_000_000).toFixed(1)} Tr ₫
                 </div>
                 <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>
@@ -663,20 +675,20 @@ export const XntReportPage: React.FC = () => {
                 style={{
                   backgroundColor: colors.cardBg,
                   borderRadius: 12,
-                  border: '1px solid #fde68a',
+                  border: isDark ? '1px solid #92400e' : '1px solid #fde68a',
                   boxShadow: '0 2px 6px rgba(217, 119, 6, 0.06)',
                 }}
-                bodyStyle={{ padding: '14px 16px' }}
+                styles={{ body: { padding: '14px 16px' } }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}>
+                  <div style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isDark ? 'rgba(217,119,6,0.18)' : '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#fbbf24' : '#d97706' }}>
                     <RiseOutlined />
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#b45309', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: isDark ? '#fcd34d' : '#b45309', textTransform: 'uppercase' }}>
                     Lãi Gộp Bán Hàng
                   </span>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#78350f', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: isDark ? '#fbbf24' : '#78350f', fontVariantNumeric: 'tabular-nums' }}>
                   {((reportData?.totalGrossProfit || 0) / 1_000_000).toFixed(1)} Tr ₫
                 </div>
                 <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>
@@ -697,6 +709,7 @@ export const XntReportPage: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              flexWrap: 'wrap',
               fontSize: 12.5,
               color: colors.textMuted,
               gap: 8,
@@ -711,7 +724,15 @@ export const XntReportPage: React.FC = () => {
             <strong style={{ color: '#ea580c' }}>Xuất ({(reportData?.totalOutflowQuantity || 0).toLocaleString()})</strong>
             <span>=</span>
             <strong style={{ color: '#4f46e5' }}>Tồn cuối ({(reportData?.totalEndingQuantity || 0).toLocaleString()})</strong>
-            <span style={{ marginLeft: 8, color: '#059669' }}>✓ Cân bằng 100%</span>
+            {reportData ? (
+              reportData.totalBeginningQuantity + reportData.totalInflowQuantity - reportData.totalOutflowQuantity === reportData.totalEndingQuantity ? (
+                <span style={{ marginLeft: 8, color: '#059669' }}>✓ Cân bằng 100%</span>
+              ) : (
+                <span style={{ marginLeft: 8, color: '#dc2626', fontWeight: 700 }}>
+                  ⚠ Lệch số liệu ({(reportData.totalBeginningQuantity + reportData.totalInflowQuantity - reportData.totalOutflowQuantity - reportData.totalEndingQuantity).toLocaleString()})
+                </span>
+              )
+            ) : null}
           </div>
         </div>
 
@@ -727,7 +748,7 @@ export const XntReportPage: React.FC = () => {
         >
           <Table
             dataSource={reportData?.items || []}
-            columns={columns as any}
+            columns={columns}
             rowKey="productId"
             loading={isLoading}
             pagination={{
@@ -778,7 +799,7 @@ export const XntReportPage: React.FC = () => {
                       </span>
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={7} align="right">
-                      <span style={{ color: '#0f172a' }}>
+                      <span style={{ color: colors.textMain }}>
                         {reportData.totalOutflowRevenue.toLocaleString()} ₫
                       </span>
                     </Table.Summary.Cell>

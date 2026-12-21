@@ -21,7 +21,7 @@ export const ProductManagementPage: React.FC = () => {
   const [exporting, setExporting] = useState(false);
 
   const { user, accessToken } = useAppSelector((state) => state.auth);
-  const canEdit = user?.roles?.includes('Admin') || user?.roles?.includes('Staff');
+  const canEdit = user?.roles?.includes('Admin') ?? false;
 
   const handleAddClick = () => {
     setEditingProduct(null);
@@ -51,7 +51,7 @@ export const ProductManagementPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <Card 
         title={<Title level={4} style={{ margin: 0 }}>Quản lý Sản phẩm (Products)</Title>}
         extra={

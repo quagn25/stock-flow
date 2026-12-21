@@ -36,8 +36,6 @@ export const CategoryStockDonutChart: React.FC<CategoryStockDonutChartProps> = (
   const radius = 50;
   const circumference = 2 * Math.PI * radius;
 
-  let cumulativePercent = 0;
-
   return (
     <Card
       bordered={false}
@@ -86,28 +84,31 @@ export const CategoryStockDonutChart: React.FC<CategoryStockDonutChartProps> = (
                 />
 
                 {/* Donut Segments */}
-                {items.slice(0, 8).map((cat, idx) => {
-                  const strokeDasharray = `${(circumference * cat.percentage) / 100} ${circumference}`;
-                  const strokeDashoffset = -((circumference * cumulativePercent) / 100);
-                  cumulativePercent += cat.percentage;
-                  const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
-
-                  return (
-                    <circle
-                      key={cat.categoryId}
-                      cx="70"
-                      cy="70"
-                      r={radius}
-                      fill="none"
-                      stroke={color}
-                      strokeWidth="16"
-                      strokeDasharray={strokeDasharray}
-                      strokeDashoffset={strokeDashoffset}
-                      transform="rotate(-90 70 70)"
-                      style={{ transition: 'all 0.4s' }}
-                    />
-                  );
-                })}
+                {items.slice(0, 8).reduce<{ elements: React.ReactNode[]; offset: number }>(
+                  (acc, cat, idx) => {
+                    const strokeDasharray = `${(circumference * cat.percentage) / 100} ${circumference}`;
+                    const strokeDashoffset = -((circumference * acc.offset) / 100);
+                    const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+                    acc.elements.push(
+                      <circle
+                        key={cat.categoryId}
+                        cx="70"
+                        cy="70"
+                        r={radius}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth="16"
+                        strokeDasharray={strokeDasharray}
+                        strokeDashoffset={strokeDashoffset}
+                        transform="rotate(-90 70 70)"
+                        style={{ transition: 'all 0.4s' }}
+                      />
+                    );
+                    acc.offset += cat.percentage;
+                    return acc;
+                  },
+                  { elements: [], offset: 0 }
+                ).elements}
 
                 {/* Center Text */}
                 <text x="70" y="66" textAnchor="middle" style={{ fontSize: 13, fontWeight: 700, fill: textMain }}>

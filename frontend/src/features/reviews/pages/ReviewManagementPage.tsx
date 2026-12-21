@@ -63,17 +63,18 @@ export const ReviewManagementPage: React.FC = () => {
     }
   };
 
-  const getStatusTag = (status: ReviewStatus) => {
-    switch (status) {
-      case 2:
-        return <Tag color="success">Đã duyệt</Tag>;
-      case 1:
-        return <Tag color="warning">Chờ duyệt</Tag>;
-      case 3:
-        return <Tag color="error">Đã ẩn / Từ chối</Tag>;
-      default:
-        return <Tag>Không xác định</Tag>;
+  const getStatusTag = (status: ReviewStatus | string) => {
+    const s = String(status).toLowerCase();
+    if (s === '2' || s === 'approved') {
+      return <Tag color="success">Đã duyệt</Tag>;
     }
+    if (s === '1' || s === 'pending') {
+      return <Tag color="warning">Chờ duyệt</Tag>;
+    }
+    if (s === '3' || s === 'rejected') {
+      return <Tag color="error">Đã ẩn / Từ chối</Tag>;
+    }
+    return <Tag>Không xác định</Tag>;
   };
 
   const columns = [
@@ -145,9 +146,9 @@ export const ReviewManagementPage: React.FC = () => {
       title: 'Thao tác',
       key: 'actions',
       width: 160,
-      render: (_: any, record: ProductReviewDto) => (
+      render: (_: unknown, record: ProductReviewDto) => (
         <Space size="small">
-          {record.status !== 2 && (
+          {record.status !== 2 && (record.status as unknown) !== 'Approved' && (
             <Button
               type="text"
               size="small"
@@ -160,7 +161,7 @@ export const ReviewManagementPage: React.FC = () => {
             </Button>
           )}
 
-          {record.status !== 3 && (
+          {record.status !== 3 && (record.status as unknown) !== 'Rejected' && (
             <Button
               type="text"
               size="small"
@@ -213,7 +214,7 @@ export const ReviewManagementPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <Card
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -256,6 +257,7 @@ export const ReviewManagementPage: React.FC = () => {
           dataSource={data?.items || []}
           rowKey="id"
           loading={isLoading}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize,

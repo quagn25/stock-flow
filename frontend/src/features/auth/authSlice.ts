@@ -63,7 +63,7 @@ const authSlice = createSlice({
       };
       state.user = user;
       state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken || null;
+      state.refreshToken = null; // Refresh token được lưu độc quyền trong HttpOnly cookie
       state.isAuthenticated = true;
       localStorage.setItem('accessToken', payload.accessToken);
       localStorage.setItem('user', JSON.stringify(user));

@@ -13,15 +13,17 @@ namespace StockFlow.Domain.Entities
 
         public long? OrderId { get; private set; }
         public long? PurchaseOrderId { get; private set; }
+        public long? InventoryBatchId { get; private set; }
 
         // Navigation Properties đã được trả lại!
         public Product Product { get; private set; } = null!;
         public Order? Order { get; private set; }
         public PurchaseOrder? PurchaseOrder { get; private set; }
+        public InventoryBatch? InventoryBatch { get; private set; }
 
         private InventoryTransaction() { }
 
-        public InventoryTransaction(int productId, TransactionType type, int quantityChange, int quantityAfter, Guid createdByUserId, long? orderId = null, long? purchaseOrderId = null, string? note = null)
+        public InventoryTransaction(int productId, TransactionType type, int quantityChange, int quantityAfter, Guid createdByUserId, long? orderId = null, long? purchaseOrderId = null, string? note = null, long? inventoryBatchId = null)
         {
             if (productId <= 0) throw new ArgumentException("Invalid ProductId", nameof(productId));
             if (quantityChange == 0) throw new ArgumentException("QuantityChange cannot be zero", nameof(quantityChange));
@@ -34,6 +36,7 @@ namespace StockFlow.Domain.Entities
             CreatedByUserId = createdByUserId;
             OrderId = orderId;
             PurchaseOrderId = purchaseOrderId;
+            InventoryBatchId = inventoryBatchId;
             Note = note;
         }
     }

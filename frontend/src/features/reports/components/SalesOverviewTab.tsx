@@ -96,66 +96,66 @@ export const SalesOverviewTab: React.FC<SalesOverviewTabProps> = ({ filter }) =>
       {/* KPI Cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12} md={8} lg={4}>
-          <Card bordered={false}>
+          <Card variant="outlined">
             <Statistic
               title="Tổng đơn hàng"
               value={data?.totalOrders || 0}
               prefix={<ShoppingOutlined />}
-              valueStyle={{ fontWeight: 'bold' }}
+              styles={{ content: { fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={8} lg={4}>
-          <Card bordered={false} style={{ background: '#f6ffed' }}>
+          <Card variant="outlined">
             <Statistic
               title="Hoàn tất"
               value={data?.completedOrders || 0}
               prefix={<CheckCircleOutlined />}
-              valueStyle={{ color: '#52c41a', fontWeight: 'bold' }}
+              styles={{ content: { color: '#10b981', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={8} lg={4}>
-          <Card bordered={false} style={{ background: '#fffbe6' }}>
+          <Card variant="outlined">
             <Statistic
               title="Chờ xử lý"
               value={data?.pendingOrders || 0}
               prefix={<ClockCircleOutlined />}
-              valueStyle={{ color: '#faad14', fontWeight: 'bold' }}
+              styles={{ content: { color: '#f59e0b', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={8} lg={4}>
-          <Card bordered={false} style={{ background: '#fff1f0' }}>
+          <Card variant="outlined">
             <Statistic
               title="Đã hủy"
               value={data?.cancelledOrders || 0}
               prefix={<CloseCircleOutlined />}
-              valueStyle={{ color: '#ff4d4f', fontWeight: 'bold' }}
+              styles={{ content: { color: '#ef4444', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={8} lg={4}>
-          <Card bordered={false}>
+          <Card variant="outlined">
             <Statistic
               title="Tỷ lệ hủy đơn"
               value={data?.cancellationRate || 0}
               precision={1}
               prefix={<ExclamationCircleOutlined />}
               suffix="%"
-              valueStyle={{ color: (data?.cancellationRate || 0) > 10 ? '#cf1322' : '#389e0d', fontWeight: 'bold' }}
+              styles={{ content: { color: (data?.cancellationRate || 0) > 10 ? '#ef4444' : '#10b981', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={8} lg={4}>
-          <Card bordered={false} style={{ background: '#e6f7ff' }}>
+          <Card variant="outlined">
             <Statistic
               title="Tổng doanh thu"
               value={data?.totalRevenue || 0}
               precision={0}
               prefix={<DollarOutlined />}
               suffix="₫"
-              valueStyle={{ color: '#1890ff', fontWeight: 'bold' }}
+              styles={{ content: { color: '#3b82f6', fontWeight: 700 } }}
             />
           </Card>
         </Col>
@@ -168,6 +168,7 @@ export const SalesOverviewTab: React.FC<SalesOverviewTabProps> = ({ filter }) =>
           columns={columns}
           dataSource={data?.statusBreakdown || []}
           pagination={false}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
     </div>

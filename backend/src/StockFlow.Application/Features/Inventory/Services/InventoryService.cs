@@ -75,6 +75,9 @@ public class InventoryService : IInventoryService
 
     public async Task AdjustInventoryAsync(Guid userId, AdjustInventoryRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.QuantityChange == 0)
+            throw new BusinessRuleException("Số lượng điều chỉnh không được bằng 0.");
+
         var inventory = await _inventoryRepository.GetByProductIdWithLockAsync(request.ProductId, cancellationToken);
         
         if (inventory == null)
@@ -111,12 +114,11 @@ public class InventoryService : IInventoryService
         );
 
         await _inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
         if (request.QuantityChange < 0)
         {
             await CheckLowStockAsync(inventory, cancellationToken);
         }
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task ManualIssueAsync(Guid userId, ManualIssueRequest request, CancellationToken cancellationToken = default)
@@ -140,9 +142,8 @@ public class InventoryService : IInventoryService
         );
 
         await _inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
         await CheckLowStockAsync(inventory, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task StocktakeAsync(Guid userId, StocktakeRequest request, CancellationToken cancellationToken = default)
@@ -186,12 +187,11 @@ public class InventoryService : IInventoryService
         );
 
         await _inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
         if (quantityChange < 0)
         {
             await CheckLowStockAsync(inventory, cancellationToken);
         }
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     private async Task CheckLowStockAsync(DomainInventory inventory, CancellationToken ct)

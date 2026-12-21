@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { Modal, Button, Table } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { getStoreSettings } from '../../features/settings/storeSettings';
 
 export interface DocumentPrintItem {
   id?: number | string;
@@ -33,8 +34,9 @@ export interface WarehouseDocumentPrintProps {
   creatorName?: string;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function docTienBangChu(number: number): string {
-  if (!number || number === 0) return 'Không đồng';
+  if (!Number.isFinite(number) || number === 0) return 'Không đồng';
   if (number < 0) return 'Âm ' + docTienBangChu(Math.abs(number)).toLowerCase();
 
   const ChuSo = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
@@ -131,7 +133,7 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
       key: 'stt',
       width: 50,
       align: 'center' as const,
-      render: (_: any, __: any, index: number) => index + 1,
+      render: (_: unknown, __: DocumentPrintItem, index: number) => index + 1,
     },
     {
       title: 'Tên Hàng Hóa, Quy Cách',
@@ -190,7 +192,9 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
     <Modal
       open={visible}
       onCancel={onClose}
+      destroyOnHidden
       width={880}
+      style={{ top: 20, maxWidth: '96vw' }}
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <PrinterOutlined style={{ color: '#059669', fontSize: 18 }} />
@@ -205,7 +209,6 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
           In Phiếu (A4 / A5)
         </Button>,
       ]}
-      style={{ top: 20 }}
     >
       <div
         ref={printContentRef}
@@ -231,16 +234,26 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
                 visibility: visible !important;
               }
               #warehouse-print-content {
-                position: absolute !important;
+                position: fixed !important;
                 left: 0 !important;
                 top: 0 !important;
                 width: 100% !important;
                 margin: 0 !important;
                 padding: 15mm 15mm !important;
                 box-shadow: none !important;
-                background: white !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
               }
-              .ant-modal-close, .ant-modal-footer, .ant-modal-header {
+              #warehouse-print-content .ant-table,
+              #warehouse-print-content .ant-table-container,
+              #warehouse-print-content .ant-table-thead > tr > th,
+              #warehouse-print-content .ant-table-tbody > tr > td,
+              #warehouse-print-content .ant-table-summary > tr > td {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border-color: #cbd5e1 !important;
+              }
+              .ant-modal-close, .ant-modal-footer, .ant-modal-header, .ant-modal-mask {
                 display: none !important;
               }
               @page {
@@ -259,14 +272,14 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
                 SF
               </div>
               <span style={{ fontSize: 18, fontWeight: 800, color: '#065f46', letterSpacing: '-0.3px' }}>
-                VEGIST - HỆ THỐNG NÔNG SẢN SẠCH STOCKFLOW
+                {getStoreSettings().storeName} - STOCKFLOW
               </span>
             </div>
             <div style={{ fontSize: 11.5, color: '#475569' }}>
-              Trụ sở & Kho Vận: 123 Đường Nông Sản, KCN Tân Bình Mở Rộng, TP. Hồ Chí Minh
+              Địa chỉ: {getStoreSettings().address}
             </div>
             <div style={{ fontSize: 11.5, color: '#475569' }}>
-              Hotline: 1900 6868  |  Email: logistics@vegist-stockflow.vn  |  Website: vegist.vn
+              Hotline: {getStoreSettings().hotline}  |  Email: {getStoreSettings().email}
             </div>
           </div>
 
@@ -327,10 +340,11 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
           pagination={false}
           size="small"
           bordered
+          scroll={{ x: 'max-content' }}
           summary={() => {
             const totalQty = items.reduce((acc, curr) => acc + curr.quantityActual, 0);
             return (
-              <Table.Summary.Row style={{ backgroundColor: '#f8fafc', fontWeight: 700 }}>
+              <Table.Summary.Row style={{ backgroundColor: '#f8fafc', color: '#0f172a', fontWeight: 700 }}>
                 <Table.Summary.Cell index={0} colSpan={4} align="center">
                   CỘNG TIỀN HÀNG
                 </Table.Summary.Cell>
@@ -416,7 +430,7 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
         </div>
 
         <div style={{ marginTop: 24, textAlign: 'center', fontSize: 10, color: '#94a3b8', fontStyle: 'italic' }}>
-          Chứng từ được kết xuất tự động từ Hệ thống Quản trị Kho Nông sản StockFlow - Ngày in: {dayjs().format('DD/MM/YYYY HH:mm')}
+          Chứng từ được kết xuất tự động từ Hệ thống Quản trị Kho StockFlow - Ngày in: {dayjs().format('DD/MM/YYYY HH:mm')}
         </div>
       </div>
     </Modal>

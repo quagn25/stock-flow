@@ -31,6 +31,7 @@ const RefundPaymentModal: React.FC<Props> = ({ payment, open, onClose }) => {
       form.resetFields();
       onClose();
     } catch (err: unknown) {
+      if ((err as { errorFields?: unknown })?.errorFields) return;
       const errMsg = (err as { data?: { description?: string; message?: string } })?.data?.description
         || (err as { data?: { message?: string } })?.data?.message
         || 'Hoàn tiền thất bại.';

@@ -43,11 +43,15 @@ public sealed class ExceptionHandlingMiddleware
             _                           => (StatusCodes.Status500InternalServerError, "Server Error")
         };
 
+        var detail = statusCode == StatusCodes.Status500InternalServerError
+            ? "Đã xảy ra lỗi hệ thống nội bộ. Vui lòng thử lại sau."
+            : exception.Message;
+
         var problemDetails = new ProblemDetails
         {
             Status = statusCode,
             Title = title,
-            Detail = exception.Message,
+            Detail = detail,
             Instance = context.Request.Path
         };
 

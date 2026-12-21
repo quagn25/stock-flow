@@ -23,8 +23,12 @@ import {
   CarOutlined,
 } from '@ant-design/icons';
 import { useGetMyOrderByIdQuery } from '../orderApi';
+import { useGetStoreSettingsQuery } from '../../settings/storeSettingsApi';
+import { getStoreSettings } from '../../settings/storeSettings';
+import { buildVietQrImageUrl } from '../../settings/vietqrBanks';
+import { normalizePaymentMethod, normalizePaymentStatus, getPaymentMethodLabel } from '../orderEnums';
 import type { OrderDto } from '../types';
-import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
+import { STOREFRONT_COLORS, STOREFRONT_FONTS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { message } from 'antd';
 
@@ -40,10 +44,14 @@ export const OrderSuccessPage: React.FC = () => {
   const isMobile = screens.md === false;
 
   const passedOrder = location.state?.order as OrderDto | undefined;
+  const parsedOrderId = Number(orderId);
+  const isValidOrderId = Number.isInteger(parsedOrderId) && parsedOrderId > 0;
 
-  const { data: fetchedOrder, isLoading } = useGetMyOrderByIdQuery(Number(orderId), {
-    skip: !orderId || !!passedOrder,
+  const { data: fetchedOrder, isLoading } = useGetMyOrderByIdQuery(parsedOrderId, {
+    skip: !isValidOrderId || !!passedOrder,
   });
+  const { data: remoteSettings } = useGetStoreSettingsQuery();
+  const storeSettings = remoteSettings || getStoreSettings();
 
   const order = passedOrder || fetchedOrder;
 
@@ -92,23 +100,70 @@ export const OrderSuccessPage: React.FC = () => {
     );
   }
 
-  const isBankTransfer = order.payment?.method === 'BankTransfer' || order.payment?.method === 'VNPay' || order.payment?.method === 'MoMo';
+  const normalizedMethod = normalizePaymentMethod(order.payment?.method);
+  const normalizedPayStatus = normalizePaymentStatus(order.payment?.status);
+  const isBankTransfer = normalizedMethod === 'BankTransfer' || normalizedMethod === 'VNPay' || normalizedMethod === 'MoMo';
+  const showVietQr = isBankTransfer && normalizedPayStatus !== 'Paid' && normalizedPayStatus !== 'Refunded';
   const orderCode = order.orderCode || `#SF-${order.id}`;
 
-  // VietQR Napas247 URL
-  const qrUrl = `https://img.vietqr.io/image/MB-0388889999-compact2.png?amount=${order.totalAmount}&addInfo=${encodeURIComponent('THANH TOAN ' + orderCode)}&accountName=VEGIST%20ORGANIC%20FARM`;
+  // VietQR Napas247 URL theo cấu hình Admin
+  const qrUrl = buildVietQrImageUrl(
+    storeSettings.bankCode,
+    storeSettings.bankAccount,
+    order.totalAmount,
+    `THANH TOAN ${orderCode}`,
+    storeSettings.bankOwner
+  );
+
+  const getOrderStep = (status?: string | number): number => {
+    const s = String(status ?? '').toLowerCase();
+    switch (s) {
+      case '2':
+      case 'confirmed':
+        return 1;
+      case '3':
+      case 'processing':
+        return 2;
+      case '4':
+      case 'shipped':
+        return 3;
+      case '5':
+      case 'completed':
+        return 4;
+      case '6':
+      case 'cancelled':
+        return 0;
+      case '1':
+      case 'pending':
+      default:
+        return 0;
+    }
+  };
+  const isCancelled = String(order.status ?? '').toLowerCase() === 'cancelled' || String(order.status) === '6';
+  const currentStep = getOrderStep(order.status);
+
+  interface OrderSuccessItem {
+    id?: number;
+    productId: number;
+    productName?: string;
+    imageUrl?: string;
+    unitPrice: number;
+    quantity: number;
+    subTotal?: number;
+  }
 
   const itemColumns = [
     {
       title: 'Sản phẩm',
       dataIndex: 'productName',
       key: 'productName',
-      render: (name: string, record: any) => (
+      render: (name: string, record: OrderSuccessItem) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <img
-            src={record.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=200&q=80'}
+            src={record.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=200&q=80'}
             alt={name}
-            style={{ width: 44, height: 44, borderRadius: 6, objectFit: 'contain', backgroundColor: '#f5f5f5', padding: 2 }}
+            loading="lazy"
+            style={{ width: 44, height: 44, borderRadius: 6, objectFit: 'cover', backgroundColor: isDark ? '#0f172a' : '#f1f5f9', padding: 2 }}
           />
           <div>
             <div style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#222222' }}>{name}</div>
@@ -130,7 +185,7 @@ export const OrderSuccessPage: React.FC = () => {
       title: 'Thành tiền',
       key: 'total',
       align: 'right' as const,
-      render: (_: any, record: any) => (
+      render: (_: unknown, record: OrderSuccessItem) => (
         <span style={{ fontWeight: 700, color: STOREFRONT_COLORS.primary }}>
           {formatMoney(record.subTotal || record.unitPrice * record.quantity)}
         </span>
@@ -139,20 +194,19 @@ export const OrderSuccessPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: isDark ? '#0f172a' : '#faf8f5', padding: '40px 24px 80px' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: isDark ? STOREFRONT_COLORS.darkBg : STOREFRONT_COLORS.bgLight, padding: '36px 24px 64px' }}>
       <div style={{ maxWidth: 1000, margin: '0 auto' }}>
         {/* ==========================================================
             1. SUCCESS BANNER
            ========================================================== */}
         <div
           style={{
-            backgroundColor: isDark ? '#1e293b' : '#ffffff',
-            borderRadius: 16,
-            padding: isMobile ? '28px 20px' : '40px 32px',
+            backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
+            borderRadius: 12,
+            padding: isMobile ? '28px 20px' : '36px 32px',
             textAlign: 'center',
-            border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
-            marginBottom: 28,
+            border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
+            marginBottom: 24,
           }}
         >
           <div
@@ -160,29 +214,29 @@ export const OrderSuccessPage: React.FC = () => {
               width: 72,
               height: 72,
               borderRadius: '50%',
-              backgroundColor: '#ecfdf5',
+              backgroundColor: isDark ? 'rgba(13, 148, 104, 0.18)' : '#ecfdf5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               margin: '0 auto 16px',
             }}
           >
-            <CheckCircleFilled style={{ fontSize: 44, color: '#10b981' }} />
+            <CheckCircleFilled style={{ fontSize: 44, color: STOREFRONT_COLORS.primary }} />
           </div>
 
           <h1
             style={{
-              fontFamily: "'Playfair Display', Georgia, serif",
-              fontSize: isMobile ? 24 : 32,
-              fontWeight: 900,
-              color: isDark ? '#ffffff' : '#222222',
+              fontFamily: STOREFRONT_FONTS.sans,
+              fontSize: isMobile ? 24 : 30,
+              fontWeight: 800,
+              color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
               margin: '0 0 8px 0',
             }}
           >
             Đặt Hàng Thành Công!
           </h1>
-          <p style={{ color: isDark ? '#cbd5e1' : '#666666', fontSize: 15, maxWidth: 600, margin: '0 auto 16px' }}>
-            Cảm ơn bạn đã tin chọn nông sản hữu cơ tươi sạch từ <strong>Vegist Farm</strong>. Đơn hàng của bạn đã được tiếp nhận và nhân viên sẽ liên hệ xác nhận sớm nhất.
+          <p style={{ color: isDark ? '#cbd5e1' : STOREFRONT_COLORS.textMuted, fontSize: 15, maxWidth: 600, margin: '0 auto 16px' }}>
+            Cảm ơn bạn đã đặt hàng tại <strong>StockFlow</strong>. Đơn hàng của bạn đã được tiếp nhận và sẽ sớm được xử lý.
           </p>
 
           <div
@@ -190,10 +244,10 @@ export const OrderSuccessPage: React.FC = () => {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              backgroundColor: isDark ? '#0f172a' : '#f7f4ee',
+              backgroundColor: isDark ? '#0f172a' : STOREFRONT_COLORS.bgLight,
               padding: '6px 16px',
-              borderRadius: 20,
-              border: isDark ? '1px solid #334155' : '1px solid #e5dfd3',
+              borderRadius: 8,
+              border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
             }}
           >
             <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : '#777777' }}>Mã đơn hàng:</span>
@@ -228,31 +282,32 @@ export const OrderSuccessPage: React.FC = () => {
           </div>
 
           <Steps
-            current={1}
+            current={currentStep}
+            status={isCancelled ? 'error' : 'process'}
             size="small"
             items={[
               {
                 title: 'Đặt hàng',
-                description: 'Đã hoàn tất',
+                description: isCancelled ? 'Đã hủy đơn' : 'Đã tiếp nhận',
                 icon: <CheckCircleOutlined />,
               },
               {
                 title: 'Xác nhận đơn',
-                description: 'Đang xử lý',
+                description: currentStep >= 1 ? 'Đã xác nhận' : 'Chờ xác nhận',
                 icon: <ClockCircleOutlined />,
               },
               {
-                title: 'Thu hoạch & Đóng gói',
-                description: 'Chờ xử lý',
+                title: 'Chuẩn bị & Đóng gói',
+                description: currentStep >= 2 ? 'Đang đóng gói' : 'Chờ xử lý',
               },
               {
                 title: 'Đang giao hàng',
-                description: 'Dự kiến 2h',
+                description: currentStep >= 3 ? 'Đang giao' : 'Chờ giao',
                 icon: <CarOutlined />,
               },
               {
-                title: 'Giao thành công',
-                description: 'Đánh giá sản phẩm',
+                title: 'Hoàn tất',
+                description: currentStep >= 4 ? 'Đã giao' : 'Chưa giao',
               },
             ]}
           />
@@ -288,21 +343,21 @@ export const OrderSuccessPage: React.FC = () => {
                 </Descriptions.Item>
                 <Descriptions.Item label={<span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Hình thức thanh toán</span>}>
                   <Tag color={isBankTransfer ? 'blue' : 'green'} style={{ fontWeight: 600 }}>
-                    {order.payment?.method || 'Thanh toán tiền mặt khi nhận hàng (COD)'}
+                    {getPaymentMethodLabel(order.payment?.method)}
                   </Tag>
                 </Descriptions.Item>
               </Descriptions>
             </div>
 
             {/* VietQR Bank Transfer Card */}
-            {isBankTransfer && (
+            {showVietQr && (
               <div
                 style={{
                   backgroundColor: isDark ? '#1e293b' : '#ffffff',
                   borderRadius: 16,
                   padding: '24px 24px',
-                  border: `2px solid ${STOREFRONT_COLORS.primary}`,
-                  boxShadow: '0 6px 20px rgba(203, 75, 39, 0.08)',
+                  border: `1.5px solid ${STOREFRONT_COLORS.primary}`,
+                  boxShadow: '0 6px 20px rgba(13, 148, 104, 0.1)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
@@ -320,6 +375,7 @@ export const OrderSuccessPage: React.FC = () => {
                   <img
                     src={qrUrl}
                     alt="VietQR Napas247"
+                    loading="lazy"
                     style={{
                       maxWidth: 240,
                       width: '100%',
@@ -343,23 +399,23 @@ export const OrderSuccessPage: React.FC = () => {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Ngân hàng:</span>
-                    <strong>MB Bank (Quân Đội)</strong>
+                    <strong>{storeSettings.bankName || storeSettings.bankCode}</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Số tài khoản:</span>
                     <div>
-                      <strong>0388 889 999</strong>
+                      <strong>{storeSettings.bankAccount}</strong>
                       <Button
                         type="text"
                         size="small"
                         icon={<CopyOutlined />}
-                        onClick={() => copyToClipboard('0388889999', 'Số tài khoản')}
+                        onClick={() => copyToClipboard(storeSettings.bankAccount, 'Số tài khoản')}
                       />
                     </div>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Chủ tài khoản:</span>
-                    <strong>VEGIST ORGANIC FARM</strong>
+                    <strong>{storeSettings.bankOwner}</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Nội dung:</span>
@@ -389,16 +445,17 @@ export const OrderSuccessPage: React.FC = () => {
               flexDirection: 'column',
             }}
           >
-            <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 16px 0', color: isDark ? '#ffffff' : '#222222' }}>
-              Danh Sách Nông Sản Trong Đơn ({order.items?.length || 0})
+            <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 16px 0', color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark }}>
+              Danh Sách Sản Phẩm Trong Đơn ({order.items?.length || 0})
             </h3>
 
             <Table
               dataSource={order.items || []}
               columns={itemColumns}
-              rowKey={(r: any) => r.id || r.productId}
+              rowKey={(r: OrderSuccessItem) => r.id || r.productId}
               pagination={false}
               size="small"
+              scroll={{ x: 'max-content' }}
               style={{ marginBottom: 20 }}
             />
 
@@ -410,8 +467,8 @@ export const OrderSuccessPage: React.FC = () => {
                 <span>{formatMoney(order.subTotal || order.totalAmount)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: isDark ? '#cbd5e1' : '#666666' }}>
-                <span>Phí vận chuyển (Giao nhanh 2h):</span>
-                <span>{order.shippingFee ? formatMoney(order.shippingFee) : 'Miễn phí'}</span>
+                <span>Phí vận chuyển:</span>
+                <span>{order.shippingFee ? formatMoney(order.shippingFee) : 'Chưa áp phí'}</span>
               </div>
               {order.discountAmount ? (
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16a34a' }}>

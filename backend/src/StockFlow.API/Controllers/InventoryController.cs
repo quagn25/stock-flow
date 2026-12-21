@@ -13,7 +13,7 @@ namespace StockFlow.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin,Staff,Customer")]
+[Authorize(Roles = "Admin,Staff")]
 public class InventoryController : ControllerBase
 {
     private readonly IInventoryService _inventoryService;
@@ -23,7 +23,9 @@ public class InventoryController : ControllerBase
         _inventoryService = inventoryService;
     }
 
-    private Guid CurrentUserId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private Guid CurrentUserId => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+        ? userId
+        : throw new UnauthorizedAccessException("User ID is missing or invalid in token.");
 
     [HttpGet]
     public async Task<IActionResult> GetList([FromQuery] InventoryListQuery query)
@@ -54,7 +56,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("export-excel")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ExportInventoryExcel(
         [FromQuery] InventoryListQuery query,
         [FromServices] IExcelService excelService)
@@ -88,6 +90,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPatch("{productId}/minimum-stock")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateMinimumStock(int productId, [FromBody] UpdateMinimumStockRequest request)
     {
         if (productId != request.ProductId)
@@ -98,6 +101,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("adjustments")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> AdjustInventory([FromBody] AdjustInventoryRequest request)
     {
         await _inventoryService.AdjustInventoryAsync(CurrentUserId, request);
@@ -105,6 +109,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("issues")]
+    [Authorize(Roles = "Admin,Staff")]
     public async Task<IActionResult> ManualIssue([FromBody] ManualIssueRequest request)
     {
         await _inventoryService.ManualIssueAsync(CurrentUserId, request);
@@ -112,6 +117,7 @@ public class InventoryController : ControllerBase
     }
 
     [HttpPost("stocktakes")]
+    [Authorize(Roles = "Admin,Staff")]
     public async Task<IActionResult> Stocktake([FromBody] StocktakeRequest request)
     {
         await _inventoryService.StocktakeAsync(CurrentUserId, request);

@@ -35,6 +35,17 @@ try
     builder.Services.Configure<StockFlow.Application.Features.Payments.Providers.PaymentGatewayOptions>(
         builder.Configuration.GetSection("PaymentGateways"));
 
+    if (builder.Environment.IsProduction())
+    {
+        var vnpSecret = builder.Configuration["PaymentGateways:VnPayHashSecret"];
+        var momoSecret = builder.Configuration["PaymentGateways:MoMoSecretKey"];
+        if (string.IsNullOrWhiteSpace(vnpSecret) || vnpSecret == "TEST_VNPAY_SECRET_KEY" ||
+            string.IsNullOrWhiteSpace(momoSecret) || momoSecret == "TEST_MOMO_SECRET_KEY")
+        {
+            throw new InvalidOperationException("PaymentGateways secrets must be securely configured in Production.");
+        }
+    }
+
     builder.Services
         .AddApplication()                                    // Application layer
         .AddInfrastructure(builder.Configuration)            // Infrastructure layer
@@ -44,21 +55,38 @@ try
 
     using (var scope = app.Services.CreateScope())
     {
+        var isSeedMode = args.Contains("--seed");
+        var isMigrateMode = args.Contains("--migrate");
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        if (isSeedMode || isMigrateMode)
+        {
+            Log.Information(">>> [Migrate Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
+            await dbContext.Database.MigrateAsync();
+        }
+
         var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<StockFlow.Infrastructure.Identity.Role>>();
         await RoleSeeder.SeedRolesAsync(roleManager);
 
         var userManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<StockFlow.Infrastructure.Identity.User>>();
-        await RoleSeeder.SeedAdminUserAsync(userManager);
+        var seedAdminEmail = builder.Configuration["Seed:AdminEmail"] ?? "admin@stockflow.vn";
+        var seedAdminPassword = builder.Configuration["Seed:AdminPassword"];
+        var seedCustomerEmail = builder.Configuration["Seed:CustomerEmail"] ?? "khachhang@stockflow.vn";
+        var seedCustomerPassword = builder.Configuration["Seed:CustomerPassword"];
 
-        // Chỉ nạp dữ liệu mẫu khi có cờ --seed truyền từ dòng lệnh (Chạy 1 lần duy nhất)
-        if (args.Contains("--seed"))
+        if (await RoleSeeder.SeedAdminUserAsync(userManager, seedAdminPassword, seedAdminEmail))
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            Log.Information(">>> [Seed Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
-            await dbContext.Database.MigrateAsync();
+            Log.Information("Đã khởi tạo tài khoản Admin mặc định ({Email}).", seedAdminEmail);
+        }
+        else if (string.IsNullOrWhiteSpace(seedAdminPassword) && await userManager.FindByEmailAsync(seedAdminEmail) == null)
+        {
+            Log.Warning("Chưa cấu hình Seed:AdminPassword — bỏ qua việc tự động tạo tài khoản Admin mặc định.");
+        }
 
-            Log.Information(">>> [Seed Mode] Đang nạp danh mục và 36 sản phẩm mẫu...");
-            await ProductSeeder.SeedProductsAsync(dbContext);
+        if (isSeedMode)
+        {
+            Log.Information(">>> [Seed Mode] Đang nạp dữ liệu mẫu Siêu thị mini (30 sản phẩm, lô FEFO, 50 đơn hàng)...");
+            await ProductSeeder.SeedProductsAsync(dbContext, seedAdminPassword, seedCustomerPassword, seedAdminEmail, seedCustomerEmail);
             Log.Information(">>> [Seed Mode] Hoàn tất nạp dữ liệu vào Database!");
         }
     }
@@ -67,6 +95,14 @@ try
         app.UseSwaggerWithUI();
 
     app.UseApiMiddleware();
+    app.MapGet("/health/live", () => Results.Ok(new { status = "alive" })).AllowAnonymous();
+    app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
+    {
+        var canConnect = await db.Database.CanConnectAsync(ct);
+        return canConnect
+            ? Results.Ok(new { status = "healthy" })
+            : Results.Json(new { status = "unhealthy" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }).AllowAnonymous();
     app.MapControllers();
 
     app.Run();

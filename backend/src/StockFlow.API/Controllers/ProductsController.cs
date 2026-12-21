@@ -41,11 +41,15 @@ public class ProductsController(
     public async Task<IActionResult> GetProducts([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
     {
         var result = await productService.GetProductsAsync(query, cancellationToken);
-        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        if (!result.IsSuccess) return BadRequest(result.Error);
+
+        var isAdmin = User.IsInRole("Admin");
+        var data = isAdmin ? result.Value : result.Value.Select(p => p with { CostPrice = 0m });
+        return Ok(data);
     }
 
     [HttpGet("export-excel")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ExportProductsExcel([FromQuery] ProductListQuery query, CancellationToken cancellationToken)
     {
         var exportQuery = new ProductListQuery
@@ -60,39 +64,39 @@ public class ProductsController(
         var result = await productService.GetProductsAsync(exportQuery, cancellationToken);
         if (!result.IsSuccess) return BadRequest(result.Error);
 
-        var exportDtos = new List<ProductExportDto>();
-        foreach (var p in result.Value)
-        {
-            var inv = await inventoryRepository.GetByProductIdAsync(p.Id, cancellationToken);
-            exportDtos.Add(new ProductExportDto(
-                p.Id,
-                p.SKU,
-                p.Name,
-                p.CategoryName,
-                p.CostPrice,
-                p.SellingPrice,
-                p.Unit ?? "Kg",
-                p.Barcode ?? "-",
-                inv?.Quantity ?? 0,
-                p.IsActive
-            ));
-        }
+        var invList = await inventoryRepository.GetListAsync(
+            new StockFlow.Application.Features.Inventory.DTOs.InventoryListQuery { PageIndex = 1, PageSize = 10000 },
+            cancellationToken);
+        var stockByProduct = invList.Items.ToDictionary(i => i.ProductId, i => i.Quantity);
+
+        var exportDtos = result.Value.Select(p => new ProductExportDto(
+            p.Id,
+            p.SKU,
+            p.Name,
+            p.CategoryName,
+            p.CostPrice,
+            p.SellingPrice,
+            p.Unit ?? "Kg",
+            p.Barcode ?? "-",
+            stockByProduct.GetValueOrDefault(p.Id, 0),
+            p.IsActive
+        )).ToList();
 
         var bytes = excelService.ExportProductsToExcel(exportDtos);
-        var fileName = $"Vegist_SanPham_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+        var fileName = $"StockFlow_SanPham_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
 
     [HttpGet("import-template")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public IActionResult DownloadImportTemplate()
     {
         var bytes = excelService.GenerateProductImportTemplate();
-        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Mau_Nhap_SanPham_Vegist.xlsx");
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Mau_Nhap_SanPham_StockFlow.xlsx");
     }
 
     [HttpPost("import-excel")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ImportProductsExcel(IFormFile file, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
@@ -100,13 +104,26 @@ public class ProductsController(
             return BadRequest(new { Message = "Vui lòng chọn file Excel hợp lệ (.xlsx)" });
         }
 
+        if (file.Length > 10 * 1024 * 1024)
+        {
+            return BadRequest(new { Message = "Dung lượng file vượt quá giới hạn tối đa 10 MB." });
+        }
+
         if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
         {
             return BadRequest(new { Message = "Định dạng file không được hỗ trợ. Vui lòng sử dụng file .xlsx" });
         }
 
+        var userId = GetUserId();
         using var stream = file.OpenReadStream();
-        var result = await excelService.ImportProductsFromExcelAsync(stream, cancellationToken);
+        var magic = new byte[4];
+        var read = await stream.ReadAsync(magic.AsMemory(0, 4), cancellationToken);
+        if (read < 4 || magic[0] != 0x50 || magic[1] != 0x4B || magic[2] != 0x03 || magic[3] != 0x04)
+        {
+            return BadRequest(new { Message = "Nội dung file không đúng định dạng .xlsx hợp lệ." });
+        }
+        stream.Position = 0;
+        var result = await excelService.ImportProductsFromExcelAsync(stream, userId, cancellationToken);
         return Ok(result);
     }
 
@@ -138,11 +155,14 @@ public class ProductsController(
         {
             return NotFound(result.Error);
         }
-        return Ok(result.Value);
+
+        var isAdmin = User.IsInRole("Admin");
+        var data = isAdmin ? result.Value : result.Value with { CostPrice = 0m };
+        return Ok(data);
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateProduct([FromBody] CreateProductRequest request, CancellationToken cancellationToken)
     {
         var result = await productService.CreateProductAsync(request, cancellationToken);
@@ -156,7 +176,7 @@ public class ProductsController(
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateProduct(int id, [FromBody] UpdateProductRequest request, CancellationToken cancellationToken)
     {
         var result = await productService.UpdateProductAsync(id, request, cancellationToken);
@@ -169,7 +189,7 @@ public class ProductsController(
     }
 
     [HttpPatch("{id}/status")]
-    [Authorize(Roles = "Admin,Staff")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ToggleStatus(int id, CancellationToken cancellationToken)
     {
         var result = await productService.ToggleStatusAsync(id, cancellationToken);

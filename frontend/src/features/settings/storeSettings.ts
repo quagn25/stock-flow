@@ -6,22 +6,25 @@ export interface StoreSettings {
   address: string;
   receiptFooter: string;
   returnPolicy: string;
+  bankCode: string;
   bankName: string;
   bankAccount: string;
   bankOwner: string;
+  updatedAt?: string;
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  storeName: 'VEGIST ORGANIC MART',
-  slogan: 'Nông sản sạch chuẩn VietGAP & GlobalGAP',
-  hotline: '1900 6868 - 0901.234.567',
-  email: 'contact@vegist.vn',
-  address: '123 Nguyễn Thị Minh Khai, P. Bến Thành, Q.1, TP.HCM',
+  storeName: 'STOCKFLOW MINI MART',
+  slogan: 'Siêu thị mini thực phẩm & hàng tiêu dùng thiết yếu',
+  hotline: 'Đang cập nhật',
+  email: 'lienhe@stockflow.local',
+  address: 'Đang cập nhật địa chỉ cửa hàng',
   receiptFooter: 'CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!',
-  returnPolicy: 'Đổi trả trong vòng 24h đối với hàng tươi sống có hóa đơn',
-  bankName: 'Vietcombank',
-  bankAccount: '1029384756',
-  bankOwner: 'CTY TNHH VEGIST VIET NAM',
+  returnPolicy: 'Vui lòng giữ hóa đơn và kiểm tra hàng trước khi rời quầy.',
+  bankCode: 'VCB',
+  bankName: 'Vietcombank (Ngoại thương)',
+  bankAccount: '',
+  bankOwner: 'CHU CUA HANG STOCKFLOW',
 };
 
 const STORAGE_KEY = 'stockflow_store_settings';

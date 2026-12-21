@@ -40,7 +40,8 @@ export interface UpdateCustomerAddressRequest extends CreateCustomerAddressReque
 export interface PagedList<T> {
   items: T[];
   totalCount: number;
-  pageNumber: number;
+  page?: number;
+  pageNumber?: number;
   pageSize: number;
   totalPages: number;
   hasNextPage: boolean;

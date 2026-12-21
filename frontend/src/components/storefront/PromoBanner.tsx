@@ -29,7 +29,15 @@ export const PromoBanner: React.FC<PromoBannerProps> = ({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{
@@ -78,9 +86,9 @@ export const PromoBanner: React.FC<PromoBannerProps> = ({
           {titlePrefix}{' '}
           <span
             style={{
-              fontFamily: STOREFRONT_FONTS.serif,
-              fontWeight: 400,
-              fontStyle: 'italic',
+              fontFamily: STOREFRONT_FONTS.sans,
+              fontWeight: 600,
+              opacity: 0.95,
             }}
           >
             {serifSuffix}
@@ -130,6 +138,7 @@ export const PromoBanner: React.FC<PromoBannerProps> = ({
         <img
           src={image}
           alt={titlePrefix}
+          loading="lazy"
           style={{
             width: '100%',
             height: '100%',

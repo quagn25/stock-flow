@@ -10,6 +10,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("Jwt:SecretKey", "integration-test-jwt-secret-key-at-least-32-chars!!");
+        builder.UseSetting("Jwt:Issuer", "StockFlowTest");
+        builder.UseSetting("Jwt:Audience", "StockFlowTestUsers");
+
         builder.ConfigureServices(services =>
         {
             // Remove the app's DbContextOptions registration.

@@ -117,13 +117,18 @@ public class PaymentService : IPaymentService
             performedByUserId: adminUserId,
             occurredAt: DateTime.UtcNow);
 
-        await _paymentRepository.AddEventAsync(paymentEvent);
-        await _unitOfWork.SaveChangesAsync();
-
-        if (_mediator != null)
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
-            await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, adminUserId));
-        }
+            await _paymentRepository.AddEventAsync(paymentEvent);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            if (_mediator != null)
+            {
+                await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, adminUserId), ct);
+            }
+
+            return true;
+        });
 
         return _mapper.Map<PaymentDto>(payment);
     }
@@ -166,13 +171,18 @@ public class PaymentService : IPaymentService
             performedByUserId: adminUserId,
             occurredAt: DateTime.UtcNow);
 
-        await _paymentRepository.AddEventAsync(paymentEvent);
-        await _unitOfWork.SaveChangesAsync();
-
-        if (_mediator != null)
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
-            await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, adminUserId));
-        }
+            await _paymentRepository.AddEventAsync(paymentEvent);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            if (_mediator != null)
+            {
+                await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, adminUserId), ct);
+            }
+
+            return true;
+        });
 
         return _mapper.Map<PaymentDto>(payment);
     }
@@ -296,11 +306,22 @@ public class PaymentService : IPaymentService
             return Error.Validation("Payment.ProviderMismatch", $"Phương thức thanh toán đơn hàng ({payment.Method}) không khớp với cổng thanh toán ({gatewayProvider.Method}).");
         }
 
-        // Amount check if provided
-        if (webhookResult.Amount > 0 && webhookResult.Amount != payment.Amount)
+        // Amount check: reject missing/zero/negative or mismatched amounts
+        if (webhookResult.Amount <= 0 || webhookResult.Amount != payment.Amount)
         {
             _logger.LogWarning("Webhook amount {Amount} differs from expected payment amount {Expected}", webhookResult.Amount, payment.Amount);
             return Error.Validation("Payment.AmountMismatch", "Số tiền callback không khớp với số tiền đơn hàng.");
+        }
+
+        // Guard terminal / incompatible statuses
+        if (payment.Status == PaymentStatus.Refunded)
+        {
+            return Error.Validation("Payment.AlreadyRefunded", "Thanh toán này đã được hoàn tiền, không thể cập nhật lại.");
+        }
+
+        if (payment.Order != null && payment.Order.Status == OrderStatus.Cancelled && webhookResult.IsSuccess)
+        {
+            return Error.Validation("Payment.OrderCancelled", "Không thể ghi nhận thanh toán thành công cho đơn hàng đã hủy.");
         }
 
         // Idempotency: callback lặp lại không tạo event / payment change lần hai
@@ -308,6 +329,11 @@ public class PaymentService : IPaymentService
         {
             _logger.LogInformation("Webhook idempotency: Payment {PaymentId} is already marked as Paid", payment.Id);
             return _mapper.Map<PaymentDto>(payment);
+        }
+
+        if (payment.Status == PaymentStatus.Paid && !webhookResult.IsSuccess)
+        {
+            return Error.Validation("Payment.AlreadyPaid", "Đơn hàng đã thanh toán thành công, từ chối cập nhật thất bại.");
         }
 
         if (payment.Status == PaymentStatus.Failed && !webhookResult.IsSuccess)
@@ -366,13 +392,27 @@ public class PaymentService : IPaymentService
             await _paymentRepository.AddEventAsync(paymentEvent);
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.SaveChangesAsync(token);
+            return true;
+        }, ct);
 
         if (_mediator != null)
         {
             if (webhookResult.IsSuccess)
             {
-                await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, null), ct);
+                try
+                {
+                    await _mediator.Publish(new PaymentCompletedEvent(payment.OrderId, payment.Id, payment.Amount, null), ct);
+                }
+                catch (Exception ex)
+                {
+                    // Thanh toán đã được commit Paid — không rollback thanh toán hợp lệ nếu bước xuất kho lỗi
+                    _logger.LogError(ex,
+                        "Payment {PaymentId} (Order {OrderId}) đã xác nhận Paid nhưng bước tự động xác nhận/xuất kho gặp lỗi. Cần xử lý thủ công hoặc hoàn tiền.",
+                        payment.Id, payment.OrderId);
+                }
             }
             else
             {

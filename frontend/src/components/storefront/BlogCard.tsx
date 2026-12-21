@@ -62,6 +62,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({
           <img
             src={image}
             alt={title}
+          loading="lazy"
             style={{
               width: '100%',
               height: '100%',

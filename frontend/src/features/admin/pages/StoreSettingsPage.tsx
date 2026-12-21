@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Form, Input, Button, Row, Col, Typography, message, Space, Tag, Alert } from 'antd';
+import { Card, Form, Input, Button, Row, Col, Typography, message, Space, Tag, Alert, Select } from 'antd';
 import {
   ShopOutlined,
   SaveOutlined,
@@ -15,6 +15,9 @@ import {
   DEFAULT_STORE_SETTINGS,
   type StoreSettings,
 } from '../../settings/storeSettings';
+import { useGetStoreSettingsQuery, useUpdateStoreSettingsMutation } from '../../settings/storeSettingsApi';
+import { VIETQR_BANKS } from '../../settings/vietqrBanks';
+import { ConfirmAction } from '../../../components/common';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 
 const { Title, Text } = Typography;
@@ -22,32 +25,53 @@ const { Title, Text } = Typography;
 export const StoreSettingsPage: React.FC = () => {
   useDocumentTitle('Cài Đặt Cửa Hàng & Mẫu In');
   const [form] = Form.useForm();
-  const [previewSettings, setPreviewSettings] = useState<StoreSettings>(getStoreSettings());
+  const { data: remoteSettings } = useGetStoreSettingsQuery();
+  const [updateStoreSettings, { isLoading: isSaving }] = useUpdateStoreSettingsMutation();
+  const [draftSettings, setDraftSettings] = useState<StoreSettings | null>(null);
+  const previewSettings = draftSettings ?? remoteSettings ?? getStoreSettings();
 
   useEffect(() => {
-    const current = getStoreSettings();
-    form.setFieldsValue(current);
-    setPreviewSettings(current);
-  }, [form]);
+    const initial = remoteSettings || getStoreSettings();
+    form.setFieldsValue(initial);
+  }, [form, remoteSettings]);
 
   const handleValuesChange = (_: unknown, allValues: StoreSettings) => {
-    setPreviewSettings({ ...DEFAULT_STORE_SETTINGS, ...allValues });
+    setDraftSettings({ ...DEFAULT_STORE_SETTINGS, ...allValues });
   };
 
-  const handleFinish = (values: StoreSettings) => {
-    saveStoreSettings(values);
-    message.success('Cập nhật cấu hình cửa hàng & mẫu in thành công!');
+  const handleFinish = async (values: StoreSettings) => {
+    try {
+      const selectedBank = VIETQR_BANKS.find((b) => b.code === values.bankCode);
+      const payload: StoreSettings = {
+        ...DEFAULT_STORE_SETTINGS,
+        ...values,
+        bankCode: values.bankCode.trim().toUpperCase(),
+        bankName: selectedBank?.name || values.bankName || values.bankCode,
+        bankOwner: values.bankOwner.trim().toUpperCase(),
+      };
+      await updateStoreSettings(payload).unwrap();
+      saveStoreSettings(payload);
+      setDraftSettings(payload);
+      message.success('Đã lưu cấu hình cửa hàng & tài khoản VietQR lên hệ thống!');
+    } catch {
+      message.error('Không thể lưu cấu hình lên máy chủ. Vui lòng thử lại.');
+    }
   };
 
-  const handleResetDefault = () => {
-    form.setFieldsValue(DEFAULT_STORE_SETTINGS);
-    setPreviewSettings(DEFAULT_STORE_SETTINGS);
-    saveStoreSettings(DEFAULT_STORE_SETTINGS);
-    message.info('Đã khôi phục cài đặt cửa hàng về mặc định');
+  const handleResetDefault = async () => {
+    try {
+      await updateStoreSettings(DEFAULT_STORE_SETTINGS).unwrap();
+      form.setFieldsValue(DEFAULT_STORE_SETTINGS);
+      setDraftSettings(DEFAULT_STORE_SETTINGS);
+      saveStoreSettings(DEFAULT_STORE_SETTINGS);
+      message.info('Đã khôi phục cài đặt cửa hàng về mặc định');
+    } catch {
+      message.error('Không thể khôi phục cấu hình mặc định.');
+    }
   };
 
   return (
-    <div style={{ padding: '4px 0 24px 0' }}>
+    <div>
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
         <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -86,7 +110,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Tên cửa hàng / Siêu thị"
                     rules={[{ required: true, message: 'Vui lòng nhập tên cửa hàng' }]}
                   >
-                    <Input placeholder="Ví dụ: VEGIST ORGANIC MART" />
+                    <Input placeholder="Ví dụ: STOCKFLOW MINI MART" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>
@@ -95,7 +119,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Khẩu hiệu / Phụ đề thương hiệu"
                     rules={[{ required: true, message: 'Vui lòng nhập khẩu hiệu' }]}
                   >
-                    <Input placeholder="Ví dụ: Nông sản sạch chuẩn VietGAP & GlobalGAP" />
+                    <Input placeholder="Ví dụ: Thực phẩm & hàng tiêu dùng thiết yếu" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>
@@ -104,7 +128,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Hotline / Số điện thoại hỗ trợ"
                     rules={[{ required: true, message: 'Vui lòng nhập hotline' }]}
                   >
-                    <Input prefix={<PhoneOutlined style={{ color: '#94a3b8' }} />} placeholder="1900 6868" />
+                    <Input prefix={<PhoneOutlined style={{ color: '#94a3b8' }} />} placeholder="Nhập số điện thoại cửa hàng" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>
@@ -113,7 +137,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Email liên hệ / CSKH"
                     rules={[{ required: true, type: 'email', message: 'Email không hợp lệ' }]}
                   >
-                    <Input placeholder="contact@vegist.vn" />
+                    <Input placeholder="Nhập email cửa hàng" />
                   </Form.Item>
                 </Col>
                 <Col xs={24}>
@@ -170,17 +194,50 @@ export const StoreSettingsPage: React.FC = () => {
             >
               <Row gutter={16}>
                 <Col xs={24} md={8}>
-                  <Form.Item name="bankName" label="Ngân hàng thụ hưởng">
-                    <Input placeholder="Ví dụ: Vietcombank, MB Bank" />
+                  <Form.Item
+                    name="bankCode"
+                    label="Ngân hàng thụ hưởng (VietQR)"
+                    rules={[{ required: true, message: 'Vui lòng chọn ngân hàng' }]}
+                  >
+                    <Select
+                      showSearch
+                      placeholder="Chọn ngân hàng"
+                      optionFilterProp="label"
+                      options={VIETQR_BANKS.map((b) => ({
+                        value: b.code,
+                        label: `${b.code} - ${b.name}`,
+                      }))}
+                      onChange={(code: string) => {
+                        const bank = VIETQR_BANKS.find((b) => b.code === code);
+                        if (bank) {
+                          form.setFieldValue('bankName', bank.name);
+                          setDraftSettings((prev) => ({ ...(prev ?? previewSettings), bankCode: bank.code, bankName: bank.name }));
+                        }
+                      }}
+                    />
+                  </Form.Item>
+                  <Form.Item name="bankName" hidden>
+                    <Input />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={8}>
-                  <Form.Item name="bankAccount" label="Số tài khoản">
+                  <Form.Item
+                    name="bankAccount"
+                    label="Số tài khoản"
+                    rules={[
+                      { required: true, message: 'Vui lòng nhập số tài khoản' },
+                      { pattern: /^[0-9A-Za-z]{4,30}$/, message: 'Số tài khoản không hợp lệ' },
+                    ]}
+                  >
                     <Input placeholder="Số tài khoản ngân hàng" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={8}>
-                  <Form.Item name="bankOwner" label="Tên chủ tài khoản">
+                  <Form.Item
+                    name="bankOwner"
+                    label="Tên chủ tài khoản"
+                    rules={[{ required: true, message: 'Vui lòng nhập tên chủ tài khoản' }]}
+                  >
                     <Input placeholder="Chủ tài khoản (viết hoa)" />
                   </Form.Item>
                 </Col>
@@ -189,11 +246,18 @@ export const StoreSettingsPage: React.FC = () => {
 
             {/* Actions */}
             <Card style={{ borderRadius: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Button icon={<ReloadOutlined />} onClick={handleResetDefault}>
-                  Khôi phục mặc định
-                </Button>
-                <Button type="primary" htmlType="submit" icon={<SaveOutlined />} size="large" style={{ background: '#10b981', borderColor: '#10b981' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <ConfirmAction
+                  title="Khôi phục cài đặt mặc định?"
+                  description="Toàn bộ thông tin cửa hàng và tài khoản ngân hàng sẽ trở về giá trị mặc định."
+                  danger
+                  onConfirm={handleResetDefault}
+                >
+                  <Button icon={<ReloadOutlined />} loading={isSaving}>
+                    Khôi phục mặc định
+                  </Button>
+                </ConfirmAction>
+                <Button type="primary" htmlType="submit" icon={<SaveOutlined />} size="large" loading={isSaving} style={{ background: '#10b981', borderColor: '#10b981' }}>
                   Lưu cấu hình cửa hàng
                 </Button>
               </div>
@@ -273,14 +337,14 @@ export const StoreSettingsPage: React.FC = () => {
                     <span style={{ width: 60, textAlign: 'right' }}>T.Tiền</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ flex: 1 }}>Cà chua Cherry Organic</span>
+                    <span style={{ flex: 1 }}>Sữa tươi tiệt trùng 1L</span>
                     <span style={{ width: 30, textAlign: 'center' }}>2</span>
-                    <span style={{ width: 60, textAlign: 'right' }}>90.000 đ</span>
+                    <span style={{ width: 60, textAlign: 'right' }}>70.000 đ</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ flex: 1 }}>Rau xà lách Thủy Canh</span>
+                    <span style={{ flex: 1 }}>Mì gói ly tiện lợi</span>
                     <span style={{ width: 30, textAlign: 'center' }}>1</span>
-                    <span style={{ width: 60, textAlign: 'right' }}>35.000 đ</span>
+                    <span style={{ width: 60, textAlign: 'right' }}>15.000 đ</span>
                   </div>
                 </div>
 
@@ -288,7 +352,7 @@ export const StoreSettingsPage: React.FC = () => {
                 <div style={{ borderTop: '1px dashed #94a3b8', paddingTop: 6, fontSize: 11 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 13 }}>
                     <span>TỔNG TIỀN:</span>
-                    <span>125.000 đ</span>
+                    <span>85.000 đ</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontSize: 10 }}>
                     <span>Thanh toán:</span>

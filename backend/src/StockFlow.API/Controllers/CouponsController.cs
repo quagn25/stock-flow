@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using StockFlow.Application.Features.Coupons.DTOs;
 using StockFlow.Application.Features.Coupons.Services;
 
@@ -20,10 +21,22 @@ public class CouponsController : ControllerBase
     /// Cho phép gọi công khai không cần đăng nhập.
     /// </summary>
     [HttpPost("api/coupons/validate")]
+    [EnableRateLimiting("AuthRateLimit")]
     public async Task<IActionResult> ValidateCoupon([FromBody] ValidateCouponRequest request)
     {
         var result = await _couponService.ValidateCouponAsync(request);
         return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Lấy danh sách mã giảm giá đang còn hiệu lực để khách chọn nhanh khi thanh toán.
+    /// </summary>
+    [HttpGet("api/coupons/available")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetAvailableCoupons()
+    {
+        var result = await _couponService.GetAvailableCouponsAsync();
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
 
     /// <summary>

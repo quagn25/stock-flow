@@ -30,11 +30,12 @@ import type { ProductDto } from '../types';
 import { ProductCard } from '../../../components/storefront/ProductCard';
 import { QuickViewModal } from '../../../components/storefront/QuickViewModal';
 import { StarRating } from '../../../components/storefront/StarRating';
-import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
+import { STOREFRONT_COLORS, STOREFRONT_FONTS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { useFlyToCart } from '../../../context/FlyToCartContext';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { addToCart, setCheckoutOpen } from '../../cart/cartSlice';
+import { toggleWishlist, selectWishlistItems } from '../../wishlist/wishlistSlice';
 
 const { TextArea } = Input;
 const { useBreakpoint } = Grid;
@@ -57,17 +58,17 @@ export const ProductDetailPage: React.FC = () => {
   const { data: reviewsData, isLoading: isLoadingReviews } = useGetProductReviewsQuery(productId, { skip: !productId });
   const [submitReview, { isLoading: isSubmittingReview }] = useSubmitProductReviewMutation();
 
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [isWishlisted, setIsWishlisted] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<ProductDto | null>(null);
+  const wishlistItems = useAppSelector(selectWishlistItems);
+  const isWishlisted = wishlistItems.some((item) => item.id === productId);
 
   // Review form states
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewContent, setReviewContent] = useState('');
 
-  const avgRating = reviewsData?.summary ? (reviewsData.summary.totalReviews > 0 ? reviewsData.summary.averageRating : 5.0) : 5.0;
   const totalReviewCount = reviewsData?.summary?.totalReviews ?? 0;
+  const avgRating = totalReviewCount > 0 ? reviewsData?.summary?.averageRating ?? 0 : 0;
 
   const formatMoney = (val: number) => {
     return new Intl.NumberFormat('vi-VN').format(val) + ' ₫';
@@ -91,7 +92,7 @@ export const ProductDetailPage: React.FC = () => {
         quantity,
       })
     );
-    message.success(`Đã thêm ${quantity} ${product.unit || 'Kg'} ${product.name} vào giỏ hàng`);
+    message.success(`Đã thêm ${quantity} ${product.unit || 'Cái'} ${product.name} vào giỏ hàng`);
   };
 
   const handleAddToCartRelated = (p: ProductDto, qty = 1, e?: React.MouseEvent) => {
@@ -112,7 +113,7 @@ export const ProductDetailPage: React.FC = () => {
         quantity: qty,
       })
     );
-    message.success(`Đã thêm ${qty} ${p.unit || 'Kg'} ${p.name} vào giỏ hàng`);
+    message.success(`Đã thêm ${qty} ${p.unit || 'Cái'} ${p.name} vào giỏ hàng`);
   };
 
   const handleBuyNow = () => {
@@ -160,8 +161,9 @@ export const ProductDetailPage: React.FC = () => {
 
       setReviewContent('');
       message.success('Cảm ơn bạn đã gửi đánh giá! Nhận xét của bạn đã được hiển thị công khai.');
-    } catch (err: any) {
-      message.error(err?.data?.message || 'Có lỗi xảy ra khi gửi đánh giá.');
+    } catch (err: unknown) {
+      const error = err as { data?: { message?: string } };
+      message.error(error?.data?.message || 'Có lỗi xảy ra khi gửi đánh giá.');
     }
   };
 
@@ -189,15 +191,8 @@ export const ProductDetailPage: React.FC = () => {
     );
   }
 
-  const originalPrice = product.sellingPrice * 1.25;
-  const currentImage = selectedImage || product.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=700&q=80';
-
-  const galleryThumbnails = [
-    currentImage,
-    'https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=500&q=80',
-    'https://images.unsplash.com/photo-1566385101042-1a0aa0c1268c?w=500&q=80',
-    'https://images.unsplash.com/photo-1518843875459-f738682238a6?w=500&q=80',
-  ];
+  const currentImage = product.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=700&q=80';
+  const availableStock = product?.availableQuantity;
 
   // Related products from same category
   const relatedProducts = allProducts
@@ -205,14 +200,14 @@ export const ProductDetailPage: React.FC = () => {
     .slice(0, 4);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: isDark ? '#0f172a' : '#faf8f5', paddingBottom: 60 }}>
+    <div style={{ minHeight: '100vh', backgroundColor: isDark ? STOREFRONT_COLORS.darkBg : STOREFRONT_COLORS.bgLight, paddingBottom: 60 }}>
       {/* ==========================================================
           1. BREADCRUMBS
          ========================================================== */}
       <div
         style={{
-          backgroundColor: isDark ? '#090d16' : '#f4eee4',
-          borderBottom: isDark ? '1px solid #1e293b' : '1px solid #ece7dd',
+          backgroundColor: isDark ? '#090d16' : '#ffffff',
+          borderBottom: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
           padding: '16px 24px',
         }}
       >
@@ -222,7 +217,7 @@ export const ProductDetailPage: React.FC = () => {
             items={[
               { title: <Link to="/" style={{ color: STOREFRONT_COLORS.primary, fontWeight: 600 }}>Trang chủ</Link> },
               { title: <Link to="/shop" style={{ color: STOREFRONT_COLORS.primary, fontWeight: 600 }}>Cửa hàng</Link> },
-              { title: <Link to={`/shop?category=${product.categoryId}`} style={{ color: isDark ? '#cbd5e1' : '#555555' }}>{product.categoryName || 'Nông sản'}</Link> },
+              { title: <Link to={`/shop?category=${product.categoryId}`} style={{ color: isDark ? '#cbd5e1' : '#555555' }}>{product.categoryName || 'Sản phẩm'}</Link> },
               { title: <span style={{ fontWeight: 700, color: isDark ? '#f8fafc' : '#222222' }}>{product.name}</span> },
             ]}
           />
@@ -261,34 +256,6 @@ export const ProductDetailPage: React.FC = () => {
                 marginBottom: 16,
               }}
             >
-              {/* Badges */}
-              <div style={{ position: 'absolute', top: 16, left: 16, zIndex: 2, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span
-                  style={{
-                    backgroundColor: STOREFRONT_COLORS.secondary,
-                    color: '#ffffff',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    padding: '4px 10px',
-                    borderRadius: 4,
-                  }}
-                >
-                  -20% OFF
-                </span>
-                <span
-                  style={{
-                    backgroundColor: '#0284c7',
-                    color: '#ffffff',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    padding: '4px 10px',
-                    borderRadius: 4,
-                  }}
-                >
-                  VietGAP Certified
-                </span>
-              </div>
-
               <Image
                 src={currentImage}
                 alt={product.name}
@@ -300,71 +267,41 @@ export const ProductDetailPage: React.FC = () => {
               />
             </div>
 
-            {/* Thumbnail Strip */}
-            <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 6 }}>
-              {galleryThumbnails.map((thumbUrl, idx) => {
-                const isActive = (selectedImage || product.imageUrl) === thumbUrl;
-                return (
-                  <div
-                    key={idx}
-                    onClick={() => setSelectedImage(thumbUrl)}
-                    style={{
-                      width: 72,
-                      height: 72,
-                      borderRadius: 8,
-                      overflow: 'hidden',
-                      border: `2px solid ${isActive ? STOREFRONT_COLORS.primary : isDark ? '#334155' : '#e2ddd5'}`,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                      backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: 4,
-                      transition: 'all 0.2s ease',
-                    }}
-                  >
-                    <img src={thumbUrl} alt={`thumbnail-${idx}`} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                  </div>
-                );
-              })}
-            </div>
-
             {/* Trust Features Bar */}
             <div
               style={{
-                marginTop: 28,
+                marginTop: 24,
                 padding: '16px 20px',
                 borderRadius: 10,
-                backgroundColor: isDark ? '#0f172a' : '#fcfaf6',
-                border: isDark ? '1px solid #334155' : '1px solid #f0ede6',
+                backgroundColor: isDark ? '#0f172a' : STOREFRONT_COLORS.bgLight,
+                border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
                 display: 'grid',
                 gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)',
                 gap: 14,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <CarOutlined style={{ fontSize: 18, color: STOREFRONT_COLORS.primary }} />
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#444444' }}>
-                  Giao nhanh 2h (nội thành)
+                <CarOutlined style={{ fontSize: 17, color: STOREFRONT_COLORS.primary }} />
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#334155' }}>
+                  Đặt hàng trực tuyến tiện lợi
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <SafetyCertificateOutlined style={{ fontSize: 18, color: STOREFRONT_COLORS.secondary }} />
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#444444' }}>
-                  100% Không hóa chất
+                <SafetyCertificateOutlined style={{ fontSize: 17, color: STOREFRONT_COLORS.secondary }} />
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#334155' }}>
+                  Kiểm soát hạn dùng theo lô FEFO
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <SyncOutlined style={{ fontSize: 18, color: '#0284c7' }} />
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#444444' }}>
-                  Đổi trả 24h nếu dập nát
+                <SyncOutlined style={{ fontSize: 17, color: STOREFRONT_COLORS.primary }} />
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#334155' }}>
+                  Dễ dàng mua lại từ lịch sử đơn
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <CheckCircleOutlined style={{ fontSize: 18, color: '#eab308' }} />
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#444444' }}>
-                  Chứng nhận VietGAP sạch
+                <CheckCircleOutlined style={{ fontSize: 17, color: STOREFRONT_COLORS.primary }} />
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: isDark ? '#cbd5e1' : '#334155' }}>
+                  Giá niêm yết minh bạch
                 </span>
               </div>
             </div>
@@ -372,106 +309,98 @@ export const ProductDetailPage: React.FC = () => {
 
           {/* Right Column: Purchasing & Specifications */}
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: STOREFRONT_COLORS.secondary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
-              {product.categoryName || 'Organic Farm'}
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: STOREFRONT_COLORS.secondary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+              {product.categoryName || 'Hàng thiết yếu'}
             </div>
 
             <h1
               style={{
-                fontFamily: "'Playfair Display', Georgia, serif",
-                fontSize: isMobile ? 24 : 32,
-                fontWeight: 900,
-                color: isDark ? '#ffffff' : '#222222',
+                fontFamily: STOREFRONT_FONTS.sans,
+                fontSize: isMobile ? 24 : 30,
+                fontWeight: 800,
+                color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
                 margin: '0 0 12px 0',
                 lineHeight: 1.25,
+                letterSpacing: '-0.02em',
               }}
             >
               {product.name}
             </h1>
 
-            {/* Rating & Sold count */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <StarRating count={5} size={14} />
-                <span style={{ fontSize: 13, fontWeight: 700, color: isDark ? '#f8fafc' : '#222222' }}>
-                  {avgRating.toFixed(1)}
+            {/* Rating */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+              {totalReviewCount > 0 ? (
+                <>
+                  <StarRating count={Math.round(avgRating)} size={14} />
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark }}>
+                    {avgRating.toFixed(1)}
+                  </span>
+                  <span style={{ color: isDark ? '#64748b' : '#cbd5e1' }}>·</span>
+                  <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted }}>
+                    <strong>{totalReviewCount}</strong> đánh giá
+                  </span>
+                </>
+              ) : (
+                <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted }}>
+                  Chưa có đánh giá nào
                 </span>
-              </div>
-              <span style={{ color: isDark ? '#64748b' : '#cccccc' }}>|</span>
-              <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : '#666666' }}>
-                <strong>{totalReviewCount}</strong> đánh giá
-              </span>
-              <span style={{ color: isDark ? '#64748b' : '#cccccc' }}>|</span>
-              <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : '#666666' }}>
-                Đã bán <strong>168+</strong>
-              </span>
+              )}
             </div>
 
             {/* Price Box */}
             <div
               style={{
-                backgroundColor: isDark ? '#0f172a' : '#fbf9f5',
+                backgroundColor: isDark ? '#0f172a' : STOREFRONT_COLORS.bgLight,
                 padding: '16px 20px',
                 borderRadius: 12,
-                border: isDark ? '1px solid #334155' : '1px solid #f0ede6',
+                border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
                 display: 'flex',
                 alignItems: 'baseline',
                 gap: 16,
                 marginBottom: 20,
               }}
             >
-              <span style={{ fontSize: 28, fontWeight: 900, color: STOREFRONT_COLORS.primary }}>
+              <span style={{ fontSize: 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: STOREFRONT_COLORS.primary }}>
                 {formatMoney(product.sellingPrice)}
               </span>
-              <span style={{ fontSize: 16, color: '#999999', textDecoration: 'line-through' }}>
-                {formatMoney(originalPrice)}
-              </span>
-              <span
-                style={{
-                  backgroundColor: '#fee2e2',
-                  color: '#cb4b27',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  padding: '2px 8px',
-                  borderRadius: 12,
-                }}
-              >
-                Tiết kiệm 20%
-              </span>
-              <span style={{ marginLeft: 'auto', fontSize: 13, color: isDark ? '#94a3b8' : '#777777' }}>
-                Đơn vị: <strong>{product.unit || 'Kg'}</strong>
+              <span style={{ marginLeft: 'auto', fontSize: 13, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted }}>
+                Đơn vị: <strong>{product.unit || 'Cái'}</strong>
               </span>
             </div>
 
             {/* Product Meta List */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5, color: isDark ? '#cbd5e1' : '#555555', marginBottom: 24 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5, color: isDark ? '#cbd5e1' : '#475569', marginBottom: 24 }}>
               <div>
-                <span style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#222222', minWidth: 120, display: 'inline-block' }}>
-                  Xuất xứ:
+                <span style={{ fontWeight: 600, color: isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark, minWidth: 120, display: 'inline-block' }}>
+                  Danh mục:
                 </span>
-                <span>Nông trại hữu cơ Vegist (Lâm Đồng & Mộc Châu)</span>
+                <span>{product.categoryName || 'Hàng thiết yếu'}</span>
               </div>
               <div>
-                <span style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#222222', minWidth: 120, display: 'inline-block' }}>
-                  Tiêu chuẩn:
-                </span>
-                <span style={{ color: STOREFRONT_COLORS.secondary, fontWeight: 700 }}>
-                  VietGAP - 100% An toàn sinh học
-                </span>
-              </div>
-              <div>
-                <span style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#222222', minWidth: 120, display: 'inline-block' }}>
+                <span style={{ fontWeight: 600, color: isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark, minWidth: 120, display: 'inline-block' }}>
                   Mã vạch / SKU:
                 </span>
-                <span>{product.barcode || `VG-89300${product.id}`}</span>
+                <span>{product.barcode || product.sku}</span>
               </div>
               <div>
-                <span style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#222222', minWidth: 120, display: 'inline-block' }}>
-                  Tình trạng kho:
+                <span style={{ fontWeight: 600, color: isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark, minWidth: 120, display: 'inline-block' }}>
+                  Tình trạng:
                 </span>
-                <Tag color="success" style={{ fontWeight: 600, borderRadius: 4 }}>
-                  Còn hàng tươi thu hoạch trong ngày
-                </Tag>
+                {availableStock !== undefined ? (
+                  availableStock > 0 ? (
+                    <Tag color="success" style={{ fontWeight: 600, borderRadius: 4 }}>
+                      Còn hàng ({availableStock} {product.unit || ''})
+                    </Tag>
+                  ) : (
+                    <Tag color="error" style={{ fontWeight: 600, borderRadius: 4 }}>
+                      Tạm hết hàng
+                    </Tag>
+                  )
+                ) : (
+                  <Tag color={product.isActive ? 'success' : 'default'} style={{ fontWeight: 600, borderRadius: 4 }}>
+                    {product.isActive ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}
+                  </Tag>
+                )}
               </div>
             </div>
 
@@ -556,7 +485,7 @@ export const ProductDetailPage: React.FC = () => {
                     padding: '0 28px',
                     fontWeight: 700,
                     fontSize: 14,
-                    boxShadow: '0 4px 14px rgba(203, 75, 39, 0.3)',
+                    boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
                     flex: 1,
                   }}
                 >
@@ -584,8 +513,16 @@ export const ProductDetailPage: React.FC = () => {
 
                 <Button
                   size="large"
-                  icon={isWishlisted ? <HeartFilled style={{ color: STOREFRONT_COLORS.primary }} /> : <HeartOutlined />}
-                  onClick={() => setIsWishlisted(!isWishlisted)}
+                  icon={isWishlisted ? <HeartFilled style={{ color: '#ef4444' }} /> : <HeartOutlined />}
+                  onClick={() => {
+                    dispatch(toggleWishlist(product));
+                    if (isWishlisted) {
+                      message.info('Đã bỏ khỏi danh sách yêu thích');
+                    } else {
+                      message.success('Đã thêm vào danh sách yêu thích');
+                    }
+                  }}
+                  aria-label={isWishlisted ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
                   style={{
                     borderRadius: 28,
                     width: 48,
@@ -617,43 +554,24 @@ export const ProductDetailPage: React.FC = () => {
             items={[
               {
                 key: 'description',
-                label: <span style={{ fontSize: 15, fontWeight: 700 }}>Mô Tả & Canh Tác Hữu Cơ</span>,
+                label: <span style={{ fontSize: 15, fontWeight: 700 }}>Mô Tả Sản Phẩm</span>,
                 children: (
-                  <div style={{ lineHeight: 1.8, fontSize: 14.5, color: isDark ? '#cbd5e1' : '#444444', paddingTop: 12 }}>
-                    <p>
-                      <strong>{product.name}</strong> được gieo trồng và chăm sóc tại nông trường hữu cơ Vegist theo chu trình khép kín Farm-to-Table. Cây được nuôi dưỡng hoàn toàn bằng phân ủ vi sinh tự nhiên, nguồn nước ngầm thanh khiết từ cao nguyên và kiểm soát sâu bọ bằng biện pháp sinh học tự nhiên, hoàn toàn <strong>không tồn dư thuốc bảo vệ thực vật</strong> và <strong>không chất bảo quản</strong>.
+                  <div style={{ lineHeight: 1.8, fontSize: 14.5, color: isDark ? '#cbd5e1' : '#475569', paddingTop: 12 }}>
+                    <p style={{ margin: 0 }}>
+                      {product.description?.trim()
+                        ? product.description
+                        : 'Chưa có mô tả chi tiết cho sản phẩm này.'}
                     </p>
-                    <h4 style={{ color: isDark ? '#ffffff' : '#222222', fontSize: 16, margin: '20px 0 10px' }}>
-                      Giá trị dinh dưỡng nổi bật:
-                    </h4>
-                    <ul style={{ paddingLeft: 20 }}>
-                      <li>Dồi dào vitamin C, vitamin A và chất chống oxy hóa tự nhiên giúp tăng cường hệ miễn dịch.</li>
-                      <li>Hàm lượng chất xơ dồi dào hỗ trợ hệ tiêu hóa khỏe mạnh và thanh lọc cơ thể.</li>
-                      <li>Cung cấp khoáng chất thiết yếu (Kali, Magie, Canxi) giúp duy trì vóc dáng và làn da tươi tắn.</li>
-                    </ul>
                   </div>
                 ),
               },
               {
                 key: 'guide',
-                label: <span style={{ fontSize: 15, fontWeight: 700 }}>Hướng Dẫn Bảo Quản & Chế Biến</span>,
+                label: <span style={{ fontSize: 15, fontWeight: 700 }}>Lưu Ý Bảo Quản</span>,
                 children: (
-                  <div style={{ lineHeight: 1.8, fontSize: 14.5, color: isDark ? '#cbd5e1' : '#444444', paddingTop: 12 }}>
-                    <h4 style={{ color: isDark ? '#ffffff' : '#222222', fontSize: 16, marginBottom: 8 }}>
-                      Cách bảo quản giữ trọn độ tươi:
-                    </h4>
-                    <p>
-                      - Để nông sản trong túi giấy hoặc hộp đục lỗ thoáng khí trong ngăn mát tủ lạnh (nhiệt độ từ 4°C – 8°C).<br />
-                      - Không nên rửa nước trước khi cất tủ lạnh, chỉ rửa ngay trước khi đem đi chế biến để tránh độ ẩm làm ủng lá.<br />
-                      - Thời gian sử dụng tốt nhất: Trong vòng 3 – 5 ngày kể từ ngày nhận hàng.
-                    </p>
-                    <h4 style={{ color: isDark ? '#ffffff' : '#222222', fontSize: 16, margin: '20px 0 8px' }}>
-                      Gợi ý món ăn ngon mỗi ngày:
-                    </h4>
-                    <p>
-                      - Dùng làm nguyên liệu tươi sống cho các món Salad thanh mát cùng sốt giấm táo mè rang.<br />
-                      - Xào tỏi hoặc nấu súp canh hầm bổ dưỡng cho cả gia đình.<br />
-                      - Ép nước nguyên chất kết hợp cùng táo và cần tây để tạo nên thức uống Detox giàu năng lượng.
+                  <div style={{ lineHeight: 1.8, fontSize: 14.5, color: isDark ? '#cbd5e1' : '#475569', paddingTop: 12 }}>
+                    <p style={{ margin: 0 }}>
+                      Vui lòng đọc kỹ hướng dẫn bảo quản và hạn sử dụng in trên bao bì sản phẩm. Với thực phẩm tươi sống hoặc cần giữ lạnh, nên bảo quản ngay trong ngăn mát sau khi nhận hàng.
                     </p>
                   </div>
                 ),
@@ -692,7 +610,7 @@ export const ProductDetailPage: React.FC = () => {
                               lineHeight: 1,
                             }}
                           >
-                            {avgRating.toFixed(1)}
+                            {totalReviewCount > 0 ? avgRating.toFixed(1) : '—'}
                           </div>
                           <Rate
                             disabled
@@ -752,8 +670,8 @@ export const ProductDetailPage: React.FC = () => {
                         <div style={{ fontWeight: 700, color: STOREFRONT_COLORS.secondary, fontSize: 13, textTransform: 'uppercase' }}>
                           Cam Kết Đánh Giá Thật
                         </div>
-                        <p style={{ margin: '4px 0 0', fontSize: 13, color: isDark ? '#cbd5e1' : '#666666', maxWidth: 260 }}>
-                          100% đánh giá từ khách hàng thực tế mua và trải nghiệm nông sản hữu cơ Vegist.
+                        <p style={{ margin: '4px 0 0', fontSize: 13, color: isDark ? '#cbd5e1' : '#475569', maxWidth: 260 }}>
+                          100% đánh giá từ khách hàng thực tế mua và sử dụng sản phẩm tại StockFlow.
                         </p>
                       </div>
                     </div>
@@ -805,7 +723,7 @@ export const ProductDetailPage: React.FC = () => {
                                     fontSize: 13,
                                   }}
                                 >
-                                  {rev.customerName.slice(0, 2).toUpperCase()}
+                                  {(rev.customerName || 'KH').slice(0, 2).toUpperCase()}
                                 </div>
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -930,11 +848,11 @@ export const ProductDetailPage: React.FC = () => {
                 </span>
                 <h3
                   style={{
-                    fontFamily: "'Playfair Display', Georgia, serif",
-                    fontSize: 24,
-                    fontWeight: 900,
+                    fontFamily: STOREFRONT_FONTS.sans,
+                    fontSize: 22,
+                    fontWeight: 800,
                     margin: '4px 0 0',
-                    color: isDark ? '#ffffff' : '#222222',
+                    color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
                   }}
                 >
                   Sản Phẩm Tương Tự

@@ -14,6 +14,7 @@ import {
   InputNumber,
   Row,
   Col,
+  Grid,
 } from 'antd';
 import {
   BarcodeOutlined,
@@ -33,6 +34,7 @@ import {
   ThunderboltFilled,
 } from '@ant-design/icons';
 import { useGetProductsQuery } from '../../products/productApi';
+import { ConfirmAction } from '../../../components/common';
 import { useGetInventoryListQuery } from '../../inventory/inventoryApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
 import { usePosCheckoutMutation } from '../posApi';
@@ -41,9 +43,14 @@ import { VietQrModal } from '../components/VietQrModal';
 import type { PosCartItem, PosCheckoutResponseDto } from '../types';
 import type { ProductDto } from '../../products/types';
 import { useAppSelector } from '../../../store/hooks';
+import { useTheme } from '../../../context/ThemeContext';
 
 export const PosPage: React.FC = () => {
   const { user } = useAppSelector((state) => state.auth);
+  const { isDark } = useTheme();
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.lg === false;
+  const isAdmin = user?.roles?.includes('Admin') ?? false;
 
   // Queries
   const { data: products = [], isLoading: isLoadingProducts } = useGetProductsQuery({ isActive: true });
@@ -67,7 +74,7 @@ export const PosPage: React.FC = () => {
   const [isReceiptModalVisible, setIsReceiptModalVisible] = useState(false);
   const [isQrModalVisible, setIsQrModalVisible] = useState(false);
 
-  const barcodeInputRef = useRef<any>(null);
+  const barcodeInputRef = useRef<React.ComponentRef<typeof Input>>(null);
 
   // Map inventory by productId
   const inventoryMap = useMemo(() => {
@@ -103,13 +110,6 @@ export const PosPage: React.FC = () => {
     const calculated = subTotal - discountAmount;
     return calculated > 0 ? calculated : 0;
   }, [subTotal, discountAmount]);
-
-  // When total changes, if in Cash mode and paid amount was equal to previous total, keep it synced
-  useEffect(() => {
-    if (paymentMethod === 'BankTransfer') {
-      setCustomerPaidAmount(totalAmount);
-    }
-  }, [totalAmount, paymentMethod]);
 
   const changeAmount = useMemo(() => {
     if (paymentMethod === 'BankTransfer') return 0;
@@ -202,23 +202,40 @@ export const PosPage: React.FC = () => {
         handleAddToCart(filteredProducts[0]);
         setSearchTerm('');
         message.success(`Đã thêm: ${filteredProducts[0].name}`);
+      } else if (filteredProducts.length === 0) {
+        message.warning(`Không tìm thấy sản phẩm khớp "${raw}".`);
+      } else {
+        message.info(`Tìm thấy ${filteredProducts.length} sản phẩm khớp "${raw}". Vui lòng chọn trên danh sách.`);
       }
     }
   };
 
   // Execute checkout
+  const isSubmittingRef = useRef(false);
   const handlePerformCheckout = async (transactionCode?: string) => {
+    if (isSubmittingRef.current || isCheckingOut) {
+      return;
+    }
+
     if (cart.length === 0) {
       message.error('Vui lòng chọn ít nhất 1 sản phẩm vào đơn!');
       return;
     }
 
-    if (paymentMethod === 'Cash' && customerPaidAmount < totalAmount) {
-      message.error(`Số tiền khách đưa không đủ (còn thiếu ${(totalAmount - customerPaidAmount).toLocaleString('vi-VN')} đ)!`);
+    const effectiveDiscount = Math.min(Math.max(0, discountAmount), subTotal);
+    const effectiveTotal = Math.max(0, subTotal - effectiveDiscount);
+
+    if (paymentMethod === 'Cash' && customerPaidAmount < effectiveTotal) {
+      message.error(`Số tiền khách đưa không đủ (còn thiếu ${(effectiveTotal - customerPaidAmount).toLocaleString('vi-VN')} đ)!`);
       return;
     }
 
+    isSubmittingRef.current = true;
     try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `pos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const payload = {
         customerName: customerName.trim() || 'Khách lẻ',
         customerPhone: customerPhone.trim() || undefined,
@@ -228,9 +245,10 @@ export const PosPage: React.FC = () => {
           unitPrice: i.unitPrice,
         })),
         paymentMethod,
-        customerPaidAmount: paymentMethod === 'Cash' ? customerPaidAmount : totalAmount,
-        discountAmount,
+        customerPaidAmount: paymentMethod === 'Cash' ? customerPaidAmount : effectiveTotal,
+        discountAmount: effectiveDiscount,
         transactionCode,
+        idempotencyKey,
       };
 
       const result = await checkoutMutation(payload).unwrap();
@@ -239,8 +257,11 @@ export const PosPage: React.FC = () => {
       setIsReceiptModalVisible(true);
       setIsQrModalVisible(false);
       handleClearCart();
-    } catch (err: any) {
-      message.error(err?.data?.description || err?.data?.message || 'Lỗi khi thanh toán đơn POS!');
+    } catch (err: unknown) {
+      const error = err as { data?: { description?: string; message?: string } };
+      message.error(error?.data?.description || error?.data?.message || 'Lỗi khi thanh toán đơn POS!');
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -257,6 +278,11 @@ export const PosPage: React.FC = () => {
     }
   };
 
+  const handlePerformCheckoutRef = useRef(handlePerformCheckout);
+  useEffect(() => {
+    handlePerformCheckoutRef.current = handlePerformCheckout;
+  });
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -265,10 +291,13 @@ export const PosPage: React.FC = () => {
         barcodeInputRef.current?.focus();
       } else if (e.key === 'F8') {
         e.preventDefault();
+        if (cart.length === 0 || isQrModalVisible || isReceiptModalVisible || isCheckingOut || isSubmittingRef.current) {
+          return;
+        }
         if (paymentMethod === 'BankTransfer') {
           setIsQrModalVisible(true);
         } else {
-          handlePerformCheckout();
+          handlePerformCheckoutRef.current();
         }
       } else if (e.key === 'F9') {
         if (lastCompletedOrder) {
@@ -280,17 +309,23 @@ export const PosPage: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cart, totalAmount, paymentMethod, customerPaidAmount, lastCompletedOrder]);
+  }, [paymentMethod, lastCompletedOrder, cart.length, isQrModalVisible, isReceiptModalVisible, isCheckingOut]);
+
+  const surfaceBg = isDark ? '#111827' : '#ffffff';
+  const subtleBg = isDark ? '#090d16' : '#f8fafc';
+  const borderCol = isDark ? '#1f2937' : '#e2e8f0';
+  const textMain = isDark ? '#f8fafc' : '#0f172a';
+  const textMuted = isDark ? '#94a3b8' : '#64748b';
 
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'column',
-        height: 'calc(100vh - 100px)',
-        background: '#f1f5f9',
-        margin: '-24px',
-        overflow: 'hidden',
+        height: isMobile ? 'auto' : 'calc(100vh - 64px)',
+        minHeight: 'calc(100vh - 64px)',
+        background: subtleBg,
+        overflow: isMobile ? 'visible' : 'hidden',
       }}
     >
       {/* 1. POS Top Bar */}
@@ -299,13 +334,16 @@ export const PosPage: React.FC = () => {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '10px 20px',
-          background: '#0f172a',
+          flexWrap: 'wrap',
+          gap: 10,
+          padding: isMobile ? '10px 12px' : '10px 20px',
+          background: isDark ? '#090d16' : '#0f172a',
           color: '#ffffff',
+          borderBottom: isDark ? '1px solid #1e293b' : 'none',
           boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div
             style={{
               background: '#10b981',
@@ -317,21 +355,24 @@ export const PosPage: React.FC = () => {
               justifyContent: 'center',
               fontWeight: 800,
               fontSize: 18,
+              flexShrink: 0,
             }}
           >
             <ThunderboltFilled />
           </div>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>StockFlow POS Lite</div>
-            <div style={{ fontSize: 11, color: '#94a3b8' }}>Điểm bán hàng siêu tốc tại quầy</div>
+            <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>StockFlow POS</div>
+            {!isMobile && <div style={{ fontSize: 11, color: '#94a3b8' }}>Điểm bán hàng siêu tốc tại quầy</div>}
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <Tag color="cyan" style={{ margin: 0, padding: '4px 10px', borderRadius: 6 }}>
-            Thu ngân: <strong>{user?.fullName || 'Thu ngân'}</strong>
-          </Tag>
-          <Space>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          {!isMobile && (
+            <Tag color="cyan" style={{ margin: 0, padding: '4px 10px', borderRadius: 6 }}>
+              Thu ngân: <strong>{user?.fullName || 'Thu ngân'}</strong>
+            </Tag>
+          )}
+          <Space wrap size={6}>
             <Button
               size="small"
               icon={<PrinterOutlined />}
@@ -339,49 +380,59 @@ export const PosPage: React.FC = () => {
               onClick={() => setIsReceiptModalVisible(true)}
               style={{ background: '#1e293b', borderColor: '#334155', color: '#e2e8f0' }}
             >
-              In lại bill gần nhất (F9)
+              {isMobile ? 'In bill' : 'In lại bill gần nhất (F9)'}
             </Button>
-            <Button
-              size="small"
-              icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-              onClick={toggleFullscreen}
-              style={{ background: '#1e293b', borderColor: '#334155', color: '#e2e8f0' }}
-            >
-              {isFullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
-            </Button>
+            {!isMobile && (
+              <Button
+                size="small"
+                icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+                onClick={toggleFullscreen}
+                style={{ background: '#1e293b', borderColor: '#334155', color: '#e2e8f0' }}
+              >
+                {isFullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
+              </Button>
+            )}
           </Space>
         </div>
       </div>
 
-      {/* 2. Main POS Workspace: 2-Column Split */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      {/* 2. Main POS Workspace: Responsive Split / Stack */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: isMobile ? 'column' : 'row',
+          flex: 1,
+          overflow: isMobile ? 'visible' : 'hidden',
+        }}
+      >
         {/* LEFT COLUMN: Catalog & Products Grid (60%) */}
         <div
           style={{
-            flex: 6,
+            flex: isMobile ? 'none' : 6,
             display: 'flex',
             flexDirection: 'column',
-            borderRight: '1px solid #cbd5e1',
-            background: '#f8fafc',
-            overflow: 'hidden',
+            borderRight: isMobile ? 'none' : `1px solid ${borderCol}`,
+            borderBottom: isMobile ? `1px solid ${borderCol}` : 'none',
+            background: subtleBg,
+            overflow: isMobile ? 'visible' : 'hidden',
           }}
         >
           {/* Search & Barcode scan bar */}
-          <div style={{ padding: '12px 16px', background: '#ffffff', borderBottom: '1px solid #e2e8f0' }}>
+          <div style={{ padding: isMobile ? '10px 12px' : '12px 16px', background: surfaceBg, borderBottom: `1px solid ${borderCol}` }}>
             <Row gutter={12}>
               <Col span={24}>
                 <Input
                   ref={barcodeInputRef}
-                  autoFocus
-                  placeholder="Quét mã vạch Barcode hoặc gõ tên sản phẩm, mã SKU... (Phím tắt: F2)"
+                  autoFocus={!isMobile}
+                  placeholder="Quét mã vạch Barcode hoặc gõ tên sản phẩm, SKU... (F2)"
                   prefix={<BarcodeOutlined style={{ fontSize: 18, color: '#10b981' }} />}
-                  suffix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+                  suffix={<SearchOutlined style={{ color: textMuted }} />}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   onPressEnter={handleBarcodeSubmit}
                   allowClear
                   size="large"
-                  style={{ borderRadius: 8, boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
+                  style={{ borderRadius: 8 }}
                 />
               </Col>
             </Row>
@@ -402,8 +453,10 @@ export const PosPage: React.FC = () => {
                 shape="round"
                 size="small"
                 style={{
-                  background: selectedCategoryId === 'all' ? '#10b981' : '#ffffff',
-                  borderColor: selectedCategoryId === 'all' ? '#10b981' : '#cbd5e1',
+                  background: selectedCategoryId === 'all' ? '#10b981' : surfaceBg,
+                  borderColor: selectedCategoryId === 'all' ? '#10b981' : isDark ? '#334155' : '#cbd5e1',
+                  color: selectedCategoryId === 'all' ? '#ffffff' : textMain,
+                  flexShrink: 0,
                 }}
                 onClick={() => setSelectedCategoryId('all')}
               >
@@ -416,8 +469,10 @@ export const PosPage: React.FC = () => {
                   shape="round"
                   size="small"
                   style={{
-                    background: selectedCategoryId === c.id ? '#10b981' : '#ffffff',
-                    borderColor: selectedCategoryId === c.id ? '#10b981' : '#cbd5e1',
+                    background: selectedCategoryId === c.id ? '#10b981' : surfaceBg,
+                    borderColor: selectedCategoryId === c.id ? '#10b981' : isDark ? '#334155' : '#cbd5e1',
+                    color: selectedCategoryId === c.id ? '#ffffff' : textMain,
+                    flexShrink: 0,
                   }}
                   onClick={() => setSelectedCategoryId(c.id)}
                 >
@@ -428,19 +483,19 @@ export const PosPage: React.FC = () => {
           </div>
 
           {/* Product Cards Grid */}
-          <div style={{ flex: 1, padding: 16, overflowY: 'auto' }}>
+          <div style={{ flex: 1, padding: isMobile ? 12 : 16, overflowY: isMobile ? 'visible' : 'auto', maxHeight: isMobile ? '52vh' : undefined }}>
             {isLoadingProducts || isLoadingInventory ? (
-              <div style={{ textAlign: 'center', padding: '60px 0' }}>
+              <div style={{ textAlign: 'center', padding: '48px 0' }}>
                 <Spin size="large" tip="Đang tải danh mục hàng hóa..." />
               </div>
             ) : filteredProducts.length === 0 ? (
-              <Empty description="Không tìm thấy sản phẩm nào phù hợp" style={{ marginTop: 60 }} />
+              <Empty description="Không tìm thấy sản phẩm nào phù hợp" style={{ marginTop: 40 }} />
             ) : (
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
-                  gap: 12,
+                  gridTemplateColumns: isMobile ? 'repeat(auto-fill, minmax(140px, 1fr))' : 'repeat(auto-fill, minmax(170px, 1fr))',
+                  gap: isMobile ? 10 : 12,
                 }}
               >
                 {filteredProducts.map((p) => {
@@ -458,7 +513,8 @@ export const PosPage: React.FC = () => {
                         overflow: 'hidden',
                         opacity: isOutOfStock ? 0.6 : 1,
                         cursor: isOutOfStock ? 'not-allowed' : 'pointer',
-                        borderColor: inCartQty > 0 ? '#10b981' : '#e2e8f0',
+                        background: surfaceBg,
+                        borderColor: inCartQty > 0 ? '#10b981' : borderCol,
                         boxShadow: inCartQty > 0 ? '0 0 0 2px rgba(16, 185, 129, 0.2)' : 'none',
                         transition: 'all 0.2s',
                         display: 'flex',
@@ -466,7 +522,7 @@ export const PosPage: React.FC = () => {
                       }}
                       styles={{ body: { padding: '10px', display: 'flex', flexDirection: 'column', flex: 1 } }}
                       cover={
-                        <div style={{ height: 110, position: 'relative', background: '#f1f5f9', overflow: 'hidden' }}>
+                        <div style={{ height: isMobile ? 92 : 110, position: 'relative', background: isDark ? '#1e293b' : '#f1f5f9', overflow: 'hidden' }}>
                           <img
                             alt={p.name}
                             src={p.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=300'}
@@ -494,7 +550,7 @@ export const PosPage: React.FC = () => {
                               fontSize: 10,
                               lineHeight: '18px',
                               padding: '0 4px',
-                              background: 'rgba(255,255,255,0.92)',
+                              background: isDark ? 'rgba(17, 24, 39, 0.92)' : 'rgba(255,255,255,0.92)',
                               fontWeight: 600,
                             }}
                           >
@@ -514,13 +570,14 @@ export const PosPage: React.FC = () => {
                           WebkitLineClamp: 2,
                           WebkitBoxOrient: 'vertical',
                           marginBottom: 4,
+                          color: textMain,
                         }}
                       >
                         {p.name}
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
-                        <span style={{ fontSize: 11, color: '#64748b' }}>{p.sku}</span>
-                        <span style={{ fontWeight: 700, fontSize: 13, color: '#10b981' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', gap: 4 }}>
+                        <span style={{ fontSize: 11, color: textMuted }}>{p.sku}</span>
+                        <span style={{ fontWeight: 700, fontSize: 13, color: '#10b981', whiteSpace: 'nowrap' }}>
                           {p.sellingPrice.toLocaleString('vi-VN')} đ
                         </span>
                       </div>
@@ -535,55 +592,63 @@ export const PosPage: React.FC = () => {
         {/* RIGHT COLUMN: Ticket, Order Details & Payment (40%) */}
         <div
           style={{
-            flex: 4,
+            flex: isMobile ? 'none' : 4,
             display: 'flex',
             flexDirection: 'column',
-            background: '#ffffff',
-            boxShadow: '-2px 0 6px rgba(0,0,0,0.03)',
-            overflow: 'hidden',
+            background: surfaceBg,
+            boxShadow: isMobile ? 'none' : '-2px 0 6px rgba(0,0,0,0.03)',
+            overflow: isMobile ? 'visible' : 'hidden',
           }}
         >
           {/* Customer Bar */}
           <div
             style={{
               padding: '12px 16px',
-              borderBottom: '1px solid #e2e8f0',
-              background: '#f8fafc',
+              borderBottom: `1px solid ${borderCol}`,
+              background: subtleBg,
               display: 'flex',
+              flexWrap: 'wrap',
               gap: 8,
               alignItems: 'center',
             }}
           >
             <Input
-              prefix={<UserOutlined style={{ color: '#94a3b8' }} />}
+              prefix={<UserOutlined style={{ color: textMuted }} />}
               placeholder="Tên khách hàng"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              style={{ flex: 1 }}
+              style={{ flex: '1 1 140px' }}
               size="middle"
             />
             <Input
-              prefix={<PhoneOutlined style={{ color: '#94a3b8' }} />}
+              prefix={<PhoneOutlined style={{ color: textMuted }} />}
               placeholder="Số điện thoại"
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
-              style={{ width: 140 }}
+              style={{ flex: isMobile ? '1 1 120px' : '0 0 140px' }}
               size="middle"
             />
             {cart.length > 0 && (
-              <Tooltip title="Làm mới giỏ">
-                <Button icon={<ClearOutlined />} onClick={handleClearCart} danger />
-              </Tooltip>
+              <ConfirmAction
+                title="Làm mới giỏ hàng POS?"
+                description="Toàn bộ sản phẩm và thông tin khách đang chọn sẽ bị xóa."
+                danger
+                onConfirm={handleClearCart}
+              >
+                <Tooltip title="Làm mới giỏ">
+                  <Button icon={<ClearOutlined />} danger />
+                </Tooltip>
+              </ConfirmAction>
             )}
           </div>
 
           {/* Cart Items List */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: '8px 16px' }}>
+          <div style={{ flex: 1, overflowY: isMobile ? 'visible' : 'auto', padding: '8px 16px', minHeight: isMobile ? 120 : undefined }}>
             {cart.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px 16px', color: '#94a3b8' }}>
-                <ShoppingCartOutlined style={{ fontSize: 48, marginBottom: 12, opacity: 0.5 }} />
+              <div style={{ textAlign: 'center', padding: isMobile ? '28px 12px' : '60px 16px', color: textMuted }}>
+                <ShoppingCartOutlined style={{ fontSize: 42, marginBottom: 10, opacity: 0.5 }} />
                 <div style={{ fontSize: 14, fontWeight: 500 }}>Chưa có sản phẩm nào trong giỏ</div>
-                <div style={{ fontSize: 12 }}>Bấm vào sản phẩm bên trái hoặc quét mã barcode để thêm</div>
+                <div style={{ fontSize: 12 }}>Bấm vào sản phẩm hoặc quét mã barcode để thêm</div>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -595,25 +660,26 @@ export const PosPage: React.FC = () => {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       padding: '8px 12px',
-                      background: '#f8fafc',
+                      background: isDark ? '#1e293b' : '#f8fafc',
                       borderRadius: 8,
-                      border: '1px solid #f1f5f9',
+                      border: `1px solid ${borderCol}`,
+                      gap: 6,
                     }}
                   >
-                    <div style={{ flex: 1, marginRight: 8 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>{item.product.name}</div>
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 13, color: textMain }}>{item.product.name}</div>
+                      <div style={{ fontSize: 11, color: textMuted }}>
                         {item.unitPrice.toLocaleString('vi-VN')} đ / {item.product.unit || 'món'}
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                       <Button
                         size="small"
                         icon={<MinusOutlined />}
                         onClick={() => handleUpdateQuantity(item.product.id, -1)}
                       />
-                      <span style={{ minWidth: 24, textAlign: 'center', fontWeight: 700 }}>
+                      <span style={{ minWidth: 22, textAlign: 'center', fontWeight: 700, color: textMain }}>
                         {item.quantity}
                       </span>
                       <Button
@@ -623,7 +689,7 @@ export const PosPage: React.FC = () => {
                       />
                     </div>
 
-                    <div style={{ width: 85, textAlign: 'right', fontWeight: 700, color: '#111827', marginLeft: 8 }}>
+                    <div style={{ minWidth: 74, textAlign: 'right', fontWeight: 700, color: textMain, fontVariantNumeric: 'tabular-nums' }}>
                       {(item.unitPrice * item.quantity).toLocaleString('vi-VN')} đ
                     </div>
 
@@ -633,7 +699,6 @@ export const PosPage: React.FC = () => {
                       size="small"
                       icon={<DeleteOutlined />}
                       onClick={() => handleRemoveItem(item.product.id)}
-                      style={{ marginLeft: 4 }}
                     />
                   </div>
                 ))}
@@ -645,28 +710,37 @@ export const PosPage: React.FC = () => {
           <div
             style={{
               padding: '16px',
-              borderTop: '1px solid #e2e8f0',
-              background: '#ffffff',
+              borderTop: `1px solid ${borderCol}`,
+              background: surfaceBg,
             }}
           >
             {/* Subtotal & Discount row */}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 13 }}>
-              <span style={{ color: '#64748b' }}>Tạm tính ({cart.reduce((s, i) => s + i.quantity, 0)} món):</span>
-              <strong style={{ fontSize: 14 }}>{subTotal.toLocaleString('vi-VN')} đ</strong>
+              <span style={{ color: textMuted }}>Tạm tính ({cart.reduce((s, i) => s + i.quantity, 0)} món):</span>
+              <strong style={{ fontSize: 14, color: textMain }}>{subTotal.toLocaleString('vi-VN')} đ</strong>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <span style={{ color: '#64748b', fontSize: 13 }}>Chiết khấu (VND):</span>
-              <InputNumber
-                min={0}
-                max={subTotal}
-                step={5000}
-                value={discountAmount}
-                onChange={(val) => setDiscountAmount(val || 0)}
-                style={{ width: 140 }}
-                formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-              />
-            </div>
+            {isAdmin ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <span style={{ color: textMuted, fontSize: 13 }}>Chiết khấu (VND):</span>
+                <InputNumber
+                  min={0}
+                  max={subTotal}
+                  step={5000}
+                  value={discountAmount}
+                  onChange={(val) => setDiscountAmount(val || 0)}
+                  style={{ width: 140 }}
+                  formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                />
+              </div>
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <Tooltip title="Chỉ Admin mới được áp dụng chiết khấu thủ công tại quầy">
+                  <span style={{ color: textMuted, fontSize: 13 }}>Chiết khấu (chỉ Admin):</span>
+                </Tooltip>
+                <span style={{ fontSize: 13, color: textMuted }}>0 đ</span>
+              </div>
+            )}
 
             {/* Total Highlight */}
             <div
@@ -675,14 +749,14 @@ export const PosPage: React.FC = () => {
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 padding: '10px 14px',
-                background: '#ecfdf5',
+                background: isDark ? '#064e3b' : '#ecfdf5',
                 borderRadius: 8,
-                border: '1px solid #a7f3d0',
+                border: isDark ? '1px solid #047857' : '1px solid #a7f3d0',
                 marginBottom: 12,
               }}
             >
-              <span style={{ fontSize: 15, fontWeight: 700, color: '#065f46' }}>KHÁCH PHẢI TRẢ:</span>
-              <span style={{ fontSize: 22, fontWeight: 800, color: '#059669' }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: isDark ? '#ecfdf5' : '#065f46' }}>KHÁCH PHẢI TRẢ:</span>
+              <span style={{ fontSize: 22, fontWeight: 800, color: isDark ? '#34d399' : '#059669', fontVariantNumeric: 'tabular-nums' }}>
                 {totalAmount.toLocaleString('vi-VN')} đ
               </span>
             </div>
@@ -698,7 +772,7 @@ export const PosPage: React.FC = () => {
                 <DollarOutlined /> Tiền mặt
               </Radio.Button>
               <Radio.Button value="BankTransfer" style={{ flex: 1, textAlign: 'center', height: 38, lineHeight: '36px' }}>
-                <QrcodeOutlined /> Chuyển khoản VietQR
+                <QrcodeOutlined /> VietQR
               </Radio.Button>
             </Radio.Group>
 
@@ -724,7 +798,7 @@ export const PosPage: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 13, color: '#64748b' }}>Tiền khách đưa:</span>
+                  <span style={{ fontSize: 13, color: textMuted }}>Tiền khách đưa:</span>
                   <InputNumber
                     min={0}
                     step={10000}
@@ -736,8 +810,8 @@ export const PosPage: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                  <span style={{ color: '#64748b' }}>Tiền thối lại:</span>
-                  <strong style={{ fontSize: 15, color: changeAmount > 0 ? '#2563eb' : '#64748b' }}>
+                  <span style={{ color: textMuted }}>Tiền thối lại:</span>
+                  <strong style={{ fontSize: 15, color: changeAmount > 0 ? '#3b82f6' : textMuted }}>
                     {changeAmount.toLocaleString('vi-VN')} đ
                   </strong>
                 </div>
@@ -774,11 +848,13 @@ export const PosPage: React.FC = () => {
       </div>
 
       {/* 3. Modals */}
-      <ReceiptPrintModal
-        visible={isReceiptModalVisible}
-        order={lastCompletedOrder}
-        onClose={() => setIsReceiptModalVisible(false)}
-      />
+      {isReceiptModalVisible && (
+        <ReceiptPrintModal
+          visible={isReceiptModalVisible}
+          order={lastCompletedOrder}
+          onClose={() => setIsReceiptModalVisible(false)}
+        />
+      )}
 
       <VietQrModal
         visible={isQrModalVisible}

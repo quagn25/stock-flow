@@ -48,7 +48,7 @@ export const CouponManagementPage: React.FC = () => {
     pageSize,
     search: search || undefined,
     discountType: discountTypeFilter,
-    statusFilter: statusFilter !== 'all' ? (statusFilter as any) : undefined,
+    statusFilter: statusFilter !== 'all' ? (statusFilter as 'active' | 'inactive' | 'expired') : undefined,
   });
 
   const [toggleStatus, { isLoading: isToggling }] = useToggleCouponStatusMutation();
@@ -108,7 +108,9 @@ export const CouponManagementPage: React.FC = () => {
       key: 'discount',
       width: 150,
       render: (_, record) => {
-        if (record.discountType === 1) {
+        const dt = record.discountType as unknown;
+        const isPercentage = dt === 1 || dt === 'Percentage' || dt === '1';
+        if (isPercentage) {
           return (
             <div>
               <Tag color="cyan" style={{ fontWeight: 600 }}>
@@ -231,7 +233,7 @@ export const CouponManagementPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: '4px' }}>
+    <div>
       {/* Header */}
       <div
         style={{
@@ -277,7 +279,7 @@ export const CouponManagementPage: React.FC = () => {
               setSearch(e.target.value);
               setPage(1);
             }}
-            style={{ width: 260 }}
+            style={{ width: '100%', maxWidth: 260 }}
             allowClear
           />
 
@@ -320,6 +322,7 @@ export const CouponManagementPage: React.FC = () => {
           columns={columns}
           dataSource={data?.items || []}
           loading={isLoading}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize,

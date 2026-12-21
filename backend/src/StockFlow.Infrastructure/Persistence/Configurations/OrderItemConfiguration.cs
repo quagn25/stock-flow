@@ -16,6 +16,7 @@ public class OrderItemConfiguration : IEntityTypeConfiguration<OrderItem>
         // Thuộc tính
         builder.Property(oi => oi.Quantity).IsRequired();
         builder.Property(oi => oi.UnitPrice).HasPrecision(18, 2).IsRequired();
+        builder.Property(oi => oi.UnitCost).HasPrecision(18, 2).HasDefaultValue(0m).IsRequired();
         builder.Property(oi => oi.SubTotal).HasPrecision(18, 2).IsRequired();
 
         // Indexes
