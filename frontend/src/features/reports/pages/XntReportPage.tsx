@@ -33,6 +33,7 @@ import { useGetXntSummaryReportQuery } from '../reportApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
 import { useTheme } from '../../../context/ThemeContext';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
+import { downloadFileWithAuth } from '../../../store/authorizedDownload';
 import type { XntReportItemDto } from '../types';
 
 const { RangePicker } = DatePicker;
@@ -58,6 +59,7 @@ export const XntReportPage: React.FC = () => {
     data: reportData,
     isLoading,
     isFetching,
+    isError,
     refetch,
   } = useGetXntSummaryReportQuery({
     fromDate: dateRange[0].toISOString(),
@@ -106,32 +108,17 @@ export const XntReportPage: React.FC = () => {
   const handleExportExcel = async () => {
     try {
       setIsExporting(true);
-      const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
       const params = new URLSearchParams();
       if (dateRange[0]) params.append('fromDate', dateRange[0].toISOString());
       if (dateRange[1]) params.append('toDate', dateRange[1].toISOString());
       if (selectedCategory) params.append('categoryId', selectedCategory.toString());
       if (searchTerm) params.append('searchTerm', searchTerm.trim());
 
-      const response = await fetch(`/api/reports/xnt-summary/export-excel?${params.toString()}`, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Lỗi khi xuất file Excel');
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `BaoCao_XNT_${dayjs().format('YYYYMMDD_HHmmss')}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
+      await downloadFileWithAuth(
+        `/reports/xnt-summary/export-excel?${params.toString()}`,
+        `BaoCao_XNT_${dayjs().format('YYYYMMDD_HHmmss')}.xlsx`,
+        'Lỗi khi xuất file Excel'
+      );
       message.success('Đã xuất file Excel Báo cáo XNT thành công!');
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Không thể xuất file Excel';
@@ -367,6 +354,10 @@ export const XntReportPage: React.FC = () => {
             .no-print {
               display: none !important;
             }
+            .print-header-block,
+            .print-footer-block {
+              display: block !important;
+            }
             @page {
               size: A4 landscape;
               margin: 8mm;
@@ -376,6 +367,25 @@ export const XntReportPage: React.FC = () => {
       }} />
 
       {/* 1. Header Navigation Banner */}
+      {isError && (
+        <div
+          className="no-print"
+          role="alert"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 10,
+            border: '1px solid #fecaca',
+            backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+            color: isDark ? '#fecaca' : '#991b1b',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <span>Không thể tải dữ liệu báo cáo Xuất - Nhập - Tồn.</span>
+          <Button size="small" onClick={() => refetch()}>Thử lại</Button>
+        </div>
+      )}
       <div
         className="no-print"
         style={{
@@ -714,7 +724,15 @@ export const XntReportPage: React.FC = () => {
             <strong style={{ color: '#ea580c' }}>Xuất ({(reportData?.totalOutflowQuantity || 0).toLocaleString()})</strong>
             <span>=</span>
             <strong style={{ color: '#4f46e5' }}>Tồn cuối ({(reportData?.totalEndingQuantity || 0).toLocaleString()})</strong>
-            <span style={{ marginLeft: 8, color: '#059669' }}>✓ Cân bằng 100%</span>
+            {reportData ? (
+              reportData.totalBeginningQuantity + reportData.totalInflowQuantity - reportData.totalOutflowQuantity === reportData.totalEndingQuantity ? (
+                <span style={{ marginLeft: 8, color: '#059669' }}>✓ Cân bằng 100%</span>
+              ) : (
+                <span style={{ marginLeft: 8, color: '#dc2626', fontWeight: 700 }}>
+                  ⚠ Lệch số liệu ({(reportData.totalBeginningQuantity + reportData.totalInflowQuantity - reportData.totalOutflowQuantity - reportData.totalEndingQuantity).toLocaleString()})
+                </span>
+              )
+            ) : null}
           </div>
         </div>
 

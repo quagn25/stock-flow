@@ -74,6 +74,9 @@ export const purchaseOrderApi = api.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'PurchaseOrder', id },
         'PurchaseOrder',
+        'Inventory',
+        'InventoryTransaction',
+        'Product',
       ],
     }),
   }),

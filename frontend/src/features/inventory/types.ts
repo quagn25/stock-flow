@@ -1,15 +1,19 @@
 export interface InventoryDto {
   productId: number;
   productName: string;
-  sku: string;
+  productSKU?: string;
+  sku?: string;
   quantity: number;
+  reservedQuantity?: number;
+  availableQuantity?: number;
   minimumStock: number;
   isLowStock: boolean;
-  lastUpdatedAt: string | null;
+  lastUpdatedAt?: string | null;
+  lastUpdated?: string | null;
 }
 
 export interface InventoryDetailDto extends InventoryDto {
-  categoryName: string;
+  categoryName?: string;
 }
 
 export interface InventoryTransactionDto {
@@ -40,6 +44,7 @@ export interface PagedList<T> {
 }
 
 export interface PaginationQuery {
+  pageIndex?: number;
   pageNumber?: number;
   pageSize?: number;
 }
@@ -47,6 +52,7 @@ export interface PaginationQuery {
 export interface InventoryListQuery extends PaginationQuery {
   searchTerm?: string;
   onlyLowStock?: boolean;
+  lowStockOnly?: boolean;
 }
 
 export interface InventoryTransactionQuery extends PaginationQuery {

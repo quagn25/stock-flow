@@ -86,7 +86,7 @@ export const InventoryList: React.FC = () => {
       render: (_, record) => (
         <Space direction="vertical" size={0}>
           <Text strong>{record.productName}</Text>
-          <Text type="secondary" style={{ fontSize: '12px' }}>{record.sku}</Text>
+          <Text type="secondary" style={{ fontSize: '12px' }}>{record.productSKU || record.sku}</Text>
         </Space>
       ),
     },
@@ -136,12 +136,32 @@ export const InventoryList: React.FC = () => {
             placeholder="Tìm theo SKU hoặc tên SP..."
             allowClear
             prefix={<SearchOutlined />}
-            onPressEnter={(e) => setSearchTerm(e.currentTarget.value)}
-            onBlur={(e) => setSearchTerm(e.currentTarget.value)}
+            onChange={(e) => {
+              if (e.target.value === '') {
+                setSearchTerm('');
+                setPage(1);
+              }
+            }}
+            onPressEnter={(e) => {
+              setSearchTerm(e.currentTarget.value);
+              setPage(1);
+            }}
+            onBlur={(e) => {
+              if (e.currentTarget.value !== searchTerm) {
+                setSearchTerm(e.currentTarget.value);
+                setPage(1);
+              }
+            }}
             style={{ width: '100%', maxWidth: 300 }}
           />
           <Space>
-            <Switch checked={onlyLowStock} onChange={setOnlyLowStock} />
+            <Switch
+              checked={onlyLowStock}
+              onChange={(checked) => {
+                setOnlyLowStock(checked);
+                setPage(1);
+              }}
+            />
             <Text>Chỉ hiện sắp hết hàng</Text>
           </Space>
         </Space>

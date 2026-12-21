@@ -108,6 +108,7 @@ export const TopProductsTab: React.FC<TopProductsTabProps> = ({ filter }) => {
         columns={columns}
         dataSource={products}
         pagination={{ pageSize: 10 }}
+        scroll={{ x: 'max-content' }}
       />
     </Card>
   );

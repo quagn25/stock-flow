@@ -166,7 +166,7 @@ export const StaffDashboard: React.FC = () => {
             {record.productName}
           </Text>
           <Tag color="default" style={{ fontSize: '10.5px' }}>
-            SKU: {record.sku}
+            SKU: {record.productSKU || record.sku || '-'}
           </Tag>
         </div>
       ),

@@ -9,16 +9,17 @@ import { PurchaseOrderStatus } from '../types';
 import type { PurchaseOrderDto } from '../types';
 import dayjs from 'dayjs';
 
-const { Option } = Select;
 const { Text } = Typography;
 
 interface PurchaseOrderFormProps {
   visible: boolean;
   onCancel: () => void;
   editingPO: PurchaseOrderDto | null;
+  canEdit?: boolean;
+  initialItems?: Array<{ productId: number; quantity: number; unitCost: number }>;
 }
 
-const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel, editingPO }) => {
+const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel, editingPO, canEdit = true, initialItems }) => {
   const [form] = Form.useForm();
 
   // Queries
@@ -32,7 +33,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
   const isDraft = editingPO
     ? editingStatus === PurchaseOrderStatus.Draft || editingStatus === 'Draft' || editingStatus === 1
     : true;
-  const isReadOnly = !!editingPO && !isDraft;
+  const isReadOnly = !!editingPO && (!isDraft || !canEdit);
 
   // Initialize form
   useEffect(() => {
@@ -49,10 +50,10 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
         });
       } else {
         form.resetFields();
-        form.setFieldsValue({ items: [] });
+        form.setFieldsValue({ items: initialItems && initialItems.length > 0 ? initialItems : [] });
       }
     }
-  }, [visible, editingPO, form]);
+  }, [visible, editingPO, initialItems, form]);
 
   const handleSubmit = async () => {
     if (isReadOnly) {
@@ -106,7 +107,8 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
       onCancel={onCancel}
       confirmLoading={isCreating || isUpdating}
       width={1000}
-      destroyOnClose
+      style={{ maxWidth: '96vw' }}
+      destroyOnHidden
       okText={isReadOnly ? 'Đóng' : 'Lưu Nháp'}
       cancelButtonProps={{ style: { display: isReadOnly ? 'none' : 'inline-block' } }}
     >
@@ -118,17 +120,17 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
             rules={[{ required: true, message: 'Vui lòng chọn NCC!' }]}
             style={{ flex: 1 }}
           >
-            <Select 
-              placeholder="Chọn Nhà cung cấp" 
+            <Select
+              placeholder="Chọn Nhà cung cấp"
               loading={isLoadingSuppliers}
               disabled={!!editingPO} // Không cho đổi NCC khi đã tạo
               showSearch
+              optionFilterProp="label"
+              options={suppliers?.map((s) => ({ value: s.id, label: s.name }))}
               filterOption={(input, option) =>
-                (option?.children as unknown as string).toLowerCase().includes(input.toLowerCase())
+                String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
               }
-            >
-              {suppliers?.map(s => <Option key={s.id} value={s.id}>{s.name}</Option>)}
-            </Select>
+            />
           </Form.Item>
           
           <Form.Item
@@ -150,6 +152,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
                 pagination={false}
                 bordered
                 size="small"
+                scroll={{ x: 'max-content' }}
                 summary={() => (
                   <Table.Summary.Row>
                     <Table.Summary.Cell index={0} colSpan={3} align="right">
@@ -176,15 +179,15 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
                         rules={[{ required: true, message: 'Chọn SP' }]}
                         style={{ margin: 0 }}
                       >
-                        <Select 
-                          placeholder="Chọn SP" 
+                        <Select
+                          placeholder="Chọn SP"
                           showSearch
+                          optionFilterProp="label"
+                          options={products?.map((p) => ({ value: p.id, label: `${p.sku} - ${p.name}` }))}
                           filterOption={(input, option) =>
-                            (option?.children as unknown as string).toLowerCase().includes(input.toLowerCase())
+                            String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
                           }
-                        >
-                          {products?.map(p => <Option key={p.id} value={p.id}>{p.sku} - {p.name}</Option>)}
-                        </Select>
+                        />
                       </Form.Item>
                     )
                   },

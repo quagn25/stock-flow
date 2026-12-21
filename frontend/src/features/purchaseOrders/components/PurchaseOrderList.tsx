@@ -107,12 +107,17 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
       dataIndex: 'supplierName',
       key: 'supplierName',
     },
-    {
-      title: 'Tổng tiền',
-      dataIndex: 'totalAmount',
-      key: 'totalAmount',
-      render: (amount: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount),
-    },
+    ...(canEdit
+      ? [
+          {
+            title: 'Tổng tiền',
+            dataIndex: 'totalAmount',
+            key: 'totalAmount',
+            render: (amount: number) =>
+              new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount),
+          },
+        ]
+      : []),
     {
       title: 'Ngày dự kiến',
       dataIndex: 'expectedDeliveryDate',
@@ -182,14 +187,12 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
           allowClear
           onChange={(value) => setSupplierId(value)}
           showSearch
+          optionFilterProp="label"
+          options={suppliers?.map((s) => ({ value: s.id, label: s.name }))}
           filterOption={(input, option) =>
-            (option?.children as unknown as string).toLowerCase().includes(input.toLowerCase())
+            String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
           }
-        >
-          {suppliers?.map(s => (
-            <Option key={s.id} value={s.id}>{s.name}</Option>
-          ))}
-        </Select>
+        />
         <Select
           placeholder="Tất cả Trạng thái"
           style={{ width: 150 }}

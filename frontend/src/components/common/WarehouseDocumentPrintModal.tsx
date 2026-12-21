@@ -36,7 +36,7 @@ export interface WarehouseDocumentPrintProps {
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function docTienBangChu(number: number): string {
-  if (!number || number === 0) return 'Không đồng';
+  if (!Number.isFinite(number) || number === 0) return 'Không đồng';
   if (number < 0) return 'Âm ' + docTienBangChu(Math.abs(number)).toLowerCase();
 
   const ChuSo = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
@@ -192,7 +192,9 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
     <Modal
       open={visible}
       onCancel={onClose}
+      destroyOnHidden
       width={880}
+      style={{ top: 20, maxWidth: '96vw' }}
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <PrinterOutlined style={{ color: '#059669', fontSize: 18 }} />
@@ -207,7 +209,6 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
           In Phiếu (A4 / A5)
         </Button>,
       ]}
-      style={{ top: 20 }}
     >
       <div
         ref={printContentRef}
@@ -233,16 +234,26 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
                 visibility: visible !important;
               }
               #warehouse-print-content {
-                position: absolute !important;
+                position: fixed !important;
                 left: 0 !important;
                 top: 0 !important;
                 width: 100% !important;
                 margin: 0 !important;
                 padding: 15mm 15mm !important;
                 box-shadow: none !important;
-                background: white !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
               }
-              .ant-modal-close, .ant-modal-footer, .ant-modal-header {
+              #warehouse-print-content .ant-table,
+              #warehouse-print-content .ant-table-container,
+              #warehouse-print-content .ant-table-thead > tr > th,
+              #warehouse-print-content .ant-table-tbody > tr > td,
+              #warehouse-print-content .ant-table-summary > tr > td {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border-color: #cbd5e1 !important;
+              }
+              .ant-modal-close, .ant-modal-footer, .ant-modal-header, .ant-modal-mask {
                 display: none !important;
               }
               @page {
@@ -329,10 +340,11 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
           pagination={false}
           size="small"
           bordered
+          scroll={{ x: 'max-content' }}
           summary={() => {
             const totalQty = items.reduce((acc, curr) => acc + curr.quantityActual, 0);
             return (
-              <Table.Summary.Row style={{ backgroundColor: '#f8fafc', fontWeight: 700 }}>
+              <Table.Summary.Row style={{ backgroundColor: '#f8fafc', color: '#0f172a', fontWeight: 700 }}>
                 <Table.Summary.Cell index={0} colSpan={4} align="center">
                   CỘNG TIỀN HÀNG
                 </Table.Summary.Cell>
