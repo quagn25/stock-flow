@@ -33,6 +33,11 @@ public sealed class AuthService : IAuthService
         _googleAuthService = googleAuthService;
     }
 
+    private string IssueAccessToken(IdentityUserDto user)
+        => string.IsNullOrEmpty(user.SecurityStamp)
+            ? _jwtTokenService.GenerateAccessToken(user.Id, user.Email, user.FullName, user.Roles)
+            : _jwtTokenService.GenerateAccessToken(user.Id, user.Email, user.FullName, user.Roles, user.SecurityStamp);
+
     public async Task<Result<AuthResponse>> RegisterAsync(RegisterRequest request)
     {
         var createResult = await _identityService.CreateUserAsync(
@@ -58,7 +63,7 @@ public sealed class AuthService : IAuthService
                 "Customer"));
         }
 
-        var accessToken = _jwtTokenService.GenerateAccessToken(user.Id, user.Email, user.FullName, user.Roles);
+        var accessToken = IssueAccessToken(user);
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
         var expiry = DateTime.UtcNow.AddDays(7);
 
@@ -81,7 +86,7 @@ public sealed class AuthService : IAuthService
             return Result.Failure<AuthResponse>(validateResult.Error);
 
         var user = validateResult.Value;
-        var accessToken = _jwtTokenService.GenerateAccessToken(user.Id, user.Email, user.FullName, user.Roles);
+        var accessToken = IssueAccessToken(user);
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
         var expiry = request.RememberMe ? DateTime.UtcNow.AddDays(30) : DateTime.UtcNow.AddDays(7);
 
@@ -134,7 +139,7 @@ public sealed class AuthService : IAuthService
             return Error.Unauthorized("Auth.InvalidRefreshToken", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
         }
 
-        var newAccessToken = _jwtTokenService.GenerateAccessToken(user.Id, user.Email, user.FullName, user.Roles);
+        var newAccessToken = IssueAccessToken(user);
 
         return new AuthResponse(
             newAccessToken,
@@ -226,7 +231,7 @@ public sealed class AuthService : IAuthService
                 cancellationToken);
         }
 
-        var accessToken = _jwtTokenService.GenerateAccessToken(user.Id, user.Email, user.FullName, user.Roles);
+        var accessToken = IssueAccessToken(user);
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
 
         var refreshTokenExpiry = request.RememberMe ? DateTime.UtcNow.AddDays(30) : DateTime.UtcNow.AddDays(7);
@@ -235,7 +240,7 @@ public sealed class AuthService : IAuthService
         var response = new AuthResponse(
             AccessToken: accessToken,
             RefreshToken: refreshToken,
-            ExpiresAt: refreshTokenExpiry,
+            ExpiresAt: DateTime.UtcNow.AddHours(1),
             UserId: user.Id,
             Email: user.Email,
             FullName: user.FullName,

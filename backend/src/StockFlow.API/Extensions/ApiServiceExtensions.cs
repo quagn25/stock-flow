@@ -15,13 +15,26 @@ public static class ApiServiceExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddControllers();
+        services.AddControllers(options =>
+        {
+            options.Filters.Add<StockFlow.API.Filters.FluentValidationActionFilter>();
+        });
 
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-            options.KnownIPNetworks.Clear();
-            options.KnownProxies.Clear();
+            // Only trust configured reverse proxies; keep ASP.NET Core loopback defaults otherwise.
+            var knownProxies = configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>();
+            if (knownProxies is { Length: > 0 })
+            {
+                foreach (var proxy in knownProxies)
+                {
+                    if (System.Net.IPAddress.TryParse(proxy, out var ip))
+                    {
+                        options.KnownProxies.Add(ip);
+                    }
+                }
+            }
         });
 
         AddAuthentication(services, configuration);  // JWT Bearer
@@ -60,6 +73,35 @@ public static class ApiServiceExtensions
                     ValidAudience    = config["Jwt:Audience"],
                     ValidateLifetime = true,
                     ClockSkew        = TimeSpan.Zero  // Không cho phép token "hết hạn nhưng vẫn dùng được"
+                };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var userIdStr = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                            ?? context.Principal?.FindFirst("sub")?.Value;
+                        if (!Guid.TryParse(userIdStr, out var userId))
+                        {
+                            context.Fail("Invalid user identifier in token.");
+                            return;
+                        }
+
+                        var userManager = context.HttpContext.RequestServices
+                            .GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<StockFlow.Infrastructure.Identity.User>>();
+                        var user = await userManager.FindByIdAsync(userId.ToString());
+                        if (user == null || !user.IsActive || await userManager.IsLockedOutAsync(user))
+                        {
+                            context.Fail("User account is inactive or locked.");
+                            return;
+                        }
+
+                        var stampClaim = context.Principal?.FindFirst("security_stamp")?.Value;
+                        if (!string.IsNullOrEmpty(stampClaim) && !string.Equals(stampClaim, user.SecurityStamp, StringComparison.Ordinal))
+                        {
+                            context.Fail("Security stamp mismatch.");
+                        }
+                    }
                 };
             });
     }
@@ -152,6 +194,17 @@ public static class ApiServiceExtensions
     {
         // Chain of Responsibility: thứ tự middleware QUAN TRỌNG
         app.UseForwardedHeaders();                         // 0. Forwarded headers từ Proxy/Gateway
+        if (app.Environment.IsProduction())
+        {
+            app.UseHsts();
+        }
+        app.Use(async (context, next) =>
+        {
+            context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+            context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+            context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+            await next();
+        });
         app.UseMiddleware<ExceptionHandlingMiddleware>();  // 1. Bắt lỗi trước
         app.UseSerilogRequestLogging();                   // 2. Log request
         app.UseCors("DefaultCorsPolicy");                 // 3. CORS headers

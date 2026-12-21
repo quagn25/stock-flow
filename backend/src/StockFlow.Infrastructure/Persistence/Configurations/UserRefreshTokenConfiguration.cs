@@ -20,6 +20,7 @@ public class UserRefreshTokenConfiguration : IEntityTypeConfiguration<UserRefres
             .IsRequired();
 
         builder.Property(x => x.IsRevoked)
+            .IsConcurrencyToken()
             .IsRequired();
 
         builder.Property(x => x.CreatedAt)

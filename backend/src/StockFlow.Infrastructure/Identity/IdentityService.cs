@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+
 using StockFlow.Application.Abstractions.Identity;
 using StockFlow.Application.Common.Models;
 
@@ -8,10 +9,12 @@ namespace StockFlow.Infrastructure.Identity;
 public class IdentityService : IIdentityService
 {
     private readonly UserManager<User> _userManager;
+    private readonly IRefreshTokenService? _refreshTokenService;
 
-    public IdentityService(UserManager<User> userManager)
+    public IdentityService(UserManager<User> userManager, IRefreshTokenService? refreshTokenService = null)
     {
         _userManager = userManager;
+        _refreshTokenService = refreshTokenService;
     }
 
     public async Task<Result<IdentityUserDto>> CreateUserAsync(
@@ -48,7 +51,7 @@ public class IdentityService : IIdentityService
 
         var roles = await _userManager.GetRolesAsync(user);
 
-        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, false, roles, user.PhoneNumber);
+        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, false, roles, user.PhoneNumber, user.SecurityStamp);
     }
 
     public async Task<Result<IdentityUserDto>> ValidateCredentialsAsync(string identifier, string password)
@@ -81,7 +84,7 @@ public class IdentityService : IIdentityService
         await _userManager.ResetAccessFailedCountAsync(user);
         var roles = await _userManager.GetRolesAsync(user);
 
-        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, false, roles, user.PhoneNumber);
+        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, false, roles, user.PhoneNumber, user.SecurityStamp);
     }
 
     public async Task<Result<IdentityUserDto>> GetUserByIdAsync(Guid userId)
@@ -93,7 +96,7 @@ public class IdentityService : IIdentityService
         var isLocked = await _userManager.IsLockedOutAsync(user);
         var roles = await _userManager.GetRolesAsync(user);
 
-        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, isLocked, roles, user.PhoneNumber);
+        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, isLocked, roles, user.PhoneNumber, user.SecurityStamp);
     }
 
     public async Task<Result<IdentityUserDto>> GetUserByEmailAsync(string email)
@@ -105,7 +108,7 @@ public class IdentityService : IIdentityService
         var isLocked = await _userManager.IsLockedOutAsync(user);
         var roles = await _userManager.GetRolesAsync(user);
 
-        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, isLocked, roles, user.PhoneNumber);
+        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, isLocked, roles, user.PhoneNumber, user.SecurityStamp);
     }
 
     public async Task<Result<string>> GeneratePasswordResetTokenAsync(string email)
@@ -180,12 +183,24 @@ public class IdentityService : IIdentityService
 
             if (!user.EmailConfirmed)
             {
+                // Chống pre-account-takeover: vô hiệu hóa mật khẩu local & phiên cũ chưa xác minh trước khi tin tưởng OAuth
+                if (await _userManager.HasPasswordAsync(user))
+                {
+                    await _userManager.RemovePasswordAsync(user);
+                }
+                user.RefreshToken = null;
+                user.RefreshTokenExpiryTime = null;
                 user.EmailConfirmed = true;
+                await _userManager.UpdateSecurityStampAsync(user);
                 await _userManager.UpdateAsync(user);
+                if (_refreshTokenService != null)
+                {
+                    await _refreshTokenService.RevokeRefreshTokenAsync(user.Id, null);
+                }
             }
 
             var roles = await _userManager.GetRolesAsync(user);
-            var userDto = new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, false, roles, user.PhoneNumber);
+            var userDto = new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, false, roles, user.PhoneNumber, user.SecurityStamp);
             return (userDto, false);
         }
 
@@ -209,7 +224,7 @@ public class IdentityService : IIdentityService
         await _userManager.AddToRoleAsync(newUser, "Customer");
 
         var newRoles = await _userManager.GetRolesAsync(newUser);
-        var newUserDto = new IdentityUserDto(newUser.Id, newUser.Email!, newUser.FullName, newUser.IsActive, false, newRoles, newUser.PhoneNumber);
+        var newUserDto = new IdentityUserDto(newUser.Id, newUser.Email!, newUser.FullName, newUser.IsActive, false, newRoles, newUser.PhoneNumber, newUser.SecurityStamp);
 
         return (newUserDto, true);
     }

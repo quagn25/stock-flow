@@ -120,7 +120,7 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task Logout_ShouldReturnUnauthorized_WhenNoUserIdInToken()
+    public async Task Logout_ShouldReturnOk_WhenNoUserIdInToken_ToClearCookie()
     {
         // Arrange
         _controller.ControllerContext = new ControllerContext
@@ -131,8 +131,8 @@ public class AuthControllerTests
         // Act
         var result = await _controller.Logout(new LogoutRequest());
 
-        // Assert
-        Assert.IsType<UnauthorizedResult>(result);
+        // Assert — Wave B: allow expired/anonymous logout to clear HttpOnly refresh cookie
+        Assert.IsType<OkObjectResult>(result);
     }
 
     [Fact]

@@ -77,6 +77,13 @@ public class AuthEndpointsTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode); // LockedOut returns Error.Conflict, which is mapped to Unauthorized in AuthController
     }
 
+    private static string ExtractRefreshTokenCookie(HttpResponseMessage response)
+    {
+        Assert.True(response.Headers.TryGetValues("Set-Cookie", out var cookies));
+        var rtCookie = cookies!.First(c => c.StartsWith("refreshToken=", StringComparison.OrdinalIgnoreCase));
+        return rtCookie.Split(';')[0]["refreshToken=".Length..];
+    }
+
     [Fact]
     public async Task RefreshToken_WithValidTokens_ReturnsNewTokens()
     {
@@ -88,9 +95,14 @@ public class AuthEndpointsTests : IClassFixture<CustomWebApplicationFactory>
         
         var tokens = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.NotNull(tokens);
+        var refreshTokenCookie = ExtractRefreshTokenCookie(loginResponse);
 
-        var refreshRequest = new RefreshTokenRequest(tokens.AccessToken, tokens.RefreshToken);
-        var response = await _client.PostAsJsonAsync("/api/Auth/refresh-token", refreshRequest);
+        var refreshMsg = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token")
+        {
+            Content = JsonContent.Create(new RefreshTokenRequest(tokens.AccessToken, string.Empty))
+        };
+        refreshMsg.Headers.Add("Cookie", $"refreshToken={refreshTokenCookie}");
+        var response = await _client.SendAsync(refreshMsg);
 
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<AuthResponse>();
@@ -120,18 +132,23 @@ public class AuthEndpointsTests : IClassFixture<CustomWebApplicationFactory>
         var loginResponse = await _client.PostAsJsonAsync("/api/Auth/login", new LoginRequest(email, password));
         var tokens = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
         Assert.NotNull(tokens);
+        var refreshTokenCookie = ExtractRefreshTokenCookie(loginResponse);
 
         // Request logout using X-Test-UserId to identify the user
         var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/logout");
         logoutRequest.Headers.Add("X-Test-UserId", tokens.UserId.ToString());
-        logoutRequest.Content = JsonContent.Create(new LogoutRequest(tokens.RefreshToken));
+        logoutRequest.Headers.Add("Cookie", $"refreshToken={refreshTokenCookie}");
 
         var logoutResponse = await _client.SendAsync(logoutRequest);
         logoutResponse.EnsureSuccessStatusCode();
 
-        // Refresh token should now be rejected as unauthorized
-        var refreshRequest = new RefreshTokenRequest(tokens.AccessToken, tokens.RefreshToken);
-        var refreshResponse = await _client.PostAsJsonAsync("/api/Auth/refresh-token", refreshRequest);
+        // Refresh token cookie should now be rejected as unauthorized
+        var refreshMsg = new HttpRequestMessage(HttpMethod.Post, "/api/Auth/refresh-token")
+        {
+            Content = JsonContent.Create(new RefreshTokenRequest(tokens.AccessToken, string.Empty))
+        };
+        refreshMsg.Headers.Add("Cookie", $"refreshToken={refreshTokenCookie}");
+        var refreshResponse = await _client.SendAsync(refreshMsg);
         Assert.Equal(HttpStatusCode.Unauthorized, refreshResponse.StatusCode);
     }
 }

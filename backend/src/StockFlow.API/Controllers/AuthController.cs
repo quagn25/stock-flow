@@ -14,12 +14,27 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly IIdentityService _identityService;
+    private readonly IWebHostEnvironment? _environment;
 
-    public AuthController(IAuthService authService, IIdentityService identityService)
+    public AuthController(
+        IAuthService authService,
+        IIdentityService identityService,
+        IWebHostEnvironment? environment = null)
     {
         _authService = authService;
         _identityService = identityService;
+        _environment = environment;
     }
+
+    private static object ToPublicAuthResponse(AuthResponse auth) => new
+    {
+        auth.AccessToken,
+        auth.ExpiresAt,
+        auth.UserId,
+        auth.Email,
+        auth.FullName,
+        auth.Roles
+    };
 
     [HttpPost("register")]
     [EnableRateLimiting("AuthRateLimit")]
@@ -29,7 +44,7 @@ public class AuthController : ControllerBase
         if (result.IsFailure) return BadRequest(result.Error);
 
         SetRefreshTokenCookie(result.Value.RefreshToken);
-        return Ok(result.Value);
+        return Ok(ToPublicAuthResponse(result.Value));
     }
 
     [HttpPost("login")]
@@ -40,7 +55,7 @@ public class AuthController : ControllerBase
         if (result.IsFailure) return Unauthorized(result.Error);
 
         SetRefreshTokenCookie(result.Value.RefreshToken, request.RememberMe);
-        return Ok(result.Value);
+        return Ok(ToPublicAuthResponse(result.Value));
     }
 
     [HttpPost("google")]
@@ -51,13 +66,14 @@ public class AuthController : ControllerBase
         if (result.IsFailure) return Unauthorized(result.Error);
 
         SetRefreshTokenCookie(result.Value.RefreshToken, request.RememberMe);
-        return Ok(result.Value);
+        return Ok(ToPublicAuthResponse(result.Value));
     }
 
     [HttpPost("refresh-token")]
+    [EnableRateLimiting("AuthRateLimit")]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
     {
-        var refreshToken = Request.Cookies["refreshToken"] ?? request.RefreshToken;
+        var refreshToken = Request.Cookies["refreshToken"];
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
             return Unauthorized(Error.Unauthorized("Auth.InvalidRefreshToken", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."));
@@ -67,7 +83,7 @@ public class AuthController : ControllerBase
         if (result.IsFailure) return Unauthorized(result.Error);
 
         SetRefreshTokenCookie(result.Value.RefreshToken);
-        return Ok(result.Value);
+        return Ok(ToPublicAuthResponse(result.Value));
     }
 
     [HttpPost("forgot-password")]
@@ -80,6 +96,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("reset-password")]
+    [EnableRateLimiting("AuthRateLimit")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         var result = await _authService.ResetPasswordAsync(request);
@@ -123,28 +140,31 @@ public class AuthController : ControllerBase
         return Ok(new { Message = "Đổi mật khẩu thành công." });
     }
 
-    [Authorize]
+    [AllowAnonymous]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout([FromBody] LogoutRequest? request = null)
     {
         var userIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!Guid.TryParse(userIdString, out var userId))
-            return Unauthorized();
-
         var refreshToken = Request.Cookies["refreshToken"] ?? request?.RefreshToken;
-        var result = await _authService.LogoutAsync(userId, refreshToken);
-        if (result.IsFailure) return BadRequest(result.Error);
+
+        if (Guid.TryParse(userIdString, out var userId))
+        {
+            var result = await _authService.LogoutAsync(userId, refreshToken);
+            if (result.IsFailure) return BadRequest(result.Error);
+        }
 
         DeleteRefreshTokenCookie();
         return Ok(new { Message = "Đăng xuất thành công." });
     }
+
+    private bool UseSecureCookie => Request.IsHttps || (_environment?.IsProduction() ?? false);
 
     private void SetRefreshTokenCookie(string refreshToken, bool rememberMe = false)
     {
         var cookieOptions = new CookieOptions
         {
             HttpOnly = true,
-            Secure = Request.IsHttps,
+            Secure = UseSecureCookie,
             SameSite = SameSiteMode.Lax,
             Expires = rememberMe ? DateTime.UtcNow.AddDays(30) : DateTime.UtcNow.AddDays(7),
             Path = "/"
@@ -157,7 +177,7 @@ public class AuthController : ControllerBase
         Response.Cookies.Delete("refreshToken", new CookieOptions
         {
             HttpOnly = true,
-            Secure = Request.IsHttps,
+            Secure = UseSecureCookie,
             SameSite = SameSiteMode.Lax,
             Path = "/"
         });

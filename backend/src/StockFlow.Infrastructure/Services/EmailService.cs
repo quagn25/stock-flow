@@ -18,15 +18,12 @@ public class EmailService : IEmailService
     public Task SendPasswordResetEmailAsync(string toEmail, string resetToken, CancellationToken cancellationToken = default)
     {
         var frontendUrl = _configuration["Cors:AllowedOrigins:0"] ?? "http://localhost:5173";
-        var resetLink = $"{frontendUrl}/reset-password?email={Uri.EscapeDataString(toEmail)}&token={Uri.EscapeDataString(resetToken)}";
+        _ = frontendUrl;
+        _ = resetToken;
 
         _logger.LogInformation(
-            "==========================================================\n" +
-            "  [EMAIL DISPATCH] Password Reset Instructions\n" +
-            "  To: {Email}\n" +
-            "  Reset Link: {ResetLink}\n" +
-            "==========================================================",
-            toEmail, resetLink);
+            "[EMAIL DISPATCH] Password reset instructions queued for {Email} (reset link redacted from logs).",
+            toEmail);
 
         return Task.CompletedTask;
     }

@@ -27,18 +27,27 @@ public class GoogleAuthService : IGoogleAuthService
         try
         {
             var clientId = _configuration["Authentication:Google:ClientId"];
-            var settings = new GoogleJsonWebSignature.ValidationSettings();
-
-            if (!string.IsNullOrWhiteSpace(clientId) && !clientId.Contains("YOUR_GOOGLE_CLIENT_ID", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(clientId) || clientId.Contains("YOUR_GOOGLE_CLIENT_ID", StringComparison.OrdinalIgnoreCase))
             {
-                settings.Audience = [clientId];
+                _logger.LogError("Authentication:Google:ClientId chưa được cấu hình hợp lệ.");
+                return Error.Failure("Auth.GoogleNotConfigured", "Đăng nhập Google chưa được cấu hình.");
             }
 
-            var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
+            var settings = new GoogleJsonWebSignature.ValidationSettings
+            {
+                Audience = [clientId]
+            };
+
+            var payload = await ValidateIdTokenAsync(idToken, settings);
 
             if (payload == null || string.IsNullOrWhiteSpace(payload.Email))
             {
                 return Error.Unauthorized("Auth.InvalidGoogleToken", "Không thể xác thực thông tin tài khoản Google.");
+            }
+
+            if (!payload.EmailVerified)
+            {
+                return Error.Unauthorized("Auth.EmailNotVerified", "Email tài khoản Google chưa được xác minh.");
             }
 
             return new GoogleUserInfo(
@@ -59,4 +68,9 @@ public class GoogleAuthService : IGoogleAuthService
             return Error.Failure("Auth.GoogleAuthFailed", "Không thể hoàn tất xác thực với Google vào lúc này.");
         }
     }
+
+    protected virtual async Task<GoogleJsonWebSignature.Payload?> ValidateIdTokenAsync(
+        string idToken,
+        GoogleJsonWebSignature.ValidationSettings settings)
+        => await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
 }

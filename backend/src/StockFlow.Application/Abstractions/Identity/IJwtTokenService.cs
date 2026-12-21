@@ -7,6 +7,8 @@ namespace StockFlow.Application.Abstractions.Identity;
 public interface IJwtTokenService
 {
     string GenerateAccessToken(Guid userId, string email, string fullName, IList<string> roles);
+    string GenerateAccessToken(Guid userId, string email, string fullName, IList<string> roles, string? securityStamp)
+        => GenerateAccessToken(userId, email, fullName, roles);
     string GenerateRefreshToken();
     ClaimsPrincipal? ValidateToken(string token);
 }

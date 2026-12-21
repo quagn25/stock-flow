@@ -35,6 +35,17 @@ try
     builder.Services.Configure<StockFlow.Application.Features.Payments.Providers.PaymentGatewayOptions>(
         builder.Configuration.GetSection("PaymentGateways"));
 
+    if (builder.Environment.IsProduction())
+    {
+        var vnpSecret = builder.Configuration["PaymentGateways:VnPayHashSecret"];
+        var momoSecret = builder.Configuration["PaymentGateways:MoMoSecretKey"];
+        if (string.IsNullOrWhiteSpace(vnpSecret) || vnpSecret == "TEST_VNPAY_SECRET_KEY" ||
+            string.IsNullOrWhiteSpace(momoSecret) || momoSecret == "TEST_MOMO_SECRET_KEY")
+        {
+            throw new InvalidOperationException("PaymentGateways secrets must be securely configured in Production.");
+        }
+    }
+
     builder.Services
         .AddApplication()                                    // Application layer
         .AddInfrastructure(builder.Configuration)            // Infrastructure layer

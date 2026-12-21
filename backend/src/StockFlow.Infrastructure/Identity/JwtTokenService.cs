@@ -18,6 +18,9 @@ public sealed class JwtTokenService : IJwtTokenService
     }
 
     public string GenerateAccessToken(Guid userId, string email, string fullName, IList<string> roles)
+        => GenerateAccessToken(userId, email, fullName, roles, null);
+
+    public string GenerateAccessToken(Guid userId, string email, string fullName, IList<string> roles, string? securityStamp)
     {
         var secretKey = _configuration["Jwt:SecretKey"]
             ?? throw new InvalidOperationException("Jwt:SecretKey is not configured.");
@@ -32,6 +35,11 @@ public sealed class JwtTokenService : IJwtTokenService
             new(JwtRegisteredClaimNames.Name, fullName),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
         };
+
+        if (!string.IsNullOrWhiteSpace(securityStamp))
+        {
+            claims.Add(new Claim("security_stamp", securityStamp));
+        }
 
         // Thêm role claims
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
