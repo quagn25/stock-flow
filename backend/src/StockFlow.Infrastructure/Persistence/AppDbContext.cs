@@ -37,6 +37,7 @@ namespace StockFlow.Infrastructure.Persistence
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
         public DbSet<Coupon> Coupons => Set<Coupon>();
+        public DbSet<StoreSetting> StoreSettings => Set<StoreSetting>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

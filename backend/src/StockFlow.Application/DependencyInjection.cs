@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<StockFlow.Application.Features.Reviews.Services.IProductReviewService, StockFlow.Application.Features.Reviews.Services.ProductReviewService>();
         services.AddScoped<StockFlow.Application.Features.Excel.Services.IExcelService, StockFlow.Application.Features.Excel.Services.ExcelService>();
+        services.AddScoped<StockFlow.Application.Features.StoreSettings.Services.IStoreSettingService, StockFlow.Application.Features.StoreSettings.Services.StoreSettingService>();
 
         return services;
     }

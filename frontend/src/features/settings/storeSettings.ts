@@ -6,9 +6,11 @@ export interface StoreSettings {
   address: string;
   receiptFooter: string;
   returnPolicy: string;
+  bankCode: string;
   bankName: string;
   bankAccount: string;
   bankOwner: string;
+  updatedAt?: string;
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -19,7 +21,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   address: '123 Nguyễn Thị Minh Khai, P. Bến Thành, Q.1, TP.HCM',
   receiptFooter: 'CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!',
   returnPolicy: 'Đổi trả trong vòng 24h đối với hàng tươi sống có hóa đơn',
-  bankName: 'Vietcombank',
+  bankCode: 'VCB',
+  bankName: 'Vietcombank (Ngoại thương)',
   bankAccount: '1029384756',
   bankOwner: 'CTY TNHH VEGIST VIET NAM',
 };

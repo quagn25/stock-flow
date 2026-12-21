@@ -23,6 +23,9 @@ import {
   CarOutlined,
 } from '@ant-design/icons';
 import { useGetMyOrderByIdQuery } from '../orderApi';
+import { useGetStoreSettingsQuery } from '../../settings/storeSettingsApi';
+import { getStoreSettings } from '../../settings/storeSettings';
+import { buildVietQrImageUrl } from '../../settings/vietqrBanks';
 import type { OrderDto } from '../types';
 import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
@@ -44,6 +47,8 @@ export const OrderSuccessPage: React.FC = () => {
   const { data: fetchedOrder, isLoading } = useGetMyOrderByIdQuery(Number(orderId), {
     skip: !orderId || !!passedOrder,
   });
+  const { data: remoteSettings } = useGetStoreSettingsQuery();
+  const storeSettings = remoteSettings || getStoreSettings();
 
   const order = passedOrder || fetchedOrder;
 
@@ -95,8 +100,14 @@ export const OrderSuccessPage: React.FC = () => {
   const isBankTransfer = order.payment?.method === 'BankTransfer' || order.payment?.method === 'VNPay' || order.payment?.method === 'MoMo';
   const orderCode = order.orderCode || `#SF-${order.id}`;
 
-  // VietQR Napas247 URL
-  const qrUrl = `https://img.vietqr.io/image/MB-0388889999-compact2.png?amount=${order.totalAmount}&addInfo=${encodeURIComponent('THANH TOAN ' + orderCode)}&accountName=VEGIST%20ORGANIC%20FARM`;
+  // VietQR Napas247 URL theo cấu hình Admin
+  const qrUrl = buildVietQrImageUrl(
+    storeSettings.bankCode,
+    storeSettings.bankAccount,
+    order.totalAmount,
+    `THANH TOAN ${orderCode}`,
+    storeSettings.bankOwner
+  );
 
   interface OrderSuccessItem {
     id?: number;
@@ -353,23 +364,23 @@ export const OrderSuccessPage: React.FC = () => {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Ngân hàng:</span>
-                    <strong>MB Bank (Quân Đội)</strong>
+                    <strong>{storeSettings.bankName || storeSettings.bankCode}</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Số tài khoản:</span>
                     <div>
-                      <strong>0388 889 999</strong>
+                      <strong>{storeSettings.bankAccount}</strong>
                       <Button
                         type="text"
                         size="small"
                         icon={<CopyOutlined />}
-                        onClick={() => copyToClipboard('0388889999', 'Số tài khoản')}
+                        onClick={() => copyToClipboard(storeSettings.bankAccount, 'Số tài khoản')}
                       />
                     </div>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Chủ tài khoản:</span>
-                    <strong>VEGIST ORGANIC FARM</strong>
+                    <strong>{storeSettings.bankOwner}</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: isDark ? '#94a3b8' : '#777777' }}>Nội dung:</span>
