@@ -84,3 +84,17 @@ export interface UpdateMinimumStockRequest {
   productId: number;
   minimumStock: number;
 }
+
+export interface InventoryBatchDto {
+  id: number;
+  productId: number;
+  batchNumber: string;
+  manufacturingDate: string | null;
+  expiryDate: string | null;
+  quantity: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  unitCost: number;
+  status: string | number;
+  daysUntilExpiry: number | null;
+}

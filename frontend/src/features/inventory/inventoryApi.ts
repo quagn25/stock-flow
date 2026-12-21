@@ -10,7 +10,8 @@ import type {
   AdjustInventoryRequest,
   ManualIssueRequest,
   StocktakeRequest,
-  UpdateMinimumStockRequest
+  UpdateMinimumStockRequest,
+  InventoryBatchDto
 } from './types';
 
 export const inventoryApi = api.injectEndpoints({
@@ -38,6 +39,10 @@ export const inventoryApi = api.injectEndpoints({
         url: '/inventory/alerts/low-stock',
         params,
       }),
+      providesTags: ['Inventory'],
+    }),
+    getExpiringBatches: builder.query<InventoryBatchDto[], number | void>({
+      query: (days = 30) => `/inventory/batches/expiring?days=${days ?? 30}`,
       providesTags: ['Inventory'],
     }),
     updateMinimumStock: builder.mutation<void, UpdateMinimumStockRequest>({
@@ -92,6 +97,7 @@ export const {
   useGetInventoryDetailQuery,
   useGetInventoryTransactionsQuery,
   useGetLowStockAlertsQuery,
+  useGetExpiringBatchesQuery,
   useUpdateMinimumStockMutation,
   useAdjustInventoryMutation,
   useManualIssueMutation,

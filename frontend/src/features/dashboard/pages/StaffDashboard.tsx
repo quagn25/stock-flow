@@ -24,16 +24,18 @@ import {
   BarcodeOutlined,
   FileTextOutlined,
   CarOutlined,
+  FieldTimeOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
 import { useAppSelector } from '../../../store/hooks';
-import { useGetMetricsQuery } from '../dashboardApi';
+import { useGetStaffSummaryQuery } from '../dashboardApi';
 import { useGetAdminOrdersQuery } from '../../orders/orderApi';
-import { useGetLowStockAlertsQuery } from '../../inventory/inventoryApi';
+import { useGetLowStockAlertsQuery, useGetExpiringBatchesQuery } from '../../inventory/inventoryApi';
+import { useGetProductsQuery } from '../../products/productApi';
 import type { OrderDto } from '../../orders/types';
-import type { InventoryDto } from '../../inventory/types';
+import type { InventoryDto, InventoryBatchDto } from '../../inventory/types';
 import { useTheme } from '../../../context/ThemeContext';
 
 dayjs.locale('vi');
@@ -45,8 +47,8 @@ export const StaffDashboard: React.FC = () => {
   const { user } = useAppSelector((state) => state.auth);
   const { isDark } = useTheme();
 
-  // Metrics ca trực
-  const { data: metrics, isLoading: isMetricsLoading } = useGetMetricsQuery('day');
+  // Metrics ca trực (chỉ gồm số lượng tác nghiệp, không gồm doanh thu/giá vốn)
+  const { data: metrics, isLoading: isMetricsLoading } = useGetStaffSummaryQuery();
 
   // Đơn hàng mới cần đóng gói / xác nhận (Pending hoặc Confirmed)
   const { data: recentOrdersData, isLoading: isOrdersLoading } = useGetAdminOrdersQuery({
@@ -61,6 +63,15 @@ export const StaffDashboard: React.FC = () => {
     pageNumber: 1,
     pageSize: 5,
   });
+
+  // Lô hàng sắp hết hạn (FEFO ≤ 30 ngày)
+  const { data: expiringBatches = [], isLoading: isExpiringLoading } = useGetExpiringBatchesQuery(30);
+  const { data: products = [] } = useGetProductsQuery({});
+  const productNameMap = React.useMemo(() => {
+    const map = new Map<number, string>();
+    products.forEach((p) => map.set(p.id, p.name));
+    return map;
+  }, [products]);
 
   const getOrderStatusTag = (status: string | number) => {
     const s = String(status ?? '').toLowerCase();
@@ -193,7 +204,7 @@ export const StaffDashboard: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       {/* 1. Header Banner Ca Trực */}
       <Card
         style={{
@@ -204,7 +215,7 @@ export const StaffDashboard: React.FC = () => {
             : 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
           border: 'none',
         }}
-        bodyStyle={{ padding: '24px 28px' }}
+        styles={{ body: { padding: '20px 24px' } }}
       >
         <Row justify="space-between" align="middle" gutter={[16, 16]}>
           <Col xs={24} md={14}>
@@ -227,8 +238,8 @@ export const StaffDashboard: React.FC = () => {
           </Col>
 
           {/* Lối tắt tác vụ nhanh */}
-          <Col xs={24} md={10} style={{ textAlign: 'right' }}>
-            <Space wrap>
+          <Col xs={24} md={10}>
+            <Space wrap style={{ justifyContent: 'flex-end', width: '100%' }}>
               <Button
                 type="primary"
                 size="large"
@@ -242,7 +253,7 @@ export const StaffDashboard: React.FC = () => {
                   boxShadow: '0 4px 12px rgba(13, 148, 104, 0.25)',
                 }}
               >
-                Mở Quầy POS (F1)
+                Mở Quầy POS
               </Button>
               <Button
                 size="large"
@@ -250,7 +261,7 @@ export const StaffDashboard: React.FC = () => {
                 onClick={() => navigate('/staff/orders')}
                 style={{ borderRadius: 10, height: 44, fontWeight: 500 }}
               >
-                Đơn hàng (F2)
+                Xử lý Đơn hàng
               </Button>
             </Space>
           </Col>
@@ -266,7 +277,7 @@ export const StaffDashboard: React.FC = () => {
             bodyStyle={{ padding: '16px 20px' }}
           >
             <Statistic
-              title={<span style={{ fontSize: 13, color: '#64748b' }}>Đơn chờ đóng gói</span>}
+              title={<Text type="secondary" style={{ fontSize: 13 }}>Đơn chờ đóng gói</Text>}
               value={metrics?.pendingOrders ?? 0}
               loading={isMetricsLoading}
               valueStyle={{ color: '#d97706', fontWeight: 700, fontSize: 24 }}
@@ -282,7 +293,7 @@ export const StaffDashboard: React.FC = () => {
             bodyStyle={{ padding: '16px 20px' }}
           >
             <Statistic
-              title={<span style={{ fontSize: 13, color: '#64748b' }}>Đang vận chuyển</span>}
+              title={<Text type="secondary" style={{ fontSize: 13 }}>Đang vận chuyển</Text>}
               value={metrics?.processingOrders ?? 0}
               loading={isMetricsLoading}
               valueStyle={{ color: '#2563eb', fontWeight: 700, fontSize: 24 }}
@@ -298,7 +309,7 @@ export const StaffDashboard: React.FC = () => {
             bodyStyle={{ padding: '16px 20px' }}
           >
             <Statistic
-              title={<span style={{ fontSize: 13, color: '#64748b' }}>Cảnh báo hết hàng</span>}
+              title={<Text type="secondary" style={{ fontSize: 13 }}>Cảnh báo hết hàng</Text>}
               value={metrics?.lowStockProducts ?? 0}
               loading={isMetricsLoading}
               valueStyle={{ color: '#dc2626', fontWeight: 700, fontSize: 24 }}
@@ -314,8 +325,8 @@ export const StaffDashboard: React.FC = () => {
             bodyStyle={{ padding: '16px 20px' }}
           >
             <Statistic
-              title={<span style={{ fontSize: 13, color: '#64748b' }}>Đơn hoàn tất hôm nay</span>}
-              value={metrics?.completedOrders ?? 0}
+              title={<Text type="secondary" style={{ fontSize: 13 }}>Đơn hoàn tất hôm nay</Text>}
+              value={metrics?.completedOrdersToday ?? 0}
               loading={isMetricsLoading}
               valueStyle={{ color: '#0D9468', fontWeight: 700, fontSize: 24 }}
               prefix={<CheckCircleOutlined style={{ marginRight: 6 }} />}
@@ -356,6 +367,7 @@ export const StaffDashboard: React.FC = () => {
               loading={isOrdersLoading}
               pagination={false}
               size="middle"
+              scroll={{ x: 'max-content' }}
               locale={{
                 emptyText: <Empty description="Không có đơn hàng nào cần xử lý lúc này" />,
               }}
@@ -393,9 +405,73 @@ export const StaffDashboard: React.FC = () => {
               loading={isLowStockLoading}
               pagination={false}
               size="middle"
+              scroll={{ x: 'max-content' }}
               locale={{
                 emptyText: <Empty description="Kho đang đủ an toàn, không có hàng thiếu" />,
               }}
+            />
+          </Card>
+
+          {/* Lô hàng sắp hết hạn (FEFO) */}
+          <Card
+            title={
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 15, fontWeight: 600 }}>
+                  <FieldTimeOutlined style={{ color: '#d97706', marginRight: 8 }} />
+                  Lô sắp hết hạn (≤ 30 ngày)
+                </span>
+                <Button
+                  type="link"
+                  size="small"
+                  onClick={() => navigate('/staff/inventory')}
+                  style={{ color: '#d97706' }}
+                >
+                  Xem kho <ArrowRightOutlined />
+                </Button>
+              </div>
+            }
+            variant="borderless"
+            style={{ borderRadius: 12, marginBottom: 20, boxShadow: '0 1px 4px rgba(0,0,0,0.05)' }}
+            styles={{ body: { padding: 0 } }}
+          >
+            <Table<InventoryBatchDto>
+              rowKey="id"
+              dataSource={expiringBatches.slice(0, 5)}
+              loading={isExpiringLoading}
+              pagination={false}
+              size="small"
+              scroll={{ x: 'max-content' }}
+              locale={{
+                emptyText: <Empty description="Không có lô sắp hết hạn trong 30 ngày tới" />,
+              }}
+              columns={[
+                {
+                  title: 'Sản phẩm / Lô',
+                  key: 'batch',
+                  render: (_, b) => (
+                    <div>
+                      <Text strong ellipsis style={{ maxWidth: 160, display: 'block' }}>
+                        {productNameMap.get(b.productId) || `SP #${b.productId}`}
+                      </Text>
+                      <span style={{ fontSize: 11, color: '#94a3b8' }}>Lô: {b.batchNumber}</span>
+                    </div>
+                  ),
+                },
+                {
+                  title: 'HSD',
+                  dataIndex: 'daysUntilExpiry',
+                  key: 'daysUntilExpiry',
+                  align: 'right',
+                  render: (days: number | null) =>
+                    days === null || days === undefined ? (
+                      '—'
+                    ) : days < 0 ? (
+                      <Tag color="red">Quá hạn</Tag>
+                    ) : (
+                      <Tag color={days <= 7 ? 'red' : 'orange'}>{days} ngày</Tag>
+                    ),
+                },
+              ]}
             />
           </Card>
 

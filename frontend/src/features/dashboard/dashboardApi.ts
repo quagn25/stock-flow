@@ -31,13 +31,24 @@ export interface DashboardMetricsDto {
   periodDocumentCount?: number;
 }
 
+export interface StaffDashboardSummaryDto {
+  pendingOrders: number;
+  processingOrders: number;
+  lowStockProducts: number;
+  completedOrdersToday: number;
+}
+
 export const dashboardApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getMetrics: builder.query<DashboardMetricsDto, string | void>({
       query: (period) => `/admin/dashboard/metrics${period ? `?period=${period}` : ''}`,
       providesTags: ['Order', 'Inventory', 'PurchaseOrder'],
     }),
+    getStaffSummary: builder.query<StaffDashboardSummaryDto, void>({
+      query: () => '/staff/dashboard/summary',
+      providesTags: ['Order', 'Inventory'],
+    }),
   }),
 });
 
-export const { useGetMetricsQuery } = dashboardApi;
+export const { useGetMetricsQuery, useGetStaffSummaryQuery } = dashboardApi;
