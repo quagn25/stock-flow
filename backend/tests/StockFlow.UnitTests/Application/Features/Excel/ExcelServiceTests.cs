@@ -19,6 +19,7 @@ public class ExcelServiceTests
     private readonly Mock<IProductRepository> _productRepoMock;
     private readonly Mock<ICategoryRepository> _categoryRepoMock;
     private readonly Mock<IInventoryRepository> _inventoryRepoMock;
+    private readonly Mock<IRepository<InventoryBatch, long>> _batchRepoMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly ExcelService _service;
 
@@ -27,12 +28,14 @@ public class ExcelServiceTests
         _productRepoMock = new Mock<IProductRepository>();
         _categoryRepoMock = new Mock<ICategoryRepository>();
         _inventoryRepoMock = new Mock<IInventoryRepository>();
+        _batchRepoMock = new Mock<IRepository<InventoryBatch, long>>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
 
         _service = new ExcelService(
             _productRepoMock.Object,
             _categoryRepoMock.Object,
             _inventoryRepoMock.Object,
+            _batchRepoMock.Object,
             _unitOfWorkMock.Object);
     }
 
@@ -95,11 +98,63 @@ public class ExcelServiceTests
                 typeof(BaseEntity<int>).GetProperty(nameof(BaseEntity<int>.Id))!.SetValue(prod, generatedId++);
             });
 
-        var result = await _service.ImportProductsFromExcelAsync(stream);
+        var importerUserId = System.Guid.NewGuid();
+        var capturedTransactions = new List<InventoryTransaction>();
+        var capturedBatches = new List<InventoryBatch>();
+
+        _inventoryRepoMock.Setup(i => i.AddTransactionAsync(It.IsAny<InventoryTransaction>(), It.IsAny<CancellationToken>()))
+            .Callback<InventoryTransaction, CancellationToken>((tx, ct) => capturedTransactions.Add(tx))
+            .Returns(Task.CompletedTask);
+        _batchRepoMock.Setup(b => b.AddAsync(It.IsAny<InventoryBatch>(), It.IsAny<CancellationToken>()))
+            .Callback<InventoryBatch, CancellationToken>((batch, ct) => capturedBatches.Add(batch))
+            .Returns(Task.CompletedTask);
+
+        var result = await _service.ImportProductsFromExcelAsync(stream, importerUserId);
 
         Assert.NotNull(result);
-        Assert.True(result.TotalRows >= 2); // 2 sample rows in template
-        Assert.True(result.CreatedCount >= 2);
+        Assert.Equal(2, result.TotalRows); // 2 sample rows in template
+        Assert.Equal(2, result.CreatedCount);
+        Assert.Equal(2, capturedBatches.Count);
+        Assert.All(capturedTransactions, tx => Assert.Equal(importerUserId, tx.CreatedByUserId));
+    }
+
+    [Fact]
+    public async Task ImportProductsFromExcelAsync_ParsesDecimalStringPriceAccurately()
+    {
+        using var wb = new ClosedXML.Excel.XLWorkbook();
+        var ws = wb.Worksheets.Add("Sheet1");
+        ws.Cell(1, 1).Value = "SKU";
+        ws.Cell(2, 1).Value = "DEC-TEST-01";
+        ws.Cell(2, 2).Value = "Sữa Test Decimal";
+        ws.Cell(2, 3).Value = "Sữa";
+        ws.Cell(2, 4).Value = "20500.00";
+        ws.Cell(2, 5).Value = "28500.00";
+        ws.Cell(2, 6).Value = "Hộp";
+        ws.Cell(2, 8).Value = 10;
+        ws.Cell(2, 9).Value = 5;
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        ms.Position = 0;
+
+        var cat = new Category("Sữa", "Danh mục test");
+        typeof(BaseEntity<int>).GetProperty(nameof(BaseEntity<int>.Id))!.SetValue(cat, 1);
+        _categoryRepoMock.Setup(c => c.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Category> { cat });
+
+        Product? created = null;
+        _productRepoMock.Setup(p => p.AddAsync(It.IsAny<Product>(), It.IsAny<CancellationToken>()))
+            .Callback<Product, CancellationToken>((prod, ct) => {
+                typeof(BaseEntity<int>).GetProperty(nameof(BaseEntity<int>.Id))!.SetValue(prod, 99);
+                created = prod;
+            });
+
+        var result = await _service.ImportProductsFromExcelAsync(ms, System.Guid.NewGuid());
+
+        Assert.Equal(1, result.CreatedCount);
+        Assert.NotNull(created);
+        Assert.Equal(20500m, created!.CostPrice);
+        Assert.Equal(28500m, created.SellingPrice);
     }
 
     [Fact]

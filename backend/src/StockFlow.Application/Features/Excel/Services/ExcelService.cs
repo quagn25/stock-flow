@@ -21,6 +21,7 @@ public class ExcelService(
     IProductRepository productRepository,
     ICategoryRepository categoryRepository,
     IInventoryRepository inventoryRepository,
+    IRepository<InventoryBatch, long> batchRepository,
     IUnitOfWork unitOfWork) : IExcelService
 {
     public byte[] ExportProductsToExcel(IEnumerable<ProductExportDto> products)
@@ -29,7 +30,7 @@ public class ExcelService(
         var worksheet = workbook.Worksheets.Add("Danh Sách Sản Phẩm");
 
         // Title Block
-        worksheet.Cell(1, 1).Value = "HỆ THỐNG NÔNG SẢN VEGIST - DANH SÁCH SẢN PHẨM";
+        worksheet.Cell(1, 1).Value = "HỆ THỐNG SIÊU THỊ MINI STOCKFLOW - DANH SÁCH SẢN PHẨM";
         worksheet.Range(1, 1, 1, 10).Merge();
         worksheet.Cell(1, 1).Style.Font.Bold = true;
         worksheet.Cell(1, 1).Style.Font.FontSize = 14;
@@ -191,7 +192,7 @@ public class ExcelService(
         var ws = workbook.Worksheets.Add("BaoCao_XNT");
 
         // 1. Company and Report Header
-        ws.Cell(1, 1).Value = "HỆ THỐNG QUẢN LÝ KHO NÔNG SẢN STOCKFLOW / VEGIST";
+        ws.Cell(1, 1).Value = "HỆ THỐNG QUẢN LÝ KHO SIÊU THỊ MINI STOCKFLOW";
         ws.Range(1, 1, 1, 16).Merge();
         ws.Cell(1, 1).Style.Font.Bold = true;
         ws.Cell(1, 1).Style.Font.FontSize = 11;
@@ -427,6 +428,7 @@ public class ExcelService(
 
     public async Task<ProductImportResultDto> ImportProductsFromExcelAsync(
         Stream stream,
+        Guid createdByUserId,
         CancellationToken cancellationToken = default)
     {
         var result = new ProductImportResultDto();
@@ -446,19 +448,18 @@ public class ExcelService(
 
         // Process rows starting from row 2
         int lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
-        result.TotalRows = Math.Max(0, lastRow - 1);
 
         for (int row = 2; row <= lastRow; row++)
         {
             var skuVal = worksheet.Cell(row, 1).GetString().Trim();
             var nameVal = worksheet.Cell(row, 2).GetString().Trim();
             var catNameVal = worksheet.Cell(row, 3).GetString().Trim();
-            var costStr = worksheet.Cell(row, 4).GetString().Trim();
-            var priceStr = worksheet.Cell(row, 5).GetString().Trim();
+            var costCell = worksheet.Cell(row, 4);
+            var priceCell = worksheet.Cell(row, 5);
             var unitVal = worksheet.Cell(row, 6).GetString().Trim();
             var barcodeVal = worksheet.Cell(row, 7).GetString().Trim();
-            var stockStr = worksheet.Cell(row, 8).GetString().Trim();
-            var minStockStr = worksheet.Cell(row, 9).GetString().Trim();
+            var stockCell = worksheet.Cell(row, 8);
+            var minStockCell = worksheet.Cell(row, 9);
             var descVal = worksheet.Cell(row, 10).GetString().Trim();
             var imgVal = worksheet.Cell(row, 11).GetString().Trim();
 
@@ -467,6 +468,8 @@ public class ExcelService(
             {
                 continue;
             }
+
+            result.TotalRows++;
 
             // Validations
             if (string.IsNullOrWhiteSpace(skuVal))
@@ -481,25 +484,25 @@ public class ExcelService(
                 continue;
             }
 
-            if (!decimal.TryParse(priceStr.Replace(",", "").Replace(".", ""), out decimal sellingPrice) || sellingPrice < 0)
+            if (!TryReadDecimal(priceCell, out decimal sellingPrice) || sellingPrice < 0)
             {
-                result.Errors.Add(new ProductImportErrorDto(row, skuVal, $"Giá bán '{priceStr}' không hợp lệ (phải là số >= 0)."));
+                result.Errors.Add(new ProductImportErrorDto(row, skuVal, $"Giá bán '{priceCell.GetString().Trim()}' không hợp lệ (phải là số >= 0)."));
                 continue;
             }
 
-            if (!decimal.TryParse(costStr.Replace(",", "").Replace(".", ""), out decimal costPrice) || costPrice < 0)
+            if (!TryReadDecimal(costCell, out decimal costPrice) || costPrice < 0)
             {
                 costPrice = Math.Round(sellingPrice * 0.7m, 0); // Default to 70% of selling price if empty/invalid
             }
 
             int initialStock = 0;
-            if (!string.IsNullOrWhiteSpace(stockStr) && int.TryParse(stockStr, out int parsedStock) && parsedStock >= 0)
+            if (TryReadInt(stockCell, out int parsedStock) && parsedStock >= 0)
             {
                 initialStock = parsedStock;
             }
 
             int minStock = 5;
-            if (!string.IsNullOrWhiteSpace(minStockStr) && int.TryParse(minStockStr, out int parsedMin) && parsedMin >= 0)
+            if (TryReadInt(minStockCell, out int parsedMin) && parsedMin >= 0)
             {
                 minStock = parsedMin;
             }
@@ -585,15 +588,29 @@ public class ExcelService(
                 if (initialStock > 0)
                 {
                     newInventory.AddStock(initialStock);
+
+                    // Tạo lô hàng mặc định để đồng bộ luồng xuất kho FEFO
+                    var initBatchNumber = BuildInitialBatchNumber(newProduct.SKU);
+                    var batch = new InventoryBatch(
+                        productId: newProduct.Id,
+                        batchNumber: initBatchNumber,
+                        quantity: initialStock,
+                        unitCost: costPrice,
+                        manufacturingDate: DateTime.UtcNow.Date,
+                        expiryDate: null);
+                    await batchRepository.AddAsync(batch, cancellationToken);
+                    await unitOfWork.SaveChangesAsync(cancellationToken);
+
                     var transaction = new InventoryTransaction(
                         productId: newProduct.Id,
                         type: TransactionType.Import,
                         quantityChange: initialStock,
                         quantityAfter: initialStock,
-                        createdByUserId: Guid.Empty,
+                        createdByUserId: createdByUserId,
                         orderId: null,
                         purchaseOrderId: null,
-                        note: $"Nhập kho ban đầu từ file Excel cho sản phẩm {newProduct.Name}");
+                        note: $"Nhập kho ban đầu từ file Excel ({initBatchNumber}) cho sản phẩm {newProduct.Name}",
+                        inventoryBatchId: batch.Id);
                     await inventoryRepository.AddTransactionAsync(transaction, cancellationToken);
                 }
 
@@ -605,5 +622,58 @@ public class ExcelService(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return result;
+    }
+
+    private static string BuildInitialBatchNumber(string sku)
+    {
+        var compact = new string(sku.Where(char.IsLetterOrDigit).ToArray());
+        var suffix = "-INIT";
+        var maxPrefix = 64 - 4 - suffix.Length;
+        if (compact.Length > maxPrefix)
+        {
+            compact = compact[..maxPrefix];
+        }
+        return $"LOT-{compact}{suffix}";
+    }
+
+    private static bool TryReadDecimal(IXLCell cell, out decimal value)
+    {
+        value = 0m;
+        if (cell.IsEmpty()) return false;
+
+        if (cell.DataType == XLDataType.Number)
+        {
+            value = Convert.ToDecimal(cell.GetDouble());
+            return true;
+        }
+
+        var raw = cell.GetString().Trim();
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        raw = raw.Replace("đ", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("₫", "")
+            .Replace(" ", "");
+
+        if (decimal.TryParse(raw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out value))
+            return true;
+
+        if (decimal.TryParse(raw, System.Globalization.NumberStyles.Number, new System.Globalization.CultureInfo("vi-VN"), out value))
+            return true;
+
+        return false;
+    }
+
+    private static bool TryReadInt(IXLCell cell, out int value)
+    {
+        value = 0;
+        if (cell.IsEmpty()) return false;
+
+        if (cell.DataType == XLDataType.Number)
+        {
+            value = (int)Math.Round(cell.GetDouble());
+            return true;
+        }
+
+        return int.TryParse(cell.GetString().Trim().Replace(",", "").Replace(".", ""), out value);
     }
 }

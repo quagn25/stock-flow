@@ -8,6 +8,7 @@ import {
 } from '@ant-design/icons';
 import type { UploadFile } from 'antd/es/upload/interface';
 import { useAppSelector } from '../../../store/hooks';
+import { useTheme } from '../../../context/ThemeContext';
 import { useImportProductsExcelMutation, downloadProductImportTemplate } from '../productApi';
 import type { ProductImportResult } from '../types';
 
@@ -25,6 +26,7 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
   onSuccess,
 }) => {
   const { accessToken } = useAppSelector((state) => state.auth);
+  const { isDark } = useTheme();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [importResult, setImportResult] = useState<ProductImportResult | null>(null);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
@@ -125,8 +127,8 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
         <div
           style={{
             padding: '14px 18px',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            backgroundColor: isDark ? '#1e293b' : '#f8fafc',
+            border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
             borderRadius: 8,
             display: 'flex',
             alignItems: 'center',
@@ -156,9 +158,14 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
           multiple={false}
           fileList={fileList}
           beforeUpload={(file) => {
-            const isXlsx = file.name.endsWith('.xlsx');
+            const isXlsx = file.name.toLowerCase().endsWith('.xlsx');
             if (!isXlsx) {
               message.error('Chỉ chấp nhận file định dạng Excel (.xlsx)!');
+              return Upload.LIST_IGNORE;
+            }
+            const isWithinLimit = file.size <= 10 * 1024 * 1024;
+            if (!isWithinLimit) {
+              message.error('Dung lượng file vượt quá giới hạn tối đa 10 MB!');
               return Upload.LIST_IGNORE;
             }
             setFileList([file]);
@@ -179,7 +186,7 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
             Nhấp hoặc kéo thả file Excel (.xlsx) vào đây
           </p>
           <p className="ant-upload-hint" style={{ fontSize: 12 }}>
-            Hệ thống sẽ tự động cập nhật sản phẩm nếu mã SKU đã tồn tại, hoặc tạo mới nếu chưa có.
+            Chỉ đọc Sheet 1 (tối đa 10 MB). Tự động cập nhật nếu mã SKU đã tồn tại, hoặc tạo mới kèm lô hàng mặc định nếu chưa có.
           </p>
         </Upload.Dragger>
 
