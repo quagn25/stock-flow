@@ -98,12 +98,22 @@ export const OrderSuccessPage: React.FC = () => {
   // VietQR Napas247 URL
   const qrUrl = `https://img.vietqr.io/image/MB-0388889999-compact2.png?amount=${order.totalAmount}&addInfo=${encodeURIComponent('THANH TOAN ' + orderCode)}&accountName=VEGIST%20ORGANIC%20FARM`;
 
+  interface OrderSuccessItem {
+    id?: number;
+    productId: number;
+    productName?: string;
+    imageUrl?: string;
+    unitPrice: number;
+    quantity: number;
+    subTotal?: number;
+  }
+
   const itemColumns = [
     {
       title: 'Sản phẩm',
       dataIndex: 'productName',
       key: 'productName',
-      render: (name: string, record: any) => (
+      render: (name: string, record: OrderSuccessItem) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <img
             src={record.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=200&q=80'}
@@ -130,7 +140,7 @@ export const OrderSuccessPage: React.FC = () => {
       title: 'Thành tiền',
       key: 'total',
       align: 'right' as const,
-      render: (_: any, record: any) => (
+      render: (_: unknown, record: OrderSuccessItem) => (
         <span style={{ fontWeight: 700, color: STOREFRONT_COLORS.primary }}>
           {formatMoney(record.subTotal || record.unitPrice * record.quantity)}
         </span>
@@ -396,7 +406,7 @@ export const OrderSuccessPage: React.FC = () => {
             <Table
               dataSource={order.items || []}
               columns={itemColumns}
-              rowKey={(r: any) => r.id || r.productId}
+              rowKey={(r: OrderSuccessItem) => r.id || r.productId}
               pagination={false}
               size="small"
               style={{ marginBottom: 20 }}

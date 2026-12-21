@@ -56,7 +56,12 @@ export const ShippingUpdateModal: React.FC<ShippingUpdateModalProps> = ({
     form.setFieldsValue({ trackingCode: randomCode });
   };
 
-  const handleFinish = async (values: any) => {
+  const handleFinish = async (values: {
+    carrierName: string;
+    trackingCode?: string;
+    estimatedDeliveryDate?: { toISOString: () => string };
+    shippingNotes?: string;
+  }) => {
     try {
       await updateShippingMutation({
         id: order.id,
@@ -76,8 +81,9 @@ export const ShippingUpdateModal: React.FC<ShippingUpdateModalProps> = ({
       if (onOpenPrintLabel) {
         onOpenPrintLabel();
       }
-    } catch (err: any) {
-      message.error(err?.data?.description || err?.data?.message || 'Lỗi khi cập nhật vận chuyển!');
+    } catch (err: unknown) {
+      const error = err as { data?: { description?: string; message?: string } };
+      message.error(error?.data?.description || error?.data?.message || 'Lỗi khi cập nhật vận chuyển!');
     }
   };
 

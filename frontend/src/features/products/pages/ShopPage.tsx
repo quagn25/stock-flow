@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
@@ -65,14 +65,17 @@ export const ShopPage: React.FC = () => {
   const [wishlist, setWishlist] = useState<Record<number, boolean>>({});
 
   // Sync state when URL params change
-  useEffect(() => {
+  const searchKey = searchParams.toString();
+  const [prevSearchKey, setPrevSearchKey] = useState(searchKey);
+  if (searchKey !== prevSearchKey) {
+    setPrevSearchKey(searchKey);
     const cat = searchParams.get('category');
     if (cat) setSelectedCategory(Number(cat));
     const q = searchParams.get('q') || searchParams.get('search');
     if (q !== null && q !== undefined) {
       setCurrentPage(1);
     }
-  }, [searchParams]);
+  }
 
   // Data queries
   const { data: categories = [] } = useGetCategoriesQuery();

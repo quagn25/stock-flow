@@ -160,8 +160,9 @@ export const ProductDetailPage: React.FC = () => {
 
       setReviewContent('');
       message.success('Cảm ơn bạn đã gửi đánh giá! Nhận xét của bạn đã được hiển thị công khai.');
-    } catch (err: any) {
-      message.error(err?.data?.message || 'Có lỗi xảy ra khi gửi đánh giá.');
+    } catch (err: unknown) {
+      const error = err as { data?: { message?: string } };
+      message.error(error?.data?.message || 'Có lỗi xảy ra khi gửi đánh giá.');
     }
   };
 

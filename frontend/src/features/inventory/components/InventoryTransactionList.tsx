@@ -49,16 +49,46 @@ export const InventoryTransactionList: React.FC<InventoryTransactionListProps> =
       title: 'Loại',
       dataIndex: 'type',
       key: 'type',
-      render: (type: string) => {
+      render: (type: string | number) => {
         let color = 'default';
-        let label = type;
-        switch (type) {
-          case 'Import': color = 'blue'; label = 'Nhập PO'; break;
-          case 'Sale': color = 'green'; label = 'Bán hàng'; break;
-          case 'OrderCancellationRestock': color = 'cyan'; label = 'Hoàn hàng (Hủy đơn)'; break;
-          case 'ManualIssue': color = 'red'; label = 'Xuất thủ công'; break;
-          case 'AdjustmentIn': color = 'geekblue'; label = 'Kiểm kê (Tăng)'; break;
-          case 'AdjustmentOut': color = 'volcano'; label = 'Kiểm kê (Giảm)'; break;
+        let label = String(type);
+        const typeStr = String(type);
+        switch (typeStr) {
+          case 'Import':
+          case '1':
+            color = 'blue';
+            label = 'Nhập PO';
+            break;
+          case 'Sale':
+          case '2':
+            color = 'green';
+            label = 'Bán hàng';
+            break;
+          case 'Return':
+          case '3':
+            color = 'purple';
+            label = 'Khách trả hàng';
+            break;
+          case 'AdjustmentIn':
+          case '4':
+            color = 'geekblue';
+            label = 'Kiểm kê (Tăng)';
+            break;
+          case 'AdjustmentOut':
+          case '5':
+            color = 'volcano';
+            label = 'Kiểm kê (Giảm)';
+            break;
+          case 'OrderCancellationRestock':
+          case '6':
+            color = 'cyan';
+            label = 'Hoàn hàng (Hủy đơn)';
+            break;
+          case 'ManualIssue':
+          case '7':
+            color = 'red';
+            label = 'Xuất thủ công';
+            break;
         }
         return <Tag color={color}>{label}</Tag>;
       }

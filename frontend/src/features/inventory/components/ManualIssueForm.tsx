@@ -32,8 +32,9 @@ export const ManualIssueForm: React.FC<ManualIssueFormProps> = ({
       message.success('Xuất kho thủ công thành công!');
       form.resetFields();
       onClose();
-    } catch (error: any) {
-      message.error(error.data?.message || 'Có lỗi xảy ra khi xuất kho.');
+    } catch (error: unknown) {
+      const err = error as { data?: { message?: string } };
+      message.error(err?.data?.message || 'Có lỗi xảy ra khi xuất kho.');
     }
   };
 

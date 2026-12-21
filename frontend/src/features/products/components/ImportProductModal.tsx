@@ -51,7 +51,7 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
 
     const file = fileList[0];
     const formData = new FormData();
-    formData.append('file', file as any);
+    formData.append('file', (file.originFileObj ?? file) as Blob);
 
     try {
       const result = await importProductsExcel(formData).unwrap();
@@ -66,8 +66,9 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
       if (onSuccess) {
         onSuccess();
       }
-    } catch (err: any) {
-      message.error(err?.data?.message || 'Có lỗi xảy ra khi tải lên file Excel.');
+    } catch (err: unknown) {
+      const error = err as { data?: { message?: string } };
+      message.error(error?.data?.message || 'Có lỗi xảy ra khi tải lên file Excel.');
     }
   };
 

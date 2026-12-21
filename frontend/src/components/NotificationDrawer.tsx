@@ -31,22 +31,31 @@ interface NotificationDrawerProps {
   onClose: () => void;
 }
 
-const getNotificationIcon = (type: NotificationType) => {
-  switch (type) {
+const getNotificationIcon = (type: NotificationType | string | number) => {
+  const t = String(type);
+  switch (t) {
+    case '1':
     case 'OrderConfirmed':
       return <CheckCircleOutlined style={{ color: '#52c41a', fontSize: 20 }} />;
+    case '2':
     case 'OrderShipped':
       return <SendOutlined style={{ color: '#1677ff', fontSize: 20 }} />;
+    case '3':
     case 'OrderCompleted':
       return <SmileOutlined style={{ color: '#52c41a', fontSize: 20 }} />;
+    case '4':
     case 'OrderCancelled':
       return <CloseCircleOutlined style={{ color: '#ff4d4f', fontSize: 20 }} />;
+    case '5':
     case 'PaymentPaid':
       return <DollarCircleOutlined style={{ color: '#52c41a', fontSize: 20 }} />;
+    case '6':
     case 'PaymentFailed':
       return <ExclamationCircleOutlined style={{ color: '#ff4d4f', fontSize: 20 }} />;
+    case '7':
     case 'LowStockAlert':
       return <WarningOutlined style={{ color: '#faad14', fontSize: 20 }} />;
+    case '8':
     case 'PurchaseOrderReceived':
       return <InboxOutlined style={{ color: '#722ed1', fontSize: 20 }} />;
     default:
@@ -54,18 +63,27 @@ const getNotificationIcon = (type: NotificationType) => {
   }
 };
 
-const getNotificationTagColor = (type: NotificationType) => {
-  switch (type) {
+const getNotificationTagColor = (type: NotificationType | string | number) => {
+  const t = String(type);
+  switch (t) {
+    case '1':
     case 'OrderConfirmed':
-    case 'PaymentPaid':
+    case '3':
     case 'OrderCompleted':
+    case '5':
+    case 'PaymentPaid':
       return 'success';
+    case '2':
     case 'OrderShipped':
+    case '8':
     case 'PurchaseOrderReceived':
       return 'processing';
+    case '7':
     case 'LowStockAlert':
       return 'warning';
+    case '4':
     case 'OrderCancelled':
+    case '6':
     case 'PaymentFailed':
       return 'error';
     default:

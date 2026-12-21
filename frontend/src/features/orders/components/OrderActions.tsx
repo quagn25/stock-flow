@@ -44,8 +44,9 @@ const OrderActions: React.FC<Props> = ({ order }) => {
           message.success('Đã hủy đơn hàng');
           break;
       }
-    } catch (error: any) {
-      message.error(error?.data?.message || 'Có lỗi xảy ra');
+    } catch (error: unknown) {
+      const err = error as { data?: { message?: string } };
+      message.error(err?.data?.message || 'Có lỗi xảy ra');
     }
   };
 

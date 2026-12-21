@@ -24,7 +24,7 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
   const accountNo = '0901234567';
   const accountName = 'STOCKFLOW VEGIST MART';
   const bankName = 'MBBank (Ngân hàng Quân Đội)';
-  const transferContent = `POS ${Date.now().toString().slice(-6)}`;
+  const [transferContent] = React.useState(() => `POS ${Date.now().toString().slice(-6)}`);
 
   // Quick VietQR deep-link / standard QR payload
   const qrString = `2|99|${accountNo}|${accountName}|0|0|${amount}|${transferContent}`;

@@ -60,8 +60,7 @@ export interface InventoryTransactionQuery extends PaginationQuery {
   purchaseOrderId?: number;
 }
 
-export interface LowStockQuery extends PaginationQuery {
-}
+export type LowStockQuery = PaginationQuery;
 
 export interface AdjustInventoryRequest {
   productId: number;

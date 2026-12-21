@@ -32,8 +32,9 @@ export const AdjustmentForm: React.FC<AdjustmentFormProps> = ({
       message.success('Điều chỉnh tồn kho thành công!');
       form.resetFields();
       onClose();
-    } catch (error: any) {
-      message.error(error.data?.message || 'Có lỗi xảy ra khi điều chỉnh tồn kho.');
+    } catch (error: unknown) {
+      const err = error as { data?: { message?: string } };
+      message.error(err?.data?.message || 'Có lỗi xảy ra khi điều chỉnh tồn kho.');
     }
   };
 

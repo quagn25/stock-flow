@@ -1,16 +1,17 @@
 import React from 'react';
 import { Table, Button } from 'antd';
-import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
+import type { ColumnsType, TablePaginationConfig, FilterValue, SorterResult } from 'antd/es/table/interface';
 import type { OrderDto } from '../types';
 import OrderStatusTag from './OrderStatusTag';
 import PaymentStatusTag from './PaymentStatusTag';
+import PaymentMethodTag from '../../payments/components/PaymentMethodTag';
 import OrderActions from './OrderActions';
 
 interface Props {
   orders: OrderDto[];
   loading: boolean;
   pagination: TablePaginationConfig;
-  onChange: (pagination: TablePaginationConfig, filters: any, sorter: any) => void;
+  onChange: (pagination: TablePaginationConfig, filters: Record<string, FilterValue | null>, sorter: SorterResult<OrderDto> | SorterResult<OrderDto>[]) => void;
   onViewDetail: (order: OrderDto) => void;
 }
 
@@ -42,8 +43,8 @@ const OrderTable: React.FC<Props> = ({ orders, loading, pagination, onChange, on
       title: 'Thanh toán',
       key: 'payment',
       render: (_, record) => (
-        <div>
-          <div>{record.payment?.method || 'N/A'}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <PaymentMethodTag method={record.payment?.method} />
           <PaymentStatusTag status={record.payment?.status} />
         </div>
       ),

@@ -1,8 +1,8 @@
 export const PurchaseOrderStatus = {
-  Draft: 0,
-  Ordered: 1,
-  Received: 2,
-  Cancelled: 3
+  Draft: 1,
+  Ordered: 2,
+  Received: 3,
+  Cancelled: 4,
 } as const;
 
 export type PurchaseOrderStatus = typeof PurchaseOrderStatus[keyof typeof PurchaseOrderStatus];

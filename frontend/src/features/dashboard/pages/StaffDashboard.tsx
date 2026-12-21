@@ -62,19 +62,26 @@ export const StaffDashboard: React.FC = () => {
     pageSize: 5,
   });
 
-  const getOrderStatusTag = (status: string) => {
-    switch (status) {
-      case 'Pending':
+  const getOrderStatusTag = (status: string | number) => {
+    const s = String(status ?? '').toLowerCase();
+    switch (s) {
+      case '1':
+      case 'pending':
         return <Tag color="gold">Chờ xác nhận</Tag>;
-      case 'Confirmed':
+      case '2':
+      case 'confirmed':
         return <Tag color="blue">Đã duyệt (Chờ đóng gói)</Tag>;
-      case 'Processing':
+      case '3':
+      case 'processing':
         return <Tag color="purple">Đang đóng gói</Tag>;
-      case 'Shipped':
+      case '4':
+      case 'shipped':
         return <Tag color="cyan">Đang giao hàng</Tag>;
-      case 'Completed':
+      case '5':
+      case 'completed':
         return <Tag color="green">Hoàn tất</Tag>;
-      case 'Cancelled':
+      case '6':
+      case 'cancelled':
         return <Tag color="red">Đã hủy</Tag>;
       default:
         return <Tag>{status}</Tag>;

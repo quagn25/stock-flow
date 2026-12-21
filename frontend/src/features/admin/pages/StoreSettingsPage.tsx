@@ -25,9 +25,7 @@ export const StoreSettingsPage: React.FC = () => {
   const [previewSettings, setPreviewSettings] = useState<StoreSettings>(getStoreSettings());
 
   useEffect(() => {
-    const current = getStoreSettings();
-    form.setFieldsValue(current);
-    setPreviewSettings(current);
+    form.setFieldsValue(getStoreSettings());
   }, [form]);
 
   const handleValuesChange = (_: unknown, allValues: StoreSettings) => {

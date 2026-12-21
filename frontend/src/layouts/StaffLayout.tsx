@@ -150,14 +150,14 @@ const StaffLayout: React.FC = () => {
     },
   ];
 
-  const userInitials = useMemo(() => {
+  const userInitials = (() => {
     if (!user?.fullName) return 'ST';
     const parts = user.fullName.trim().split(' ');
     if (parts.length >= 2) {
       return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     }
     return user.fullName.slice(0, 2).toUpperCase();
-  }, [user?.fullName]);
+  })();
 
   const profileMenuItems: MenuProps['items'] = [
     {

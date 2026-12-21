@@ -10,8 +10,8 @@ import authReducer from './features/auth/authSlice'
 // This type interface extends the default options for render from RTL, as well
 // as allows the user to specify other things such as initialState, store.
 interface ExtendedRenderOptions extends Omit<RenderOptions, 'queries'> {
-  preloadedState?: any
-  store?: any
+  preloadedState?: Record<string, unknown>
+  store?: ReturnType<typeof configureStore>
 }
 
 export function renderWithProviders(
@@ -34,7 +34,7 @@ export function renderWithProviders(
     ...renderOptions
   }: ExtendedRenderOptions = {}
 ) {
-  function Wrapper({ children }: PropsWithChildren<{}>): JSX.Element {
+  function Wrapper({ children }: PropsWithChildren): React.JSX.Element {
     return <Provider store={store}>{children}</Provider>
   }
   return { store, ...render(ui, { wrapper: Wrapper, ...renderOptions }) }

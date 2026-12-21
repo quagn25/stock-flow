@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Modal, Form, InputNumber, Input, message, Alert } from 'antd';
 import { useStocktakeMutation } from '../inventoryApi';
 
@@ -19,17 +19,12 @@ export const StocktakeForm: React.FC<StocktakeFormProps> = ({
 }) => {
   const [form] = Form.useForm();
   const [stocktake, { isLoading }] = useStocktakeMutation();
-  const [diff, setDiff] = useState<number | null>(null);
 
   const countedQuantity = Form.useWatch('countedQuantity', form);
-
-  useEffect(() => {
-    if (countedQuantity !== undefined && countedQuantity !== null) {
-      setDiff(countedQuantity - currentQuantity);
-    } else {
-      setDiff(null);
-    }
-  }, [countedQuantity, currentQuantity]);
+  const diff =
+    countedQuantity !== undefined && countedQuantity !== null
+      ? countedQuantity - currentQuantity
+      : null;
 
   const handleOk = async () => {
     try {
@@ -42,10 +37,10 @@ export const StocktakeForm: React.FC<StocktakeFormProps> = ({
       
       message.success('Kiểm kê thành công!');
       form.resetFields();
-      setDiff(null);
       onClose();
-    } catch (error: any) {
-      message.error(error.data?.message || 'Có lỗi xảy ra khi kiểm kê.');
+    } catch (error: unknown) {
+      const err = error as { data?: { message?: string } };
+      message.error(err?.data?.message || 'Có lỗi xảy ra khi kiểm kê.');
     }
   };
 
@@ -56,7 +51,6 @@ export const StocktakeForm: React.FC<StocktakeFormProps> = ({
       onOk={handleOk}
       onCancel={() => {
         form.resetFields();
-        setDiff(null);
         onClose();
       }}
       confirmLoading={isLoading}

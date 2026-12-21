@@ -57,9 +57,10 @@ export const AdminDashboard: React.FC = () => {
   const periodLabel = useMemo(() => {
     const now = dayjs();
     switch (selectedPeriod) {
-      case 'quarter':
+      case 'quarter': {
         const q = Math.floor(now.month() / 3) + 1;
         return `Quý ${q}/${now.year()} (01/${(q - 1) * 3 + 1} - 30/${q * 3})`;
+      }
       case 'year':
         return `Năm ${now.year()} (01/01 - 31/12)`;
       case 'all':

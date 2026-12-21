@@ -24,8 +24,19 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import type { OrderStatus, OrderDto } from '../types';
+import PaymentStatusTag from '../../payments/components/PaymentStatusTag';
 
 const { Title, Text, Paragraph } = Typography;
+
+const normalizeOrderStatus = (status: unknown): OrderStatus => {
+  if (status === 1 || status === '1' || status === 'Pending') return 'Pending';
+  if (status === 2 || status === '2' || status === 'Confirmed') return 'Confirmed';
+  if (status === 3 || status === '3' || status === 'Processing') return 'Processing';
+  if (status === 4 || status === '4' || status === 'Shipped') return 'Shipped';
+  if (status === 5 || status === '5' || status === 'Completed') return 'Completed';
+  if (status === 6 || status === '6' || status === 'Cancelled') return 'Cancelled';
+  return status as OrderStatus;
+};
 
 const statusConfig: Record<
   OrderStatus,
@@ -54,12 +65,13 @@ export const CustomerOrdersPage: React.FC = () => {
 
   const filteredOrders = orders.filter((order) => {
     if (activeStatus === 'ALL') return true;
-    return order.status === activeStatus;
+    return normalizeOrderStatus(order.status) === activeStatus;
   });
 
   const tabItems = [
     { key: 'ALL', label: `Tất cả (${orders.length})` },
     { key: 'Pending', label: 'Chờ xác nhận' },
+    { key: 'Confirmed', label: 'Đã xác nhận' },
     { key: 'Processing', label: 'Đang xử lý' },
     { key: 'Shipped', label: 'Đang giao' },
     { key: 'Completed', label: 'Hoàn thành' },
@@ -106,7 +118,8 @@ export const CustomerOrdersPage: React.FC = () => {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {filteredOrders.map((order) => {
-            const currentStatus = statusConfig[order.status] || {
+            const statusKey = normalizeOrderStatus(order.status);
+            const currentStatus = statusConfig[statusKey] || {
               label: order.status,
               color: 'default',
               icon: null,
@@ -151,12 +164,7 @@ export const CustomerOrdersPage: React.FC = () => {
                       {currentStatus.label}
                     </Tag>
                     {order.payment && (
-                      <Tag
-                        color={order.payment.status === 'Paid' ? 'green' : 'gold'}
-                        style={{ borderRadius: 6, padding: '2px 8px', fontSize: 12 }}
-                      >
-                        {order.payment.status === 'Paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
-                      </Tag>
+                      <PaymentStatusTag status={order.payment.status} />
                     )}
                     {order.carrierName && (
                       <Tag

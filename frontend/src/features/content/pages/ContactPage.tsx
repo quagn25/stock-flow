@@ -36,7 +36,7 @@ export const ContactPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = async (_values: any) => {
+  const handleSubmit = async () => {
     setSubmitting(true);
     // Simulate API call for contact message
     await new Promise((resolve) => setTimeout(resolve, 800));

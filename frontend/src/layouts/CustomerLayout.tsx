@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Layout, Avatar, Dropdown, Tooltip, Badge, Drawer, Button, Grid } from 'antd';
 import type { MenuProps } from 'antd';
 import { Outlet, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
@@ -108,14 +108,14 @@ const CustomerLayoutContent: React.FC = () => {
     }
   };
 
-  const userInitials = useMemo(() => {
+  const userInitials = (() => {
     if (!user?.fullName) return 'KH';
     const parts = user.fullName.trim().split(' ');
     if (parts.length >= 2) {
       return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     }
     return user.fullName.slice(0, 2).toUpperCase();
-  }, [user?.fullName]);
+  })();
 
   const profileMenuItems: MenuProps['items'] = user
     ? [

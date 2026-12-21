@@ -90,11 +90,12 @@ export const XntReportPage: React.FC = () => {
       case 'month':
         setDateRange([now.startOf('month'), now.endOf('day')]);
         break;
-      case 'quarter':
+      case 'quarter': {
         const currentQuarter = Math.floor(now.month() / 3);
         const startOfQ = now.month(currentQuarter * 3).startOf('month');
         setDateRange([startOfQ, now.endOf('day')]);
         break;
+      }
       case 'year':
         setDateRange([now.startOf('year'), now.endOf('day')]);
         break;
@@ -105,7 +106,7 @@ export const XntReportPage: React.FC = () => {
   const handleExportExcel = async () => {
     try {
       setIsExporting(true);
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
       const params = new URLSearchParams();
       if (dateRange[0]) params.append('fromDate', dateRange[0].toISOString());
       if (dateRange[1]) params.append('toDate', dateRange[1].toISOString());
@@ -132,8 +133,9 @@ export const XntReportPage: React.FC = () => {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
       message.success('Đã xuất file Excel Báo cáo XNT thành công!');
-    } catch (err: any) {
-      message.error(err?.message || 'Không thể xuất file Excel');
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Không thể xuất file Excel';
+      message.error(errorMessage);
     } finally {
       setIsExporting(false);
     }
@@ -153,7 +155,7 @@ export const XntReportPage: React.FC = () => {
           key: 'stt',
           width: 50,
           align: 'center' as const,
-          render: (_: any, __: any, index: number) => index + 1,
+          render: (_: unknown, __: XntReportItemDto, index: number) => index + 1,
         },
         {
           title: 'Mã SKU',
@@ -485,7 +487,7 @@ export const XntReportPage: React.FC = () => {
               value={selectedCategory}
               onChange={setSelectedCategory}
               style={{ width: 180 }}
-              options={(categoriesData || []).map((c: any) => ({
+              options={(categoriesData || []).map((c) => ({
                 label: c.name,
                 value: c.id,
               }))}
@@ -727,7 +729,7 @@ export const XntReportPage: React.FC = () => {
         >
           <Table
             dataSource={reportData?.items || []}
-            columns={columns as any}
+            columns={columns}
             rowKey="productId"
             loading={isLoading}
             pagination={{

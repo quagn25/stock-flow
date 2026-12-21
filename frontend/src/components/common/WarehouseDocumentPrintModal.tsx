@@ -33,6 +33,7 @@ export interface WarehouseDocumentPrintProps {
   creatorName?: string;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function docTienBangChu(number: number): string {
   if (!number || number === 0) return 'Không đồng';
   if (number < 0) return 'Âm ' + docTienBangChu(Math.abs(number)).toLowerCase();
@@ -131,7 +132,7 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
       key: 'stt',
       width: 50,
       align: 'center' as const,
-      render: (_: any, __: any, index: number) => index + 1,
+      render: (_: unknown, __: DocumentPrintItem, index: number) => index + 1,
     },
     {
       title: 'Tên Hàng Hóa, Quy Cách',

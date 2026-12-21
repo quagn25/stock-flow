@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   Form,
@@ -80,13 +80,11 @@ export const CheckoutModal: React.FC = () => {
     dispatch(setCheckoutOpen(false));
   };
 
-  // Chọn địa chỉ mặc định khi mở modal
-  useEffect(() => {
-    if (addresses && addresses.length > 0 && selectedAddressId === null) {
-      const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0];
-      setSelectedAddressId(defaultAddr.id);
-    }
-  }, [addresses, selectedAddressId]);
+  const effectiveAddressId =
+    selectedAddressId ??
+    (addresses && addresses.length > 0
+      ? (addresses.find((a) => a.isDefault) || addresses[0]).id
+      : null);
 
   const handleAddNewAddress = async () => {
     try {
@@ -148,7 +146,7 @@ export const CheckoutModal: React.FC = () => {
       return;
     }
 
-    if (!selectedAddressId) {
+    if (!effectiveAddressId) {
       setErrorMessage('Vui lòng chọn địa chỉ giao hàng.');
       return;
     }
@@ -163,7 +161,7 @@ export const CheckoutModal: React.FC = () => {
       const note = form.getFieldValue('note') || '';
 
       const orderPayload = {
-        customerAddressId: selectedAddressId,
+        customerAddressId: effectiveAddressId,
         paymentMethod,
         note,
         couponCode: appliedCoupon?.code,
@@ -379,7 +377,7 @@ export const CheckoutModal: React.FC = () => {
               )
             ) : (
               <Radio.Group
-                value={selectedAddressId}
+                value={effectiveAddressId}
                 onChange={(e) => setSelectedAddressId(e.target.value)}
                 style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}
               >
@@ -390,8 +388,8 @@ export const CheckoutModal: React.FC = () => {
                     style={{
                       borderRadius: '8px',
                       cursor: 'pointer',
-                      border: selectedAddressId === addr.id ? '2px solid #0D9468' : '1px solid #e5e7eb',
-                      backgroundColor: selectedAddressId === addr.id ? '#f0fdf4' : '#fff',
+                      border: effectiveAddressId === addr.id ? '2px solid #0D9468' : '1px solid #e5e7eb',
+                      backgroundColor: effectiveAddressId === addr.id ? '#f0fdf4' : '#fff',
                     }}
                     onClick={() => setSelectedAddressId(addr.id)}
                   >

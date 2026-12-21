@@ -19,7 +19,7 @@ export function useDocumentTitle(title?: string, description?: string) {
     metaDescription.setAttribute('content', description || DEFAULT_DESC);
 
     // 3. Update OpenGraph Title
-    let ogTitle = document.querySelector('meta[property="og:title"]');
+    const ogTitle = document.querySelector('meta[property="og:title"]');
     if (ogTitle) {
       ogTitle.setAttribute('content', formattedTitle);
     }

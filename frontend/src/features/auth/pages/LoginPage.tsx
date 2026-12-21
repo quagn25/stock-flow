@@ -25,7 +25,8 @@ export const LoginPage: React.FC = () => {
 
   // Điều hướng thông minh sau khi đăng nhập thành công
   const handleRedirectAfterLogin = (roles: string[]) => {
-    const fromLocation = (location.state as any)?.from;
+    const locationState = location.state as { from?: string | { pathname?: string }; reason?: string } | null;
+    const fromLocation = locationState?.from;
     const fromPath = typeof fromLocation === 'string' ? fromLocation : fromLocation?.pathname;
 
     // Nếu người dùng trước đó bị chặn khi truy cập một route cụ thể
@@ -88,7 +89,7 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const redirectReason = (location.state as any)?.reason;
+  const redirectReason = (location.state as { reason?: string } | null)?.reason;
 
   return (
     <AuthLayout

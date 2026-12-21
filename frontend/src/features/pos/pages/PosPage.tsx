@@ -67,7 +67,7 @@ export const PosPage: React.FC = () => {
   const [isReceiptModalVisible, setIsReceiptModalVisible] = useState(false);
   const [isQrModalVisible, setIsQrModalVisible] = useState(false);
 
-  const barcodeInputRef = useRef<any>(null);
+  const barcodeInputRef = useRef<React.ComponentRef<typeof Input>>(null);
 
   // Map inventory by productId
   const inventoryMap = useMemo(() => {
@@ -103,13 +103,6 @@ export const PosPage: React.FC = () => {
     const calculated = subTotal - discountAmount;
     return calculated > 0 ? calculated : 0;
   }, [subTotal, discountAmount]);
-
-  // When total changes, if in Cash mode and paid amount was equal to previous total, keep it synced
-  useEffect(() => {
-    if (paymentMethod === 'BankTransfer') {
-      setCustomerPaidAmount(totalAmount);
-    }
-  }, [totalAmount, paymentMethod]);
 
   const changeAmount = useMemo(() => {
     if (paymentMethod === 'BankTransfer') return 0;
@@ -239,8 +232,9 @@ export const PosPage: React.FC = () => {
       setIsReceiptModalVisible(true);
       setIsQrModalVisible(false);
       handleClearCart();
-    } catch (err: any) {
-      message.error(err?.data?.description || err?.data?.message || 'Lỗi khi thanh toán đơn POS!');
+    } catch (err: unknown) {
+      const error = err as { data?: { description?: string; message?: string } };
+      message.error(error?.data?.description || error?.data?.message || 'Lỗi khi thanh toán đơn POS!');
     }
   };
 
@@ -257,6 +251,11 @@ export const PosPage: React.FC = () => {
     }
   };
 
+  const handlePerformCheckoutRef = useRef(handlePerformCheckout);
+  useEffect(() => {
+    handlePerformCheckoutRef.current = handlePerformCheckout;
+  });
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -268,7 +267,7 @@ export const PosPage: React.FC = () => {
         if (paymentMethod === 'BankTransfer') {
           setIsQrModalVisible(true);
         } else {
-          handlePerformCheckout();
+          handlePerformCheckoutRef.current();
         }
       } else if (e.key === 'F9') {
         if (lastCompletedOrder) {
@@ -280,7 +279,7 @@ export const PosPage: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cart, totalAmount, paymentMethod, customerPaidAmount, lastCompletedOrder]);
+  }, [paymentMethod, lastCompletedOrder]);
 
   return (
     <div

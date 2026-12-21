@@ -5,6 +5,7 @@ import WarehouseDocumentPrintModal from '../../../components/common/WarehouseDoc
 import { useGetAdminOrderByIdQuery } from '../orderApi';
 import OrderStatusTag from './OrderStatusTag';
 import PaymentStatusTag from './PaymentStatusTag';
+import PaymentMethodTag from '../../payments/components/PaymentMethodTag';
 import OrderItemsTable from './OrderItemsTable';
 import OrderActions from './OrderActions';
 import { ShippingLabelPrintModal } from './ShippingLabelPrintModal';
@@ -127,7 +128,7 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
               {new Date(order.createdAt).toLocaleString('vi-VN')}
             </Descriptions.Item>
             <Descriptions.Item label="Phương thức TT">
-              {order.payment?.method || 'N/A'}
+              <PaymentMethodTag method={order.payment?.method} />
             </Descriptions.Item>
             <Descriptions.Item label="Trạng thái TT">
               <PaymentStatusTag status={order.payment?.status} />

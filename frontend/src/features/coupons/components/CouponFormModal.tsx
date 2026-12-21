@@ -28,10 +28,15 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
   useEffect(() => {
     if (open) {
       if (couponToEdit) {
+        const rawDiscountType = couponToEdit.discountType as unknown;
+        const normalizedDiscountType =
+          rawDiscountType === 'Percentage' || rawDiscountType === 1 || rawDiscountType === '1'
+            ? 1
+            : 2;
         form.setFieldsValue({
           code: couponToEdit.code,
           description: couponToEdit.description,
-          discountType: couponToEdit.discountType,
+          discountType: normalizedDiscountType,
           discountValue: couponToEdit.discountValue,
           maxDiscountAmount: couponToEdit.maxDiscountAmount,
           minOrderAmount: couponToEdit.minOrderAmount,
@@ -161,12 +166,12 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
               label={discountType === 1 ? 'Mức giảm (%)' : 'Số tiền giảm (₫)'}
               rules={[{ required: true, message: 'Vui lòng nhập mức giảm!' }]}
             >
-              <InputNumber
+              <InputNumber<number>
                 style={{ width: '100%' }}
                 min={1}
                 max={discountType === 1 ? 100 : 10000000}
                 formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                parser={(value) => Number(value?.replace(/\$\s?|(,*)/g, '') || 0) as any}
+                parser={(value) => Number(value?.replace(/\$\s?|(,*)/g, '') || 0)}
                 placeholder={discountType === 1 ? 'VD: 10, 15, 20...' : 'VD: 30000, 50000...'}
               />
             </Form.Item>
@@ -177,12 +182,12 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
           {discountType === 1 && (
             <Col span={12}>
               <Form.Item name="maxDiscountAmount" label="Giảm tối đa (₫)">
-                <InputNumber
+                <InputNumber<number>
                   style={{ width: '100%' }}
                   min={0}
                   step={5000}
                   formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                  parser={(value) => Number(value?.replace(/\$\s?|(,*)/g, '') || 0) as any}
+                  parser={(value) => Number(value?.replace(/\$\s?|(,*)/g, '') || 0)}
                   placeholder="Để trống nếu không giới hạn"
                 />
               </Form.Item>
@@ -190,12 +195,12 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
           )}
           <Col span={discountType === 1 ? 12 : 24}>
             <Form.Item name="minOrderAmount" label="Đơn tối thiểu để áp dụng (₫)">
-              <InputNumber
+              <InputNumber<number>
                 style={{ width: '100%' }}
                 min={0}
                 step={10000}
                 formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                parser={(value) => Number(value?.replace(/\$\s?|(,*)/g, '') || 0) as any}
+                parser={(value) => Number(value?.replace(/\$\s?|(,*)/g, '') || 0)}
                 placeholder="VD: 100000 (0 nếu không yêu cầu)"
               />
             </Form.Item>
@@ -214,7 +219,7 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
           </Col>
           <Col span={10}>
             <Form.Item name="usageLimit" label="Tổng lượt dùng">
-              <InputNumber
+              <InputNumber<number>
                 style={{ width: '100%' }}
                 min={1}
                 placeholder="Vô hạn nếu để trống"

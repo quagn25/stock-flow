@@ -27,7 +27,11 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
   const [createPO, { isLoading: isCreating }] = useCreatePurchaseOrderDraftMutation();
   const [updatePO, { isLoading: isUpdating }] = useUpdatePurchaseOrderDraftMutation();
 
-  const isReadOnly = !!editingPO && editingPO.status !== PurchaseOrderStatus.Draft;
+  const editingStatus = editingPO?.status as unknown;
+  const isDraft = editingPO
+    ? editingStatus === PurchaseOrderStatus.Draft || editingStatus === 'Draft' || editingStatus === 1
+    : true;
+  const isReadOnly = !!editingPO && !isDraft;
 
   // Initialize form
   useEffect(() => {
