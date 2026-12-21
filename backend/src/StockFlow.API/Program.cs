@@ -44,6 +44,15 @@ try
 
     using (var scope = app.Services.CreateScope())
     {
+        var isSeedMode = args.Contains("--seed");
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        if (isSeedMode)
+        {
+            Log.Information(">>> [Seed Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
+            await dbContext.Database.MigrateAsync();
+        }
+
         var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<StockFlow.Infrastructure.Identity.Role>>();
         await RoleSeeder.SeedRolesAsync(roleManager);
 
@@ -62,14 +71,9 @@ try
             Log.Warning("Chưa cấu hình Seed:AdminPassword — bỏ qua việc tự động tạo tài khoản Admin mặc định.");
         }
 
-        // Chỉ nạp dữ liệu mẫu khi có cờ --seed truyền từ dòng lệnh (Chạy 1 lần duy nhất)
-        if (args.Contains("--seed"))
+        if (isSeedMode)
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            Log.Information(">>> [Seed Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
-            await dbContext.Database.MigrateAsync();
-
-            Log.Information(">>> [Seed Mode] Đang nạp danh mục và 36 sản phẩm mẫu...");
+            Log.Information(">>> [Seed Mode] Đang nạp dữ liệu mẫu Siêu thị mini (30 sản phẩm, lô FEFO, 50 đơn hàng)...");
             await ProductSeeder.SeedProductsAsync(dbContext, seedAdminPassword, seedCustomerPassword, seedAdminEmail, seedCustomerEmail);
             Log.Information(">>> [Seed Mode] Hoàn tất nạp dữ liệu vào Database!");
         }
