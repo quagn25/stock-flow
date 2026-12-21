@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Table, Tag, Button, Space, Input, Select, message } from 'antd';
 import { EditOutlined, StopOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { ConfirmAction } from '../../../components/common';
 import { 
   useGetSuppliersQuery, 
   useActivateSupplierMutation, 
@@ -79,14 +80,20 @@ const SupplierList: React.FC<SupplierListProps> = ({ onEdit, canEdit = true }) =
             </Button>
           )}
           {canEdit && (
-            <Button 
-              type="text" 
+            <ConfirmAction
+              title={record.isActive ? 'Ngừng hoạt động nhà cung cấp?' : 'Kích hoạt lại nhà cung cấp?'}
+              description={`Nhà cung cấp: ${record.name}`}
               danger={record.isActive}
-              icon={record.isActive ? <StopOutlined /> : <CheckCircleOutlined />} 
-              onClick={() => handleToggleStatus(record)}
+              onConfirm={() => handleToggleStatus(record)}
             >
-              {record.isActive ? 'Ngừng HĐ' : 'Kích hoạt'}
-            </Button>
+              <Button
+                type="text"
+                danger={record.isActive}
+                icon={record.isActive ? <StopOutlined /> : <CheckCircleOutlined />}
+              >
+                {record.isActive ? 'Ngừng HĐ' : 'Kích hoạt'}
+              </Button>
+            </ConfirmAction>
           )}
         </Space>
       ),

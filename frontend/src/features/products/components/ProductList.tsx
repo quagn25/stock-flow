@@ -4,6 +4,7 @@ import { EditOutlined, SearchOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useGetProductsQuery, useToggleProductStatusMutation } from '../productApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
+import { ConfirmAction } from '../../../components/common';
 import type { ProductDto, ProductListQuery } from '../types';
 
 const { Text } = Typography;
@@ -91,15 +92,22 @@ const ProductList: React.FC<ProductListProps> = ({ onEdit, canEdit = true }) => 
       // Currently our useGetProductsQuery returns all matching the query, so onFilter works in-memory on the fetched subset.
       onFilter: (value, record) => record.isActive === value,
       render: (isActive: boolean, record) => (
-        <Switch 
-          checked={isActive} 
-          onChange={(checked) => handleToggleStatus(record.id, checked)}
+        <ConfirmAction
+          title={isActive ? 'Khóa sản phẩm này?' : 'Mở khóa sản phẩm này?'}
+          description={`Sản phẩm "${record.name}" sẽ ${isActive ? 'ẩn khỏi bán hàng và POS' : 'hiển thị lại để bán'}.`}
+          danger={isActive}
           disabled={!canEdit}
-          checkedChildren="Bật"
-          unCheckedChildren="Tắt"
-          aria-label={isActive ? "Khóa sản phẩm" : "Mở khóa sản phẩm"}
-          title={isActive ? "Khóa sản phẩm" : "Mở khóa sản phẩm"}
-        />
+          onConfirm={() => handleToggleStatus(record.id, !isActive)}
+        >
+          <Switch
+            checked={isActive}
+            disabled={!canEdit}
+            checkedChildren="Bật"
+            unCheckedChildren="Tắt"
+            aria-label={isActive ? 'Khóa sản phẩm' : 'Mở khóa sản phẩm'}
+            title={isActive ? 'Khóa sản phẩm' : 'Mở khóa sản phẩm'}
+          />
+        </ConfirmAction>
       ),
     },
     {

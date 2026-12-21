@@ -33,6 +33,7 @@ import {
   ThunderboltFilled,
 } from '@ant-design/icons';
 import { useGetProductsQuery } from '../../products/productApi';
+import { ConfirmAction } from '../../../components/common';
 import { useGetInventoryListQuery } from '../../inventory/inventoryApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
 import { usePosCheckoutMutation } from '../posApi';
@@ -570,9 +571,16 @@ export const PosPage: React.FC = () => {
               size="middle"
             />
             {cart.length > 0 && (
-              <Tooltip title="Làm mới giỏ">
-                <Button icon={<ClearOutlined />} onClick={handleClearCart} danger />
-              </Tooltip>
+              <ConfirmAction
+                title="Làm mới giỏ hàng POS?"
+                description="Toàn bộ sản phẩm và thông tin khách đang chọn sẽ bị xóa."
+                danger
+                onConfirm={handleClearCart}
+              >
+                <Tooltip title="Làm mới giỏ">
+                  <Button icon={<ClearOutlined />} danger />
+                </Tooltip>
+              </ConfirmAction>
             )}
           </div>
 

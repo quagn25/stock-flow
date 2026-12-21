@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Modal, Form, InputNumber, Button, Select, DatePicker, message, Table, Typography } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import { ConfirmAction } from '../../../components/common';
 import { useCreatePurchaseOrderDraftMutation, useUpdatePurchaseOrderDraftMutation } from '../purchaseOrderApi';
 import { useGetSuppliersQuery } from '../../suppliers/supplierApi';
 import { useGetProductsQuery } from '../../products/productApi';
@@ -238,7 +239,13 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ visible, onCancel
                     width: '5%',
                     render: (_, field) => (
                       !isReadOnly && (
-                        <Button type="text" danger icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
+                        <ConfirmAction
+                          title="Xóa dòng sản phẩm này?"
+                          danger
+                          onConfirm={() => remove(field.name)}
+                        >
+                          <Button type="text" danger icon={<DeleteOutlined />} />
+                        </ConfirmAction>
                       )
                     )
                   }

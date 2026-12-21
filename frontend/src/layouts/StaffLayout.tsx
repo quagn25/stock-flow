@@ -24,6 +24,7 @@ import { logout } from '../features/auth/authSlice';
 import { useLogoutMutation } from '../features/auth/authApi';
 import { useTheme } from '../context/ThemeContext';
 import NotificationBell from '../components/NotificationBell';
+import { ConfirmModal } from '../components/common';
 
 const { Header, Sider, Content } = Layout;
 
@@ -31,6 +32,7 @@ type MenuItem = Required<MenuProps>['items'][number];
 
 const StaffLayout: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const { isDark, toggleTheme } = useTheme();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -38,7 +40,12 @@ const StaffLayout: React.FC = () => {
   const { user, refreshToken } = useAppSelector((state) => state.auth);
   const [logoutApi] = useLogoutMutation();
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
+    setLogoutConfirmOpen(true);
+  };
+
+  const confirmLogout = async () => {
+    setLogoutConfirmOpen(false);
     try {
       await logoutApi({ refreshToken }).unwrap();
     } catch {
@@ -467,6 +474,15 @@ const StaffLayout: React.FC = () => {
           <Outlet />
         </Content>
       </Layout>
+      <ConfirmModal
+        open={logoutConfirmOpen}
+        title="Xác nhận đăng xuất?"
+        description="Bạn sẽ cần đăng nhập lại để tiếp tục làm việc."
+        okText="Đăng xuất"
+        danger
+        onConfirm={confirmLogout}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
     </Layout>
   );
 };

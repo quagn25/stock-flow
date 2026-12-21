@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ConfirmModal } from '../../../components/common';
 import { Breadcrumb, Avatar, Tag, Grid } from 'antd';
 import {
   UserOutlined,
@@ -36,8 +37,14 @@ export const CustomerAccountFrame: React.FC<CustomerAccountFrameProps> = ({
 
   const { user, refreshToken } = useAppSelector((state) => state.auth);
   const [logoutApi] = useLogoutMutation();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
+    setLogoutConfirmOpen(true);
+  };
+
+  const confirmLogout = async () => {
+    setLogoutConfirmOpen(false);
     try {
       await logoutApi({ refreshToken }).unwrap();
     } catch {
@@ -278,6 +285,15 @@ export const CustomerAccountFrame: React.FC<CustomerAccountFrameProps> = ({
           </main>
         </div>
       </div>
+      <ConfirmModal
+        open={logoutConfirmOpen}
+        title="Xác nhận đăng xuất?"
+        description="Bạn có chắc chắn muốn thoát khỏi tài khoản hiện tại?"
+        okText="Đăng xuất"
+        danger
+        onConfirm={confirmLogout}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
     </div>
   );
 };

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Modal, Form, InputNumber, Input, message } from 'antd';
+import { ConfirmModal } from '../../../components/common';
 import { useManualIssueMutation } from '../inventoryApi';
 
 interface ManualIssueFormProps {
@@ -19,17 +20,28 @@ export const ManualIssueForm: React.FC<ManualIssueFormProps> = ({
 }) => {
   const [form] = Form.useForm();
   const [manualIssue, { isLoading }] = useManualIssueMutation();
+  const [pendingValues, setPendingValues] = useState<{ quantity: number; note: string } | null>(null);
 
   const handleOk = async () => {
     try {
       const values = await form.validateFields();
+      setPendingValues({ quantity: values.quantity, note: values.note });
+    } catch {
+      // Validation errors are shown inline on form fields
+    }
+  };
+
+  const handleConfirmSubmit = async () => {
+    if (!pendingValues) return;
+    try {
       await manualIssue({
         productId,
-        quantity: values.quantity,
-        note: values.note,
+        quantity: pendingValues.quantity,
+        note: pendingValues.note,
       }).unwrap();
-      
+
       message.success('Xuất kho thủ công thành công!');
+      setPendingValues(null);
       form.resetFields();
       onClose();
     } catch (error: unknown) {
@@ -39,18 +51,20 @@ export const ManualIssueForm: React.FC<ManualIssueFormProps> = ({
   };
 
   return (
-    <Modal
-      title={`Xuất kho thủ công: ${productName}`}
-      open={visible}
-      onOk={handleOk}
-      onCancel={() => {
-        form.resetFields();
-        onClose();
-      }}
-      confirmLoading={isLoading}
-      okText="Xác nhận"
-      cancelText="Hủy"
-    >
+    <>
+      <Modal
+        title={`Xuất kho thủ công: ${productName}`}
+        open={visible}
+        onOk={handleOk}
+        onCancel={() => {
+          setPendingValues(null);
+          form.resetFields();
+          onClose();
+        }}
+        confirmLoading={isLoading}
+        okText="Xác nhận"
+        cancelText="Hủy"
+      >
       <div style={{ marginBottom: 16 }}>
         <strong>Tồn hiện tại:</strong> {currentQuantity}
       </div>
@@ -74,6 +88,20 @@ export const ManualIssueForm: React.FC<ManualIssueFormProps> = ({
           <Input.TextArea rows={3} placeholder="Lý do xuất kho..." />
         </Form.Item>
       </Form>
-    </Modal>
+      </Modal>
+      <ConfirmModal
+        open={pendingValues !== null}
+        title="Xác nhận xuất kho thủ công?"
+        description={
+          pendingValues
+            ? `Xuất ${pendingValues.quantity} đơn vị "${productName}" (tồn còn ${currentQuantity - pendingValues.quantity}). Thao tác này không thể hoàn tác.`
+            : undefined
+        }
+        danger
+        onConfirm={handleConfirmSubmit}
+        onCancel={() => setPendingValues(null)}
+        loading={isLoading}
+      />
+    </>
   );
 };
