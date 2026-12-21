@@ -98,6 +98,18 @@ export const orderApi = api.injectEndpoints({
       query: (id) => `/orders/${id}`,
       providesTags: (_result, _error, id) => [{ type: 'Order', id }],
     }),
+    cancelMyOrder: builder.mutation<OrderDto, number>({
+      query: (id) => ({
+        url: `/orders/${id}/cancel`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Order', id },
+        'Order',
+        'Inventory',
+        'InventoryTransaction',
+      ],
+    }),
   }),
 });
 
@@ -113,4 +125,5 @@ export const {
   useCreateOrderMutation,
   useGetMyOrdersQuery,
   useGetMyOrderByIdQuery,
+  useCancelMyOrderMutation,
 } = orderApi;

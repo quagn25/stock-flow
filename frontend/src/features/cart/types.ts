@@ -4,6 +4,8 @@ export interface AppliedCouponInfo {
   discountType: 1 | 2;
   discountValue: number;
   discountAmount: number;
+  maxDiscountAmount?: number;
+  minOrderAmount?: number;
 }
 
 export interface CartItem {

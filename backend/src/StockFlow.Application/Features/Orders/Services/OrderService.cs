@@ -179,6 +179,37 @@ namespace StockFlow.Application.Features.Orders.Services
             return _mapper.Map<OrderDto>(order);
         }
 
+        public async Task<Result<OrderDto>> CancelMyOrderAsync(Guid userId, long id)
+        {
+            var customer = await _customerRepository.GetByUserIdAsync(userId);
+            if (customer == null) return Error.NotFound("Customer.NotFound", "Không tìm thấy hồ sơ.");
+
+            var order = await _orderRepository.GetByIdWithDetailsAsync(id);
+            if (order == null || order.CustomerId != customer.Id)
+                return Error.NotFound("Order.NotFound", "Không tìm thấy đơn hàng.");
+
+            if (order.Status != OrderStatus.Pending)
+                return Error.Validation("Order.CannotCancel", "Chỉ có thể tự hủy đơn khi đang ở trạng thái Chờ xác nhận.");
+
+            order.Cancel();
+
+            if (!string.IsNullOrWhiteSpace(order.CouponCode) && _couponRepository != null)
+            {
+                var coupon = await _couponRepository.FirstOrDefaultAsync(c => c.Code == order.CouponCode);
+                if (coupon != null)
+                {
+                    coupon.DecrementUsage();
+                    _couponRepository.Update(coupon);
+                }
+            }
+
+            await _mediator.Publish(new OrderCancelledEvent(order, userId));
+            _orderRepository.Update(order);
+            await _unitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<OrderDto>(order);
+        }
+
         public async Task<Result<PagedList<OrderDto>>> GetAllOrdersAsync(OrderListQuery query)
         {
             var pagedOrders = await _orderRepository.GetPagedOrdersAsync(query);

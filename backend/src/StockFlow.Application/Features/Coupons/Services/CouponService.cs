@@ -275,4 +275,31 @@ public class CouponService : ICouponService
             FinalAmount = finalAmount
         };
     }
+
+    public async Task<Result<IReadOnlyList<AvailableCouponDto>>> GetAvailableCouponsAsync()
+    {
+        var now = DateTime.UtcNow;
+        var allCoupons = await _couponRepository.GetAllAsync();
+
+        var available = allCoupons
+            .Where(c => c.IsActive
+                        && (!c.StartDate.HasValue || now >= c.StartDate.Value)
+                        && (!c.EndDate.HasValue || now <= c.EndDate.Value)
+                        && (!c.UsageLimit.HasValue || c.TimesUsed < c.UsageLimit.Value))
+            .OrderBy(c => c.MinOrderAmount ?? 0m)
+            .ThenByDescending(c => c.DiscountValue)
+            .Select(c => new AvailableCouponDto
+            {
+                Code = c.Code,
+                Description = c.Description,
+                DiscountType = c.DiscountType,
+                DiscountValue = c.DiscountValue,
+                MaxDiscountAmount = c.MaxDiscountAmount,
+                MinOrderAmount = c.MinOrderAmount,
+                EndDate = c.EndDate
+            })
+            .ToList();
+
+        return available;
+    }
 }

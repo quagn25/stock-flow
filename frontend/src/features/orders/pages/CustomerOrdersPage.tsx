@@ -18,8 +18,14 @@ import {
   CarOutlined,
   CloseCircleOutlined,
   EnvironmentOutlined,
+  RedoOutlined,
+  StarOutlined,
 } from '@ant-design/icons';
-import { useGetMyOrdersQuery } from '../orderApi';
+import { useGetMyOrdersQuery, useCancelMyOrderMutation } from '../orderApi';
+import { useGetProductsQuery } from '../../products/productApi';
+import { useAppDispatch } from '../../../store/hooks';
+import { addToCart } from '../../cart/cartSlice';
+import { ConfirmAction } from '../../../components/common';
 import { useTheme } from '../../../context/ThemeContext';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -54,12 +60,70 @@ export const CustomerOrdersPage: React.FC = () => {
   useDocumentTitle('Đơn Hàng Của Tôi');
   const { isDark } = useTheme();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const [activeStatus, setActiveStatus] = useState<string>('ALL');
 
   const { data, isLoading } = useGetMyOrdersQuery({
     pageNumber: 1,
     pageSize: 50,
   });
+  const { data: activeProducts = [] } = useGetProductsQuery({ isActive: true });
+  const [cancelMyOrder, { isLoading: isCancelling }] = useCancelMyOrderMutation();
+
+  const productMap = new Map(activeProducts.map((p) => [p.id, p]));
+
+  const handleReorder = (order: OrderDto) => {
+    if (!order.items || order.items.length === 0) {
+      message.warning('Đơn hàng không có sản phẩm để mua lại.');
+      return;
+    }
+
+    let addedCount = 0;
+    let unavailableCount = 0;
+
+    for (const item of order.items) {
+      const product = productMap.get(item.productId);
+      if (product) {
+        dispatch(
+          addToCart({
+            item: {
+              productId: product.id,
+              sku: product.sku,
+              name: product.name,
+              sellingPrice: product.sellingPrice,
+              categoryName: product.categoryName,
+              imageUrl: product.imageUrl,
+            },
+            quantity: item.quantity,
+          })
+        );
+        addedCount++;
+      } else {
+        unavailableCount++;
+      }
+    }
+
+    if (addedCount === 0) {
+      message.warning('Các sản phẩm trong đơn này hiện tạm ngưng kinh doanh.');
+      return;
+    }
+
+    if (unavailableCount > 0) {
+      message.info(`Đã thêm ${addedCount} mặt hàng vào giỏ (${unavailableCount} món hiện tạm hết/ngừng bán).`);
+    } else {
+      message.success(`Đã thêm lại ${addedCount} mặt hàng vào giỏ hàng!`);
+    }
+  };
+
+  const handleCancelOrder = async (orderId: number) => {
+    try {
+      await cancelMyOrder(orderId).unwrap();
+      message.success('Đã hủy đơn hàng thành công.');
+    } catch (err: unknown) {
+      const error = err as { data?: { description?: string; message?: string } };
+      message.error(error?.data?.description || error?.data?.message || 'Không thể hủy đơn hàng này.');
+    }
+  };
 
   const orders: OrderDto[] = data?.items || [];
 
@@ -232,22 +296,42 @@ export const CustomerOrdersPage: React.FC = () => {
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                            <div
-                              style={{
-                                width: 44,
-                                height: 44,
-                                borderRadius: 8,
-                                background: isDark ? '#262626' : '#f0fdf4',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: 18,
-                              }}
-                            >
-                              📦
-                            </div>
+                            {productMap.get(item.productId)?.imageUrl ? (
+                              <img
+                                src={productMap.get(item.productId)!.imageUrl}
+                                alt={item.productName}
+                                style={{
+                                  width: 48,
+                                  height: 48,
+                                  borderRadius: 8,
+                                  objectFit: 'cover',
+                                  border: isDark ? '1px solid #303030' : '1px solid #e5e7eb',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  width: 48,
+                                  height: 48,
+                                  borderRadius: 8,
+                                  background: isDark ? '#262626' : '#f0fdf4',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  fontSize: 18,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                📦
+                              </div>
+                            )}
                             <div>
-                              <Text strong style={{ fontSize: 14 }}>
+                              <Text
+                                strong
+                                style={{ fontSize: 14, cursor: productMap.has(item.productId) ? 'pointer' : 'default' }}
+                                onClick={() => productMap.has(item.productId) && navigate(`/products/${item.productId}`)}
+                              >
                                 {item.productName}
                               </Text>
                               <div style={{ fontSize: 12, color: '#64748b' }}>
@@ -314,6 +398,49 @@ export const CustomerOrdersPage: React.FC = () => {
                     >
                       {order.totalAmount.toLocaleString('vi-VN')} ₫
                     </Text>
+
+                    <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                      {statusKey === 'Pending' && (
+                        <ConfirmAction
+                          title="Xác nhận hủy đơn hàng?"
+                          description={`Đơn hàng #${order.orderCode || order.id} sẽ bị hủy ngay lập tức.`}
+                          okText="Hủy đơn"
+                          danger
+                          onConfirm={() => handleCancelOrder(order.id)}
+                        >
+                          <Button
+                            danger
+                            size="small"
+                            icon={<CloseCircleOutlined />}
+                            loading={isCancelling}
+                            style={{ borderRadius: 6 }}
+                          >
+                            Hủy đơn
+                          </Button>
+                        </ConfirmAction>
+                      )}
+
+                      {statusKey === 'Completed' && order.items && order.items.length > 0 && (
+                        <Button
+                          size="small"
+                          icon={<StarOutlined />}
+                          onClick={() => navigate(`/products/${order.items[0].productId}`)}
+                          style={{ borderRadius: 6 }}
+                        >
+                          Đánh giá
+                        </Button>
+                      )}
+
+                      <Button
+                        type="primary"
+                        size="small"
+                        icon={<RedoOutlined />}
+                        onClick={() => handleReorder(order)}
+                        style={{ backgroundColor: '#0D9468', borderColor: '#0D9468', borderRadius: 6 }}
+                      >
+                        Mua lại
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </Card>

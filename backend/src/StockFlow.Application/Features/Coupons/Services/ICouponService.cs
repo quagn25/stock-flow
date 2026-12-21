@@ -12,4 +12,5 @@ public interface ICouponService
     Task<Result<bool>> DeleteCouponAsync(int id);
     Task<Result<bool>> ToggleCouponStatusAsync(int id);
     Task<Result<ValidateCouponResponseDto>> ValidateCouponAsync(ValidateCouponRequest request);
+    Task<Result<IReadOnlyList<AvailableCouponDto>>> GetAvailableCouponsAsync();
 }

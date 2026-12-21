@@ -1,5 +1,6 @@
 import { api } from '../../store/api';
 import type {
+  AvailableCouponDto,
   CouponDto,
   CouponListQuery,
   CreateCouponRequest,
@@ -71,6 +72,11 @@ export const couponApi = api.injectEndpoints({
       ],
     }),
 
+    getAvailableCoupons: builder.query<AvailableCouponDto[], void>({
+      query: () => '/coupons/available',
+      providesTags: [{ type: 'Coupon', id: 'AVAILABLE' }],
+    }),
+
     validateCoupon: builder.mutation<ValidateCouponResponse, ValidateCouponRequest>({
       query: (body) => ({
         url: '/coupons/validate',
@@ -88,5 +94,6 @@ export const {
   useUpdateCouponMutation,
   useDeleteCouponMutation,
   useToggleCouponStatusMutation,
+  useGetAvailableCouponsQuery,
   useValidateCouponMutation,
 } = couponApi;
