@@ -56,11 +56,12 @@ try
     using (var scope = app.Services.CreateScope())
     {
         var isSeedMode = args.Contains("--seed");
+        var isMigrateMode = args.Contains("--migrate");
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        if (isSeedMode)
+        if (isSeedMode || isMigrateMode)
         {
-            Log.Information(">>> [Seed Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
+            Log.Information(">>> [Migrate Mode] Đang kiểm tra và áp dụng Migrations mới nhất...");
             await dbContext.Database.MigrateAsync();
         }
 
@@ -94,6 +95,14 @@ try
         app.UseSwaggerWithUI();
 
     app.UseApiMiddleware();
+    app.MapGet("/health/live", () => Results.Ok(new { status = "alive" })).AllowAnonymous();
+    app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
+    {
+        var canConnect = await db.Database.CanConnectAsync(ct);
+        return canConnect
+            ? Results.Ok(new { status = "healthy" })
+            : Results.Json(new { status = "unhealthy" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }).AllowAnonymous();
     app.MapControllers();
 
     app.Run();

@@ -9,7 +9,7 @@ services:
       MYSQL_USER: ${MYSQL_USER:-stockflow_user}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me_user_password}
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -29,10 +29,16 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-stockflow};User=${MYSQL_USER:-stockflow_user};Password=${MYSQL_PASSWORD:-change_me_user_password};"
-      JwtSettings__SecretKey: ${JWT_SECRET_KEY:-replace_with_at_least_32_characters_secret_key}
-      JwtSettings__Issuer: ${JWT_ISSUER:-StockFlow}
-      JwtSettings__Audience: ${JWT_AUDIENCE:-StockFlowClients}
+      Jwt__SecretKey: ${JWT_SECRET_KEY:-replace_with_at_least_32_characters_secret_key}
+      Jwt__Issuer: ${JWT_ISSUER:-StockFlow}
+      Jwt__Audience: ${JWT_AUDIENCE:-StockFlowUsers}
+      PaymentGateways__VnPayHashSecret: ${VNPAY_HASH_SECRET:-replace_with_random_vnpay_secret_key}
+      PaymentGateways__MoMoSecretKey: ${MOMO_SECRET_KEY:-replace_with_random_momo_secret_key}
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-replace_with_google_client_id}
+      Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
+      AllowedHosts: ${ALLOWED_HOSTS:-localhost}
     ports:
       - "${API_PORT:-8080}:8080"
 
