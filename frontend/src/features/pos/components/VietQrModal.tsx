@@ -36,9 +36,16 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
   const [transferContent, setTransferContent] = React.useState(() => `POS ${Date.now().toString().slice(-6)}`);
 
   React.useEffect(() => {
-    if (visible) {
-      setTransferContent(`POS ${Date.now().toString().slice(-6)}`);
-    }
+    if (!visible) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) {
+        setTransferContent(`POS ${Date.now().toString().slice(-6)}`);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [visible]);
 
   React.useEffect(() => {

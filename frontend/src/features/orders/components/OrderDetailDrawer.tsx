@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Drawer, Descriptions, Divider, Spin, Button, Tag, Grid } from 'antd';
 import { PrinterOutlined, CarOutlined, EditOutlined } from '@ant-design/icons';
 import WarehouseDocumentPrintModal from '../../../components/common/WarehouseDocumentPrintModal';
@@ -22,12 +22,14 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
   const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
   const [showLabelModal, setShowLabelModal] = useState<boolean>(false);
   const [showShippingUpdateModal, setShowShippingUpdateModal] = useState<boolean>(false);
+  const [prevOrderId, setPrevOrderId] = useState<number | null>(orderId);
 
-  useEffect(() => {
+  if (prevOrderId !== orderId) {
+    setPrevOrderId(orderId);
     setShowPrintModal(false);
     setShowLabelModal(false);
     setShowShippingUpdateModal(false);
-  }, [orderId]);
+  }
 
   const { data: order, isLoading, isError } = useGetAdminOrderByIdQuery(orderId as number, {
     skip: !orderId,

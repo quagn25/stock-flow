@@ -20,7 +20,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/pages/**/*.{ts,tsx}'],
+    files: ['src/pages/**/*.{ts,tsx}', 'src/context/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

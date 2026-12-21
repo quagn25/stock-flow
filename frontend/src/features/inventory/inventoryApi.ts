@@ -114,6 +114,7 @@ export const {
 } = inventoryApi;
 
 export const downloadInventoryExcel = async (_token?: string | null) => {
+  void _token;
   await downloadFileWithAuth(
     '/Inventory/export-excel',
     `StockFlow_TonKho_${new Date().toISOString().slice(0, 10)}.xlsx`,

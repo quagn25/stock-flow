@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Card, Button, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -13,7 +13,6 @@ const { Title } = Typography;
 export const PurchaseOrderManagementPage: React.FC = () => {
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [editingPO, setEditingPO] = useState<PurchaseOrderDto | null>(null);
-  const [prefillItems, setPrefillItems] = useState<Array<{ productId: number; quantity: number; unitCost: number }> | undefined>(undefined);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -28,35 +27,39 @@ export const PurchaseOrderManagementPage: React.FC = () => {
   // Admin và Staff đều được tạo nháp PO; chỉ Admin được sửa/duyệt/nhận/hủy
   const canCreateDraft = isAdmin || (user?.roles?.includes('Staff') ?? false);
 
-  useEffect(() => {
-    if (!shouldPrefill || !canCreateDraft || !lowStockData) return;
-    const suggested = (lowStockData.items || []).map((item) => ({
-      productId: item.productId,
-      quantity: Math.max(1, item.minimumStock * 2 - item.quantity),
-      unitCost: 0,
-    }));
-    setEditingPO(null);
-    setPrefillItems(suggested);
-    setIsFormVisible(true);
-    navigate(location.pathname, { replace: true, state: null });
-  }, [shouldPrefill, canCreateDraft, lowStockData, navigate, location.pathname]);
+  const prefillItems =
+    shouldPrefill && canCreateDraft && lowStockData
+      ? (lowStockData.items || []).map((item) => ({
+          productId: item.productId,
+          quantity: Math.max(1, item.minimumStock * 2 - item.quantity),
+          unitCost: 0,
+        }))
+      : undefined;
+
+  const isModalOpen = isFormVisible || (Boolean(prefillItems) && !editingPO);
+
+  const clearPrefillState = () => {
+    if (shouldPrefill) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  };
 
   const handleAddClick = () => {
+    clearPrefillState();
     setEditingPO(null);
-    setPrefillItems(undefined);
     setIsFormVisible(true);
   };
 
   const handleEditClick = (po: PurchaseOrderDto) => {
+    clearPrefillState();
     setEditingPO(po);
-    setPrefillItems(undefined);
     setIsFormVisible(true);
   };
 
   const handleFormCancel = () => {
+    clearPrefillState();
     setIsFormVisible(false);
     setEditingPO(null);
-    setPrefillItems(undefined);
   };
 
   return (
@@ -78,7 +81,7 @@ export const PurchaseOrderManagementPage: React.FC = () => {
       </Card>
 
       <PurchaseOrderForm 
-        visible={isFormVisible} 
+        visible={isModalOpen} 
         onCancel={handleFormCancel} 
         editingPO={editingPO} 
         canEdit={isAdmin}

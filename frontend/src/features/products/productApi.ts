@@ -82,6 +82,7 @@ export const {
 } = productApi;
 
 export const downloadProductsExcel = async (_token?: string | null) => {
+  void _token;
   await downloadFileWithAuth(
     '/Products/export-excel',
     `StockFlow_SanPham_${new Date().toISOString().slice(0, 10)}.xlsx`,
@@ -90,6 +91,7 @@ export const downloadProductsExcel = async (_token?: string | null) => {
 };
 
 export const downloadProductImportTemplate = async (_token?: string | null) => {
+  void _token;
   await downloadFileWithAuth(
     '/Products/import-template',
     'Mau_Nhap_SanPham_StockFlow.xlsx',
