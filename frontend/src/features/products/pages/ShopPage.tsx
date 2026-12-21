@@ -13,6 +13,7 @@ import {
   Grid,
   Tag,
   Tooltip,
+  message,
 } from 'antd';
 import {
   FilterOutlined,
@@ -27,21 +28,22 @@ import {
 } from '@ant-design/icons';
 import { useGetProductsQuery } from '../productApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
+import { useGetInventoryListQuery } from '../../inventory/inventoryApi';
 import type { ProductDto } from '../types';
 import { ProductCard } from '../../../components/storefront/ProductCard';
 import { QuickViewModal } from '../../../components/storefront/QuickViewModal';
-import { StarRating } from '../../../components/storefront/StarRating';
-import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
+import { STOREFRONT_COLORS, STOREFRONT_FONTS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
 import { useFlyToCart } from '../../../context/FlyToCartContext';
-import { useAppDispatch } from '../../../store/hooks';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { addToCart } from '../../cart/cartSlice';
+import { toggleWishlist, selectWishlistItems } from '../../wishlist/wishlistSlice';
 
 const { Option } = Select;
 const { useBreakpoint } = Grid;
 
 export const ShopPage: React.FC = () => {
-  useDocumentTitle('Cửa Hàng Nông Sản Hữu Cơ VietGAP');
+  useDocumentTitle('Cửa Hàng Thực Phẩm & Siêu Thị Mini StockFlow');
   const { isDark } = useTheme();
   const screens = useBreakpoint();
   const isMobile = screens.md === false;
@@ -53,8 +55,34 @@ export const ShopPage: React.FC = () => {
   // URL Query Params state sync
   const initialCategory = searchParams.get('category') ? Number(searchParams.get('category')) : null;
 
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
+
+  // Data queries
+  const { data: categories = [] } = useGetCategoriesQuery();
+  const { data: allProducts = [], isLoading: productsLoading } = useGetProductsQuery({ isActive: true });
+  const { data: inventoryData } = useGetInventoryListQuery(
+    { pageNumber: 1, pageSize: 500 },
+    { skip: !isAuthenticated }
+  );
+
+  const inventoryStockMap = useMemo(() => {
+    const map = new Map<number, number>();
+    if (inventoryData?.items) {
+      for (const item of inventoryData.items) {
+        map.set(item.productId, item.quantity);
+      }
+    }
+    return map;
+  }, [inventoryData]);
+
+  const maxCatalogPrice = useMemo(() => {
+    const highest = allProducts.reduce((max, p) => Math.max(max, p.sellingPrice || 0), 0);
+    return Math.max(500000, Math.ceil(highest / 50000) * 50000);
+  }, [allProducts]);
+
   const [selectedCategory, setSelectedCategory] = useState<number | null>(initialCategory);
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 500000]);
+  const [priceRange, setPriceRange] = useState<[number, number] | null>(null);
+  const effectivePriceRange: [number, number] = priceRange ?? [0, maxCatalogPrice];
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState<string>('newest');
   const [viewMode, setViewMode] = useState<'grid4' | 'grid3' | 'list'>('grid4');
@@ -62,7 +90,8 @@ export const ShopPage: React.FC = () => {
   const [pageSize, setPageSize] = useState(12);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<ProductDto | null>(null);
-  const [wishlist, setWishlist] = useState<Record<number, boolean>>({});
+  const wishlistItems = useAppSelector(selectWishlistItems);
+  const wishlistIds = useMemo(() => new Set(wishlistItems.map((item) => item.id)), [wishlistItems]);
 
   // Sync state when URL params change
   const searchKey = searchParams.toString();
@@ -70,16 +99,12 @@ export const ShopPage: React.FC = () => {
   if (searchKey !== prevSearchKey) {
     setPrevSearchKey(searchKey);
     const cat = searchParams.get('category');
-    if (cat) setSelectedCategory(Number(cat));
+    setSelectedCategory(cat ? Number(cat) : null);
     const q = searchParams.get('q') || searchParams.get('search');
     if (q !== null && q !== undefined) {
       setCurrentPage(1);
     }
   }
-
-  // Data queries
-  const { data: categories = [] } = useGetCategoriesQuery();
-  const { data: allProducts = [], isLoading: productsLoading } = useGetProductsQuery({ isActive: true });
 
   const formatMoney = (val: number) => {
     return new Intl.NumberFormat('vi-VN').format(val) + ' ₫';
@@ -87,7 +112,10 @@ export const ShopPage: React.FC = () => {
 
   const handleToggleWishlist = (id: number, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    setWishlist((prev) => ({ ...prev, [id]: !prev[id] }));
+    const product = allProducts.find((p) => p.id === id);
+    if (product) {
+      dispatch(toggleWishlist(product));
+    }
   };
 
   const handleAddToCart = (product: ProductDto, qty = 1, e?: React.MouseEvent) => {
@@ -108,6 +136,7 @@ export const ShopPage: React.FC = () => {
         quantity: qty,
       })
     );
+    message.success(`Đã thêm "${product.name}" vào giỏ hàng!`);
   };
 
   // Filter & Sort Logic
@@ -124,12 +153,14 @@ export const ShopPage: React.FC = () => {
         return false;
       }
       // Price range
-      if (p.sellingPrice < priceRange[0] || p.sellingPrice > priceRange[1]) {
+      if (p.sellingPrice < effectivePriceRange[0] || p.sellingPrice > effectivePriceRange[1]) {
         return false;
       }
-      // In stock only (based on isActive)
-      if (inStockOnly && !p.isActive) {
-        return false;
+      // In stock only (uses real inventory quantity when authenticated)
+      if (inStockOnly && isAuthenticated && inventoryStockMap.size > 0) {
+        if ((inventoryStockMap.get(p.id) ?? 0) <= 0) {
+          return false;
+        }
       }
       return true;
     }).sort((a, b) => {
@@ -147,7 +178,7 @@ export const ShopPage: React.FC = () => {
           return b.id - a.id;
       }
     });
-  }, [allProducts, selectedCategory, searchParams, priceRange, inStockOnly, sortBy]);
+  }, [allProducts, selectedCategory, searchParams, effectivePriceRange, inStockOnly, isAuthenticated, inventoryStockMap, sortBy]);
 
   // Paginated items
   const paginatedProducts = useMemo(() => {
@@ -157,7 +188,7 @@ export const ShopPage: React.FC = () => {
 
   const handleResetFilters = () => {
     setSelectedCategory(null);
-    setPriceRange([0, 500000]);
+    setPriceRange(null);
     setInStockOnly(false);
     setSortBy('newest');
     setCurrentPage(1);
@@ -208,7 +239,7 @@ export const ShopPage: React.FC = () => {
             justifyContent: 'space-between',
           }}
         >
-          <span>Danh Mục Nông Sản</span>
+          <span>Danh Mục Sản Phẩm</span>
           <span style={{ fontSize: 12, color: STOREFRONT_COLORS.primary, fontWeight: 700 }}>
             {categories.length}
           </span>
@@ -217,7 +248,15 @@ export const ShopPage: React.FC = () => {
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <li>
             <div
+              role="button"
+              tabIndex={0}
               onClick={() => handleCategorySelect(null)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleCategorySelect(null);
+                }
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -225,7 +264,7 @@ export const ShopPage: React.FC = () => {
                 padding: '8px 12px',
                 borderRadius: 8,
                 cursor: 'pointer',
-                backgroundColor: selectedCategory === null ? (isDark ? '#334155' : '#fcedea') : 'transparent',
+                backgroundColor: selectedCategory === null ? (isDark ? '#1e3a34' : '#ecfdf5') : 'transparent',
                 color: selectedCategory === null ? STOREFRONT_COLORS.primary : isDark ? '#cbd5e1' : '#444444',
                 fontWeight: selectedCategory === null ? 700 : 500,
                 fontSize: 13.5,
@@ -255,7 +294,15 @@ export const ShopPage: React.FC = () => {
             return (
               <li key={cat.id}>
                 <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleCategorySelect(cat.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCategorySelect(cat.id);
+                    }
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -263,7 +310,7 @@ export const ShopPage: React.FC = () => {
                     padding: '8px 12px',
                     borderRadius: 8,
                     cursor: 'pointer',
-                    backgroundColor: isSelected ? (isDark ? '#334155' : '#fcedea') : 'transparent',
+                    backgroundColor: isSelected ? (isDark ? '#1e3a34' : '#ecfdf5') : 'transparent',
                     color: isSelected ? STOREFRONT_COLORS.primary : isDark ? '#cbd5e1' : '#444444',
                     fontWeight: isSelected ? 700 : 500,
                     fontSize: 13.5,
@@ -321,9 +368,9 @@ export const ShopPage: React.FC = () => {
         <Slider
           range
           min={0}
-          max={500000}
+          max={maxCatalogPrice}
           step={10000}
-          value={priceRange}
+          value={effectivePriceRange}
           onChange={(val) => {
             setPriceRange(val as [number, number]);
             setCurrentPage(1);
@@ -337,11 +384,11 @@ export const ShopPage: React.FC = () => {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: STOREFRONT_COLORS.primary }}>
-            {formatMoney(priceRange[0])}
+            {formatMoney(effectivePriceRange[0])}
           </span>
           <span style={{ fontSize: 12, color: isDark ? '#94a3b8' : '#999999' }}>-</span>
           <span style={{ fontSize: 13, fontWeight: 700, color: STOREFRONT_COLORS.primary }}>
-            {formatMoney(priceRange[1])}
+            {formatMoney(effectivePriceRange[1])}
           </span>
         </div>
       </div>
@@ -371,19 +418,25 @@ export const ShopPage: React.FC = () => {
           Tình Trạng Hàng
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Checkbox
-            checked={inStockOnly}
-            onChange={(e) => {
-              setInStockOnly(e.target.checked);
-              setCurrentPage(1);
-            }}
-          >
-            <span style={{ fontSize: 13.5, color: isDark ? '#cbd5e1' : '#444444', fontWeight: 500 }}>
-              Chỉ xem sản phẩm Đang kinh doanh
-            </span>
-          </Checkbox>
-        </div>
+        {isAuthenticated ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Checkbox
+              checked={inStockOnly}
+              onChange={(e) => {
+                setInStockOnly(e.target.checked);
+                setCurrentPage(1);
+              }}
+            >
+              <span style={{ fontSize: 13.5, color: isDark ? '#cbd5e1' : '#444444', fontWeight: 500 }}>
+                Chỉ xem sản phẩm còn hàng
+              </span>
+            </Checkbox>
+          </div>
+        ) : (
+          <div style={{ fontSize: 12.5, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted, lineHeight: 1.5 }}>
+            Đăng nhập để lọc theo số lượng tồn kho thực tế.
+          </div>
+        )}
 
         <div style={{ marginTop: 20 }}>
           <Button
@@ -403,53 +456,54 @@ export const ShopPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 4. Mini Promo Badge */}
+      {/* 4. Real Coupon Info Card */}
       <div
         style={{
-          background: 'linear-gradient(135deg, #cb4b27 0%, #a83818 100%)',
+          backgroundColor: STOREFRONT_COLORS.primary,
           borderRadius: 12,
           padding: '22px 18px',
           color: '#ffffff',
           textAlign: 'center',
-          boxShadow: '0 8px 20px rgba(203, 75, 39, 0.25)',
+          boxShadow: '0 8px 20px rgba(13, 148, 104, 0.2)',
         }}
       >
-        <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#ffdd78' }}>
-          Đặc Quyền Hội Viên
+        <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#d1fae5' }}>
+          Ưu Đãi Thành Viên Mới
         </div>
         <div style={{ fontSize: 18, fontWeight: 800, margin: '6px 0 10px', lineHeight: 1.3 }}>
-          Freeship Đơn Từ 299k
+          Giảm 10% Đơn Từ 150k
         </div>
-        <p style={{ fontSize: 12, opacity: 0.9, lineHeight: 1.5, marginBottom: 14 }}>
-          Thu hoạch sáng sớm từ vườn hữu cơ Đà Lạt & Mộc Châu. Giao nhanh 2h.
+        <p style={{ fontSize: 12.5, opacity: 0.92, lineHeight: 1.5, marginBottom: 14 }}>
+          Tối đa 50.000 ₫ khi nhập mã tại bước thanh toán.
         </p>
         <div
           style={{
             display: 'inline-block',
             backgroundColor: '#ffffff',
-            color: '#cb4b27',
+            color: STOREFRONT_COLORS.primaryDark,
             padding: '5px 14px',
-            borderRadius: 20,
-            fontSize: 12,
+            borderRadius: 8,
+            fontSize: 12.5,
             fontWeight: 800,
+            letterSpacing: '0.04em',
           }}
         >
-          VEGIST100
+          CHAO2026
         </div>
       </div>
     </div>
   );
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: isDark ? '#0f172a' : '#faf8f5', paddingBottom: 60 }}>
+    <div style={{ minHeight: '100vh', backgroundColor: isDark ? STOREFRONT_COLORS.darkBg : STOREFRONT_COLORS.bgLight, paddingBottom: 60 }}>
       {/* ==========================================================
           1. BREADCRUMB & HERO BANNER
          ========================================================== */}
       <div
         style={{
-          backgroundColor: isDark ? '#090d16' : '#f4eee4',
-          borderBottom: isDark ? '1px solid #1e293b' : '1px solid #ece7dd',
-          padding: '28px 24px 32px',
+          backgroundColor: isDark ? '#090d16' : '#ffffff',
+          borderBottom: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
+          padding: '24px 24px 28px',
         }}
       >
         <div style={{ maxWidth: 1320, margin: '0 auto' }}>
@@ -476,18 +530,19 @@ export const ShopPage: React.FC = () => {
             <div>
               <h1
                 style={{
-                  fontFamily: "'Playfair Display', Georgia, serif",
-                  fontSize: isMobile ? 26 : 34,
-                  fontWeight: 900,
-                  color: isDark ? '#ffffff' : '#222222',
+                  fontFamily: STOREFRONT_FONTS.sans,
+                  fontSize: isMobile ? 24 : 30,
+                  fontWeight: 800,
+                  color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
                   margin: 0,
                   lineHeight: 1.2,
+                  letterSpacing: '-0.02em',
                 }}
               >
-                Cửa Hàng Nông Sản Hữu Cơ <span style={{ fontStyle: 'italic', color: STOREFRONT_COLORS.primary }}>Vegist</span>
+                Cửa Hàng Siêu Thị Mini <span style={{ color: STOREFRONT_COLORS.primary }}>StockFlow</span>
               </h1>
-              <p style={{ margin: '6px 0 0', color: isDark ? '#94a3b8' : '#666666', fontSize: 14 }}>
-                100% Nông sản tươi ngon chuẩn VietGAP, thu hoạch và giao ngay trong ngày
+              <p style={{ margin: '6px 0 0', color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted, fontSize: 14 }}>
+                Thực phẩm thiết yếu, rau củ, sữa và gia vị với giá niêm yết minh bạch
               </p>
             </div>
 
@@ -559,24 +614,24 @@ export const ShopPage: React.FC = () => {
                     Danh mục: {categories.find((c) => c.id === selectedCategory)?.name}
                   </Tag>
                 )}
-                {(priceRange[0] > 0 || priceRange[1] < 500000) && (
+                {(effectivePriceRange[0] > 0 || effectivePriceRange[1] < maxCatalogPrice) && (
                   <Tag
                     closable
-                    onClose={() => setPriceRange([0, 500000])}
+                    onClose={() => setPriceRange(null)}
                     color="green"
                     style={{ borderRadius: 12, padding: '2px 10px', fontSize: 12 }}
                   >
-                    Giá: {formatMoney(priceRange[0])} - {formatMoney(priceRange[1])}
+                    Giá: {formatMoney(effectivePriceRange[0])} - {formatMoney(effectivePriceRange[1])}
                   </Tag>
                 )}
-                {inStockOnly && (
+                {inStockOnly && isAuthenticated && (
                   <Tag
                     closable
                     onClose={() => setInStockOnly(false)}
                     color="blue"
                     style={{ borderRadius: 12, padding: '2px 10px', fontSize: 12 }}
                   >
-                    Đang kinh doanh
+                    Còn hàng
                   </Tag>
                 )}
               </div>
@@ -698,17 +753,17 @@ export const ShopPage: React.FC = () => {
               /* List View Mode */
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {paginatedProducts.map((p) => {
-                  const isWish = !!wishlist[p.id];
-                  const originalPrice = p.sellingPrice * 1.15;
+                  const isWish = wishlistIds.has(p.id);
+                  const realStock = isAuthenticated && inventoryStockMap.size > 0 ? inventoryStockMap.get(p.id) : undefined;
 
                   return (
                     <div
                       key={p.id}
                       style={{
-                        backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                        backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
                         borderRadius: 12,
                         padding: '16px 20px',
-                        border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
+                        border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
                         display: 'flex',
                         alignItems: 'center',
                         gap: 20,
@@ -730,38 +785,41 @@ export const ShopPage: React.FC = () => {
                         }}
                       >
                         <img
-                          src={p.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80'}
+                          src={p.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80'}
                           alt={p.name}
-                          style={{ width: '100%', height: '100%', objectFit: 'contain', padding: 6 }}
+                          loading="lazy"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         />
                       </Link>
 
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, color: STOREFRONT_COLORS.secondary, fontWeight: 700, marginBottom: 4 }}>
-                          {p.categoryName || 'Organic Farm'}
+                          {p.categoryName || 'Hàng thiết yếu'}
                         </div>
                         <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 6px 0' }}>
-                          <Link to={`/products/${p.id}`} style={{ color: isDark ? '#ffffff' : '#222222', textDecoration: 'none' }}>
+                          <Link to={`/products/${p.id}`} style={{ color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark, textDecoration: 'none' }}>
                             {p.name}
                           </Link>
                         </h3>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                          <StarRating count={5} size={12} />
-                          <span style={{ fontSize: 12, color: isDark ? '#94a3b8' : '#777777' }}>
-                            | Đơn vị: <strong>{p.unit || 'Kg'}</strong>
-                          </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, fontSize: 12.5, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted }}>
+                          <span>Đơn vị: <strong>{p.unit || 'Cái'}</strong></span>
+                          {realStock !== undefined && (
+                            <>
+                              <span>·</span>
+                              <span style={{ color: realStock > 0 ? STOREFRONT_COLORS.primary : '#dc2626', fontWeight: 600 }}>
+                                {realStock > 0 ? `Còn ${realStock} ${p.unit || ''}`.trim() : 'Tạm hết hàng'}
+                              </span>
+                            </>
+                          )}
                         </div>
-                        <p style={{ fontSize: 13, color: isDark ? '#94a3b8' : '#666666', margin: 0, lineHeight: 1.5, maxHeight: 40, overflow: 'hidden' }}>
-                          Thu hoạch tươi sạch từ nông trại hữu cơ chuẩn VietGAP. Không sử dụng thuốc trừ sâu hóa học và chất bảo quản.
+                        <p style={{ fontSize: 13, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted, margin: 0, lineHeight: 1.5, maxHeight: 40, overflow: 'hidden' }}>
+                          {p.description || 'Chưa có mô tả chi tiết cho sản phẩm này.'}
                         </p>
                       </div>
 
-                      <div style={{ textAlign: 'right', flexShrink: 0, paddingLeft: 16, borderLeft: isDark ? '1px solid #334155' : '1px solid #f0ede6' }}>
-                        <div style={{ fontSize: 20, fontWeight: 900, color: STOREFRONT_COLORS.primary }}>
+                      <div style={{ textAlign: 'right', flexShrink: 0, paddingLeft: 16, borderLeft: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}` }}>
+                        <div style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: STOREFRONT_COLORS.primary, marginBottom: 12 }}>
                           {formatMoney(p.sellingPrice)}
-                        </div>
-                        <div style={{ fontSize: 13, color: '#999999', textDecoration: 'line-through', marginBottom: 12 }}>
-                          {formatMoney(originalPrice)}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <Button
@@ -807,7 +865,7 @@ export const ShopPage: React.FC = () => {
                   <ProductCard
                     key={p.id}
                     product={p}
-                    isWishlisted={!!wishlist[p.id]}
+                    isWishlisted={wishlistIds.has(p.id)}
                     onToggleWishlist={handleToggleWishlist}
                     onAddToCart={(prod, e) => handleAddToCart(prod, 1, e)}
                     onQuickView={(prod) => setQuickViewProduct(prod)}
@@ -841,7 +899,7 @@ export const ShopPage: React.FC = () => {
       <Drawer
         title={
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontWeight: 800 }}>Bộ Lọc Nông Sản</span>
+            <span style={{ fontWeight: 800 }}>Bộ Lọc Sản Phẩm</span>
             <Button size="small" type="link" onClick={handleResetFilters} style={{ color: STOREFRONT_COLORS.primary }}>
               Đặt lại
             </Button>

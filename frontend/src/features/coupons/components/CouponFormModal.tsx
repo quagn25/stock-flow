@@ -130,7 +130,7 @@ export const CouponFormModal: React.FC<CouponFormModalProps> = ({
               ]}
             >
               <Input
-                placeholder="VD: VEGIST10, TET2026, FREESHIP"
+                placeholder="VD: CHAO2026, GIAM20K, SIEUTHI15"
                 style={{ textTransform: 'uppercase', fontWeight: 600 }}
                 maxLength={30}
               />

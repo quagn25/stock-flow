@@ -57,13 +57,9 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             {titlePrefix}{' '}
             <span
               style={{
-                fontFamily: STOREFRONT_FONTS.serif,
-                fontWeight: 400,
-                fontStyle: 'italic',
-                textDecoration: 'underline',
-                textDecorationColor: STOREFRONT_COLORS.primary,
-                textUnderlineOffset: '6px',
-                textDecorationThickness: '2px',
+                fontFamily: STOREFRONT_FONTS.sans,
+                fontWeight: 700,
+                color: STOREFRONT_COLORS.primary,
               }}
             >
               {serifSuffix}
@@ -104,7 +100,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             letterSpacing: '0.04em',
             textTransform: 'uppercase',
             transition: 'all 0.2s ease',
-            boxShadow: '0 2px 8px rgba(203, 75, 39, 0.25)',
+            boxShadow: '0 2px 8px rgba(13, 148, 104, 0.22)',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.backgroundColor = STOREFRONT_COLORS.primaryDark;

@@ -17,8 +17,8 @@ const CARRIER_OPTIONS = [
   { value: 'Giao Hàng Nhanh (GHN)', label: 'Giao Hàng Nhanh (GHN)' },
   { value: 'Viettel Post', label: 'Viettel Post' },
   { value: 'Shopee Xpress (SPX)', label: 'Shopee Xpress (SPX)' },
-  { value: 'GrabExpress Nông Sản', label: 'GrabExpress Nông Sản' },
-  { value: 'Shipper Nội Bộ Vegist', label: 'Shipper Nội Bộ Vegist' },
+  { value: 'GrabExpress', label: 'GrabExpress' },
+  { value: 'Shipper Nội Bộ StockFlow', label: 'Shipper Nội Bộ StockFlow' },
 ];
 
 export const ShippingUpdateModal: React.FC<ShippingUpdateModalProps> = ({

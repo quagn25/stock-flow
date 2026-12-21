@@ -6,21 +6,20 @@ import {
   RightOutlined,
   ShoppingCartOutlined,
   CheckCircleOutlined,
-  DollarOutlined,
+  SafetyOutlined,
   CreditCardOutlined,
-  CustomerServiceOutlined,
-  ClockCircleOutlined,
   TagOutlined,
 } from '@ant-design/icons';
-import { useDispatch } from 'react-redux';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGetProductsQuery } from '../../products/productApi';
 import { useGetCategoriesQuery } from '../../categories/categoryApi';
-import type { AppDispatch } from '../../../store';
 import { addToCart } from '../../cart/cartSlice';
+import { toggleWishlist as toggleWishlistAction, selectWishlistItems } from '../../wishlist/wishlistSlice';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { useTheme } from '../../../context/ThemeContext';
 import { useFlyToCart } from '../../../context/FlyToCartContext';
 import type { ProductDto } from '../../products/types';
+import { BLOG_POSTS } from '../../content/data/blogsData';
 import {
   STOREFRONT_COLORS,
   STOREFRONT_FONTS,
@@ -32,156 +31,75 @@ import {
   QuickViewModal,
 } from '../../../components/storefront';
 
-// Hero slides for the auto-rotating hero carousel
 const HERO_SLIDES = [
   {
     id: 1,
-    prefix: 'Fresh & Healthy',
-    serifSuffix: 'Organic Dry-fruit',
-    price: 'Chỉ từ 45.000 ₫ ~ 180.000 ₫',
-    image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80',
-    stickerTop: 'HÀNG TỰ NHIÊN',
-    stickerYear: 'ORGANIC 2026',
+    prefix: 'Siêu thị mini StockFlow',
+    serifSuffix: 'Thực phẩm tươi mỗi ngày',
+    price: 'Giá niêm yết minh bạch · Mua sắm tiện lợi',
+    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80',
+    stickerTop: 'TƯƠI MỚI',
+    stickerYear: 'STOCKFLOW 2026',
     bgColor: STOREFRONT_COLORS.primary,
   },
   {
     id: 2,
-    prefix: 'Pure & Delicious',
-    serifSuffix: 'Farm Fresh Fruits',
-    price: 'Giảm giá 15% tất cả đơn hàng đầu',
+    prefix: 'Rau củ & Trái cây sạch',
+    serifSuffix: 'Chọn lọc mỗi sáng',
+    price: 'Hạn sử dụng rõ ràng theo từng lô FEFO',
     image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=800&q=80',
-    stickerTop: 'NÔNG SẢN VIỆT',
-    stickerYear: 'VIETGAP 2026',
+    stickerTop: 'RAU CỦ TƯƠI',
+    stickerYear: 'FEFO 2026',
     bgColor: STOREFRONT_COLORS.secondary,
   },
   {
     id: 3,
-    prefix: 'Special Selection',
-    serifSuffix: 'Natural Spices & Seeds',
-    price: 'Giao nhanh hỏa tốc 2 giờ',
-    image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=800&q=80',
-    stickerTop: 'HẠT DINH DƯỠNG',
-    stickerYear: 'CAO CẤP 2026',
+    prefix: 'Hàng tiêu dùng thiết yếu',
+    serifSuffix: 'Sữa, đồ uống & gia vị',
+    price: 'Nhập mã CHAO2026 giảm 10% đơn từ 150.000 ₫',
+    image: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=800&q=80',
+    stickerTop: 'ƯU ĐÃI 10%',
+    stickerYear: 'CHAO2026',
     bgColor: STOREFRONT_COLORS.primaryDark,
   },
 ];
 
-// Clean custom SVG line icons for category cards
-const CategoryLineIcons: Record<string, React.ReactNode> = {
-  fruits: (
-    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={STOREFRONT_COLORS.secondary} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 2a5 5 0 0 0-5 5v1a5 5 0 0 0 10 0V7a5 5 0 0 0-5-5z" />
-      <path d="M12 12c-4 0-7 3-7 7a3 3 0 0 0 6 0" />
-      <path d="M13 19a3 3 0 0 0 6 0c0-4-3-7-7-7" />
-    </svg>
-  ),
-  vegetables: (
-    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={STOREFRONT_COLORS.secondary} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2.5 16.5c1.5 1.5 4 1.5 5.5 0l9-9c1.5-1.5 1.5-4 0-5.5s-4-1.5-5.5 0l-9 9c-1.5 1.5-1.5 4 0 5.5z" />
-      <path d="m14 4 6 6" />
-      <path d="m5 17-3 5 5-3" />
-    </svg>
-  ),
-  nuts: (
-    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={STOREFRONT_COLORS.secondary} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 4c2 3 3 5 3 8s-1 5-3 8" />
-      <path d="M12 4c-2 3-3 5-3 8s1 5 3 8" />
-    </svg>
-  ),
-  dairy: (
-    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={STOREFRONT_COLORS.secondary} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 2h8v4H8z" />
-      <path d="M6 6h12l-1 14H7L6 6z" />
-      <path d="M10 11h4" />
-    </svg>
-  ),
-  honey: (
-    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={STOREFRONT_COLORS.secondary} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 2v4" />
-      <path d="m4.93 10.93 2.83-2.83" />
-      <path d="M2 18h20" />
-      <path d="M6 18a6 6 0 0 1 12 0" />
-    </svg>
-  ),
-  eggs: (
-    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={STOREFRONT_COLORS.secondary} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <ellipse cx="12" cy="13" rx="7" ry="9" />
-    </svg>
-  ),
-};
-
-const DefaultLineIcon = (
-  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke={STOREFRONT_COLORS.secondary} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 3" />
+const CategoryBoxIcon = (
+  <svg
+    width="36"
+    height="36"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={STOREFRONT_COLORS.secondary}
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+    <line x1="3" y1="6" x2="21" y2="6" />
+    <path d="M16 10a4 4 0 0 1-8 0" />
   </svg>
 );
 
-const DISPLAY_CATEGORIES = [
-  { key: 'fruits', name: 'Fresh Fruit', dbName: 'Trái cây', count: '38+ Items' },
-  { key: 'vegetables', name: 'Fresh Vegetable', dbName: 'Rau củ', count: '45+ Items' },
-  { key: 'nuts', name: 'Dried Nuts', dbName: 'Hạt dinh dưỡng', count: '24+ Items' },
-  { key: 'dairy', name: 'Fresh Milk', dbName: 'Bơ sữa & Trứng', count: '18+ Items' },
-  { key: 'honey', name: 'Honey & Jam', dbName: 'Gia vị & Đồ khô', count: '29+ Items' },
-  { key: 'eggs', name: 'Organic Egg', dbName: 'Nông sản sạch', count: '15+ Items' },
-];
-
-const BRANDS = ['kellogg', 'softlim', 'nestlo', 'hallion', 'orqeniy'];
-
-const BLOG_POSTS = [
-  {
-    id: 1,
-    title: 'Cách bảo quản rau củ tươi ngon suốt cả tuần',
-    date: '20 OCT 2026',
-    author: 'BY ADMIN',
-    excerpt: 'Phương pháp giữ trọn vi chất dinh dưỡng của nông sản sạch ngay trong tủ lạnh gia đình.',
-    image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&q=80',
-  },
-  {
-    id: 2,
-    title: 'Xu hướng sử dụng hạt dinh dưỡng hữu cơ',
-    date: '18 OCT 2026',
-    author: 'BY NUTRITIONIST',
-    excerpt: 'Khám phá năng lượng lành mạnh từ hạt hạnh nhân, óc chó và hạt điều sấy tự nhiên.',
-    image: 'https://images.unsplash.com/photo-1509358271058-acd22cc93898?w=600&q=80',
-  },
-  {
-    id: 3,
-    title: 'Hành trình từ nông trại hữu cơ đến bàn ăn',
-    date: '15 OCT 2026',
-    author: 'BY VEGIST TEAM',
-    excerpt: 'Tiêu chuẩn VietGAP và quy trình kiểm duyệt chất lượng gắt gao tại các vườn liên kết.',
-    image: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=600&q=80',
-  },
-  {
-    id: 4,
-    title: '5 công thức nước ép thanh lọc cơ thể mỗi sáng',
-    date: '12 OCT 2026',
-    author: 'BY CHEF LINH',
-    excerpt: 'Bổ sung vitamin và tăng cường sức đề kháng với rau má, cần tây và cam sành mọng nước.',
-    image: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=600&q=80',
-  },
-];
-
 export const CustomerDashboard: React.FC = () => {
-  useDocumentTitle('Trang Chủ - Nông Sản Hữu Cơ Tươi Sạch');
+  useDocumentTitle('Trang Chủ - Siêu Thị Mini StockFlow');
   const { isDark } = useTheme();
-  const dispatch = useDispatch<AppDispatch>();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { triggerFlyToCart } = useFlyToCart();
 
-  // State
   const [currentSlide, setCurrentSlide] = useState<number>(0);
   const [isSlidePaused, setIsSlidePaused] = useState<boolean>(false);
-  const [wishlist, setWishlist] = useState<number[]>([]);
   const [quickViewProduct, setQuickViewProduct] = useState<ProductDto | null>(null);
 
-  // Queries
+  const wishlistItems = useAppSelector(selectWishlistItems);
+  const wishlistIds = useMemo(() => new Set(wishlistItems.map((item) => item.id)), [wishlistItems]);
+
   const { data: dbProducts = [] } = useGetProductsQuery({ isActive: true });
   const { data: dbCategories = [] } = useGetCategoriesQuery();
 
-  // Auto-slide carousel effect (every 5 seconds)
   useEffect(() => {
     if (isSlidePaused) return;
     const timer = setInterval(() => {
@@ -190,19 +108,19 @@ export const CustomerDashboard: React.FC = () => {
     return () => clearInterval(timer);
   }, [isSlidePaused]);
 
-  // Wishlist toggle
-  const toggleWishlist = (id: number, e?: React.MouseEvent) => {
+  const handleToggleWishlist = (id: number, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (wishlist.includes(id)) {
-      setWishlist((prev) => prev.filter((item) => item !== id));
+    const product = dbProducts.find((p) => p.id === id);
+    if (!product) return;
+    const already = wishlistIds.has(id);
+    dispatch(toggleWishlistAction(product));
+    if (already) {
       message.info('Đã xóa khỏi danh sách yêu thích');
     } else {
-      setWishlist((prev) => [...prev, id]);
-      message.success('Đã thêm vào danh sách yêu thích ♥');
+      message.success('Đã thêm vào danh sách yêu thích');
     }
   };
 
-  // Add to cart with FLY-TO-CART animation
   const handleAddToCart = (p: ProductDto, qty = 1, e?: React.MouseEvent) => {
     if (e && p.imageUrl) {
       e.stopPropagation();
@@ -216,7 +134,7 @@ export const CustomerDashboard: React.FC = () => {
           sku: p.sku,
           name: p.name,
           sellingPrice: p.sellingPrice,
-          categoryName: p.categoryName || 'Nông sản sạch',
+          categoryName: p.categoryName || 'Hàng thiết yếu',
           imageUrl: p.imageUrl,
         },
         quantity: qty,
@@ -225,32 +143,57 @@ export const CustomerDashboard: React.FC = () => {
     message.success(`Đã thêm "${p.name}" vào giỏ hàng!`);
   };
 
-  // URL query parameter filters
-  const selectedCategory = searchParams.get('category') || '';
+  const selectedCategoryParam = searchParams.get('category') || '';
   const searchQuery = (searchParams.get('q') || searchParams.get('search') || '').toLowerCase();
 
+  const selectedCategoryLabel = useMemo(() => {
+    if (!selectedCategoryParam) return '';
+    const asId = Number(selectedCategoryParam);
+    if (!Number.isNaN(asId) && asId > 0) {
+      return dbCategories.find((c) => c.id === asId)?.name || selectedCategoryParam;
+    }
+    return selectedCategoryParam;
+  }, [selectedCategoryParam, dbCategories]);
+
   const filteredProducts = useMemo(() => {
-    if (!selectedCategory && !searchQuery) return dbProducts;
+    if (!selectedCategoryParam && !searchQuery) return dbProducts;
+    const catId = Number(selectedCategoryParam);
+    const isNumericCat = !Number.isNaN(catId) && catId > 0;
     return dbProducts.filter((p) => {
-      const matchesCat = !selectedCategory || (p.categoryName && p.categoryName.toLowerCase().includes(selectedCategory.toLowerCase()));
+      const matchesCat =
+        !selectedCategoryParam ||
+        (isNumericCat
+          ? p.categoryId === catId
+          : Boolean(p.categoryName && p.categoryName.toLowerCase().includes(selectedCategoryParam.toLowerCase())));
       const matchesSearch = !searchQuery || p.name.toLowerCase().includes(searchQuery);
       return matchesCat && matchesSearch;
     });
-  }, [dbProducts, selectedCategory, searchQuery]);
+  }, [dbProducts, selectedCategoryParam, searchQuery]);
 
-  const hasActiveFilter = Boolean(selectedCategory || searchQuery);
+  const hasActiveFilter = Boolean(selectedCategoryParam || searchQuery);
   const isZeroResult = hasActiveFilter && filteredProducts.length === 0;
 
-  // Slices for sections
   const displayProducts = hasActiveFilter ? filteredProducts : dbProducts;
   const trendingProducts = useMemo(() => displayProducts.slice(0, 5), [displayProducts]);
-  const dealProducts = useMemo(() => (hasActiveFilter ? displayProducts.slice(5, 9) : dbProducts.slice(5, 9)), [hasActiveFilter, displayProducts, dbProducts]);
+  const featuredProducts = useMemo(
+    () => (hasActiveFilter ? displayProducts.slice(5, 9) : dbProducts.slice(5, 9)),
+    [hasActiveFilter, displayProducts, dbProducts]
+  );
+
+  const visibleCategories = useMemo(() => {
+    return dbCategories.slice(0, 6).map((cat) => {
+      const count = dbProducts.filter((p) => p.categoryId === cat.id).length;
+      return {
+        id: cat.id,
+        name: cat.name,
+        countText: `${count} sản phẩm`,
+      };
+    });
+  }, [dbCategories, dbProducts]);
 
   return (
-    <div style={{ backgroundColor: isDark ? STOREFRONT_COLORS.darkBg : STOREFRONT_COLORS.bgLight, minHeight: '100vh', paddingBottom: 60 }}>
-      {/* ==========================================================
-          SHOT 1: FULL-WIDTH TERRACOTTA HERO SLIDER
-         ========================================================== */}
+    <div style={{ backgroundColor: isDark ? STOREFRONT_COLORS.darkBg : STOREFRONT_COLORS.bgLight, minHeight: '100vh', paddingBottom: 40 }}>
+      {/* HERO CAROUSEL */}
       <section
         onMouseEnter={() => setIsSlidePaused(true)}
         onMouseLeave={() => setIsSlidePaused(false)}
@@ -259,8 +202,8 @@ export const CustomerDashboard: React.FC = () => {
           backgroundColor: HERO_SLIDES[currentSlide].bgColor,
           color: '#ffffff',
           overflow: 'hidden',
-          padding: '60px 40px 70px',
-          minHeight: 520,
+          padding: '56px 24px 64px',
+          minHeight: 460,
           display: 'flex',
           alignItems: 'center',
           transition: 'background-color 0.4s ease',
@@ -272,144 +215,151 @@ export const CustomerDashboard: React.FC = () => {
             margin: '0 auto',
             width: '100%',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
             alignItems: 'center',
             gap: 40,
             position: 'relative',
             zIndex: 2,
           }}
         >
-          {/* Left Text */}
           <div style={{ maxWidth: 540 }}>
             <h1
               style={{
                 color: '#ffffff',
-                fontSize: 'clamp(38px, 5.5vw, 64px)',
-                fontWeight: 900,
-                lineHeight: 1.05,
-                margin: '0 0 16px 0',
-                letterSpacing: '-0.03em',
+                fontSize: 'clamp(32px, 4.5vw, 52px)',
+                fontWeight: 800,
+                lineHeight: 1.12,
+                margin: '0 0 14px 0',
+                letterSpacing: '-0.025em',
               }}
             >
               {HERO_SLIDES[currentSlide].prefix}
               <br />
               <span
                 style={{
-                  fontFamily: STOREFRONT_FONTS.serif,
-                  fontWeight: 400,
-                  fontStyle: 'italic',
+                  fontFamily: STOREFRONT_FONTS.sans,
+                  fontWeight: 500,
+                  color: '#d1fae5',
                 }}
               >
                 {HERO_SLIDES[currentSlide].serifSuffix}
               </span>
             </h1>
 
-            <p style={{ fontSize: 18, color: 'rgba(255, 255, 255, 0.95)', margin: '0 0 28px 0', fontWeight: 500 }}>
+            <p style={{ fontSize: 16.5, color: 'rgba(255, 255, 255, 0.92)', margin: '0 0 26px 0', fontWeight: 400 }}>
               {HERO_SLIDES[currentSlide].price}
             </p>
 
-            <button
-              onClick={() => {
-                const el = document.getElementById('trending-products');
-                el?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              style={{
-                backgroundColor: '#222222',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 30,
-                padding: '12px 28px',
-                fontSize: 13,
-                fontWeight: 800,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 10,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
-              }}
-            >
-              MUA NGAY <ShoppingCartOutlined style={{ fontSize: 15 }} />
-            </button>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => navigate('/shop')}
+                style={{
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: 10,
+                  padding: '12px 24px',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <ShoppingCartOutlined style={{ fontSize: 15 }} />
+                Mua sắm ngay
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('trending-products');
+                  el?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.16)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255,255,255,0.4)',
+                  borderRadius: 10,
+                  padding: '12px 20px',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Xem sản phẩm nổi bật
+              </button>
+            </div>
           </div>
 
-          {/* Right Plate Image with Yellow Circular Sticker */}
           <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
             <div
               style={{
-                width: 'clamp(280px, 34vw, 440px)',
-                height: 'clamp(280px, 34vw, 440px)',
-                borderRadius: '50%',
+                width: 'clamp(260px, 32vw, 390px)',
+                height: 'clamp(260px, 32vw, 390px)',
+                borderRadius: 24,
                 overflow: 'hidden',
-                boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
-                border: '8px solid rgba(255, 255, 255, 0.15)',
+                boxShadow: '0 20px 50px rgba(0, 0, 0, 0.28)',
+                border: '4px solid rgba(255, 255, 255, 0.22)',
               }}
             >
               <img
                 src={HERO_SLIDES[currentSlide].image}
-                alt="Organic Produce"
+                alt={HERO_SLIDES[currentSlide].prefix}
+                loading="eager"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             </div>
 
-            {/* Yellow Sticker Badge */}
             <div
               style={{
                 position: 'absolute',
-                top: 20,
-                right: 'clamp(10px, 12%, 40px)',
-                width: 100,
-                height: 100,
-                borderRadius: '50%',
-                backgroundColor: STOREFRONT_COLORS.yellow,
-                color: STOREFRONT_COLORS.textDark,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                textAlign: 'center',
-                padding: 10,
-                fontSize: 9.5,
+                bottom: 16,
+                right: 'clamp(8px, 10%, 28px)',
+                borderRadius: 8,
+                backgroundColor: '#ffffff',
+                color: STOREFRONT_COLORS.primaryDark,
+                padding: '8px 14px',
+                fontSize: 11.5,
                 fontWeight: 800,
-                lineHeight: 1.15,
-                transform: 'rotate(12deg)',
-                boxShadow: '0 6px 16px rgba(0, 0, 0, 0.2)',
+                lineHeight: 1.25,
+                textAlign: 'center',
+                boxShadow: '0 6px 16px rgba(0, 0, 0, 0.16)',
               }}
             >
-              <span style={{ fontSize: 13 }}>🌱</span>
-              <span>{HERO_SLIDES[currentSlide].stickerTop}</span>
-              <span style={{ fontSize: 8.5, opacity: 0.85, marginTop: 2 }}>{HERO_SLIDES[currentSlide].stickerYear}</span>
+              <div>{HERO_SLIDES[currentSlide].stickerTop}</div>
+              <div style={{ fontSize: 10, fontWeight: 600, opacity: 0.8 }}>
+                {HERO_SLIDES[currentSlide].stickerYear}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Carousel Prev/Next Buttons */}
         <button
+          type="button"
           onClick={() => setCurrentSlide((prev) => (prev === 0 ? HERO_SLIDES.length - 1 : prev - 1))}
           style={carouselNavBtnStyle('left')}
-          aria-label="Previous"
+          aria-label="Slide trước"
         >
           <LeftOutlined />
         </button>
         <button
+          type="button"
           onClick={() => setCurrentSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
           style={carouselNavBtnStyle('right')}
-          aria-label="Next"
+          aria-label="Slide tiếp theo"
         >
           <RightOutlined />
         </button>
       </section>
 
-      {/* ==========================================================
-          SHOT 2: HORIZONTAL ANNOUNCEMENT TICKER
-         ========================================================== */}
+      {/* HONEST VALUE BAR (Wraps cleanly on narrow screens) */}
       <section
         style={{
           backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
           borderBottom: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
-          padding: '14px 20px',
-          overflow: 'hidden',
+          padding: '16px 24px',
         }}
       >
         <div
@@ -418,126 +368,101 @@ export const CustomerDashboard: React.FC = () => {
             margin: '0 auto',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 20,
-            whiteSpace: 'nowrap',
-            fontSize: 13,
-            color: isDark ? '#cbd5e1' : '#444444',
+            justifyContent: 'space-around',
+            flexWrap: 'wrap',
+            gap: '12px 24px',
+            fontSize: 13.5,
+            color: isDark ? '#cbd5e1' : '#334155',
             fontWeight: 500,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <CheckCircleOutlined style={{ color: STOREFRONT_COLORS.secondary }} />
-            <span>100% Nông sản hữu cơ chuẩn VietGAP & GlobalGAP</span>
+            <CheckCircleOutlined style={{ color: STOREFRONT_COLORS.primary }} />
+            <span>Hàng thiết yếu đa dạng, giá niêm yết rõ ràng</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <DollarOutlined style={{ color: STOREFRONT_COLORS.primary }} />
-            <span>Miễn phí vận chuyển cho đơn hàng từ 500.000 ₫</span>
+            <SafetyOutlined style={{ color: STOREFRONT_COLORS.primary }} />
+            <span>Quản lý hạn sử dụng theo lô FEFO</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <CreditCardOutlined style={{ color: STOREFRONT_COLORS.secondary }} />
-            <span>Thanh toán linh hoạt: COD, VNPay, Chuyển khoản</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <CustomerServiceOutlined style={{ color: STOREFRONT_COLORS.primary }} />
-            <span>Hỗ trợ tư vấn chuyên sâu 24/7: 1900 6868</span>
+            <CreditCardOutlined style={{ color: STOREFRONT_COLORS.primary }} />
+            <span>Mua trực tuyến & thanh toán linh hoạt</span>
           </div>
         </div>
       </section>
 
-      {/* ==========================================================
-          SHOT 2: TWO PROMO BANNERS SIDE-BY-SIDE
-         ========================================================== */}
-      <section style={{ maxWidth: 1320, margin: '36px auto 0', padding: '0 20px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
+      {/* TWO PROMO BANNERS */}
+      <section style={{ maxWidth: 1320, margin: '36px auto 0', padding: '0 24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
           <PromoBanner
             bgColor={STOREFRONT_COLORS.secondary}
-            tagline="NÔNG SẢN TƯƠI MỖI NGÀY !"
-            titlePrefix="A favorite"
-            serifSuffix="grocery's !"
-            priceText="Chỉ từ 25.000 ₫ / Kg rau củ"
-            buttonText="XEM NGAY"
+            tagline="CHỌN LỌC MỖI NGÀY"
+            titlePrefix="Thực phẩm tươi &"
+            serifSuffix="rau củ sạch"
+            priceText="Cập nhật tồn kho & hạn dùng minh bạch"
+            buttonText="Xem sản phẩm"
             image="https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&q=80"
-            onClick={() => {
-              const el = document.getElementById('trending-products');
-              el?.scrollIntoView({ behavior: 'smooth' });
-            }}
+            onClick={() => navigate('/shop')}
           />
 
           <PromoBanner
             bgColor={STOREFRONT_COLORS.primary}
-            tagline="ĐẶC SẢN HỮU CƠ TỰ NHIÊN !"
-            titlePrefix="It's grocery"
-            serifSuffix="is always !"
-            priceText="Combo hạt sấy bổ dưỡng giảm 20%"
-            buttonText="KHÁM PHÁ"
-            image="https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=500&q=80"
-            onClick={() => {
-              const el = document.getElementById('trending-products');
-              el?.scrollIntoView({ behavior: 'smooth' });
-            }}
+            tagline="TIỆN LỢI GIA ĐÌNH"
+            titlePrefix="Đồ uống, sữa &"
+            serifSuffix="gia vị thiết yếu"
+            priceText="Đặt hàng nhanh, dễ dàng mua lại đơn cũ"
+            buttonText="Khám phá ngay"
+            image="https://images.unsplash.com/photo-1550583724-b2692b85b150?w=500&q=80"
+            onClick={() => navigate('/shop')}
           />
         </div>
       </section>
 
-      {/* ==========================================================
-          SHOT 3: SHOP BY CATEGORY SECTION
-         ========================================================== */}
-      <section style={{ maxWidth: 1320, margin: '60px auto 0', padding: '0 20px' }}>
-        <SectionHeader
-          titlePrefix="Shop by"
-          serifSuffix="category"
-          subtitle="Khám phá danh mục nông sản tuyển chọn tươi ngon mỗi ngày"
-        />
+      {/* REAL CATEGORIES FROM DATABASE */}
+      {visibleCategories.length > 0 && (
+        <section id="categories" style={{ maxWidth: 1320, margin: '56px auto 0', padding: '0 24px' }}>
+          <SectionHeader
+            titlePrefix="Danh mục"
+            serifSuffix="sản phẩm"
+            subtitle="Chọn nhanh nhóm hàng thiết yếu đang kinh doanh tại StockFlow"
+          />
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-            gap: 20,
-          }}
-        >
-          {DISPLAY_CATEGORIES.map((item) => {
-            const matchedDbCat = dbCategories.find((c) => c.name.includes(item.dbName) || item.dbName.includes(c.name));
-            const lineIcon = CategoryLineIcons[item.key] || DefaultLineIcon;
-
-            return (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+              gap: 18,
+            }}
+          >
+            {visibleCategories.map((cat) => (
               <CategoryCard
-                key={item.key}
-                name={item.name}
-                itemCountText={item.count}
-                icon={lineIcon}
-                onClick={() => {
-                  if (matchedDbCat) {
-                    setSearchParams({ category: matchedDbCat.name });
-                  }
-                  const el = document.getElementById('trending-products');
-                  el?.scrollIntoView({ behavior: 'smooth' });
-                }}
+                key={cat.id}
+                name={cat.name}
+                itemCountText={cat.countText}
+                icon={CategoryBoxIcon}
+                onClick={() => navigate(`/shop?category=${cat.id}`)}
               />
-            );
-          })}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
 
-      {/* ==========================================================
-          SHOT 4: TRENDING PRODUCTS SECTION (5 COLUMNS)
-         ========================================================== */}
-      <section id="trending-products" style={{ maxWidth: 1320, margin: '68px auto 0', padding: '0 20px' }}>
+      {/* TRENDING / CATALOG PRODUCTS */}
+      <section id="trending-products" style={{ maxWidth: 1320, margin: '60px auto 0', padding: '0 24px' }}>
+        <div id="all-products" />
         <SectionHeader
           align="left"
-          titlePrefix="Trending"
-          serifSuffix="products"
-          subtitle={selectedCategory ? `Đang lọc theo danh mục: ${selectedCategory}` : 'Những nông sản được yêu thích nhất trong tuần'}
-          actionText="TẤT CẢ SẢN PHẨM"
-          onActionClick={() => {
-            setSearchParams({});
-            const el = document.getElementById('trending-products');
-            el?.scrollIntoView({ behavior: 'smooth' });
-          }}
+          titlePrefix="Sản phẩm"
+          serifSuffix="nổi bật"
+          subtitle={
+            selectedCategoryLabel
+              ? `Đang lọc theo danh mục: ${selectedCategoryLabel}`
+              : 'Các mặt hàng tiêu dùng đang có mặt trên kệ StockFlow'
+          }
+          actionText="Xem tất cả"
+          onActionClick={() => navigate('/shop')}
         />
 
-        {/* Active Filter Tags */}
         {hasActiveFilter && (
           <div
             style={{
@@ -547,15 +472,15 @@ export const CustomerDashboard: React.FC = () => {
               flexWrap: 'wrap',
               marginBottom: 20,
               padding: '10px 16px',
-              backgroundColor: isDark ? '#1e293b' : '#ffffff',
+              backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
               borderRadius: 10,
-              border: `1px solid ${isDark ? '#334155' : '#eee8e0'}`,
+              border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
             }}
           >
-            <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : '#64748b', fontWeight: 600 }}>
+            <span style={{ fontSize: 13, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted, fontWeight: 600 }}>
               Đang lọc:
             </span>
-            {selectedCategory && (
+            {selectedCategoryParam && (
               <Tag
                 closable
                 onClose={() => {
@@ -563,10 +488,10 @@ export const CustomerDashboard: React.FC = () => {
                   next.delete('category');
                   setSearchParams(next);
                 }}
-                color="orange"
-                style={{ borderRadius: 16, padding: '3px 12px', fontSize: 12, fontWeight: 600 }}
+                color="green"
+                style={{ borderRadius: 12, padding: '2px 10px', fontSize: 12, fontWeight: 600 }}
               >
-                Danh mục: {selectedCategory}
+                Danh mục: {selectedCategoryLabel}
               </Tag>
             )}
             {searchQuery && (
@@ -578,8 +503,8 @@ export const CustomerDashboard: React.FC = () => {
                   next.delete('search');
                   setSearchParams(next);
                 }}
-                color="green"
-                style={{ borderRadius: 16, padding: '3px 12px', fontSize: 12, fontWeight: 600 }}
+                color="cyan"
+                style={{ borderRadius: 12, padding: '2px 10px', fontSize: 12, fontWeight: 600 }}
               >
                 Từ khóa: "{searchQuery}"
               </Tag>
@@ -595,42 +520,35 @@ export const CustomerDashboard: React.FC = () => {
           </div>
         )}
 
-        {/* Zero-Result Search Empty State */}
         {isZeroResult ? (
           <div
             style={{
-              backgroundColor: isDark ? '#1e293b' : '#ffffff',
-              borderRadius: 16,
-              padding: '60px 24px',
+              backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
+              borderRadius: 12,
+              padding: '56px 24px',
               textAlign: 'center',
-              border: `1px dashed ${isDark ? '#334155' : '#cbd5e1'}`,
-              margin: '20px 0',
+              border: `1px dashed ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
+              margin: '16px 0',
             }}
           >
-            <div style={{ fontSize: 44, marginBottom: 12 }}>🍃</div>
-            <h3 style={{ fontSize: 19, fontWeight: 800, color: isDark ? '#ffffff' : '#222222', marginBottom: 8 }}>
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark, marginBottom: 8 }}>
               Không tìm thấy sản phẩm phù hợp
             </h3>
-            <p style={{ fontSize: 14, color: isDark ? '#94a3b8' : '#64748b', maxWidth: 480, margin: '0 auto 20px', lineHeight: 1.6 }}>
-              Rất tiếc, hiện tại không có sản phẩm nào khớp với{' '}
-              {selectedCategory && <strong>danh mục "{selectedCategory}"</strong>}
-              {selectedCategory && searchQuery && ' và '}
-              {searchQuery && <strong>từ khóa "{searchQuery}"</strong>}.
+            <p style={{ fontSize: 14, color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted, maxWidth: 460, margin: '0 auto 20px', lineHeight: 1.6 }}>
+              Hiện không có mặt hàng nào khớp với bộ lọc bạn chọn. Hãy thử xóa bộ lọc hoặc xem toàn bộ cửa hàng.
             </p>
             <Button
               type="primary"
               size="large"
-              onClick={() => setSearchParams({})}
+              onClick={() => navigate('/shop')}
               style={{
                 backgroundColor: STOREFRONT_COLORS.primary,
                 borderColor: STOREFRONT_COLORS.primary,
-                borderRadius: 25,
+                borderRadius: 10,
                 fontWeight: 700,
-                height: 42,
-                padding: '0 28px',
               }}
             >
-              Xem toàn bộ nông sản
+              Xem toàn bộ sản phẩm
             </Button>
           </div>
         ) : (
@@ -646,9 +564,8 @@ export const CustomerDashboard: React.FC = () => {
                 key={p.id}
                 product={p}
                 variant="standard"
-                discountPercent={15}
-                isWishlisted={wishlist.includes(p.id)}
-                onToggleWishlist={toggleWishlist}
+                isWishlisted={wishlistIds.has(p.id)}
+                onToggleWishlist={handleToggleWishlist}
                 onAddToCart={(prod, e) => handleAddToCart(prod, 1, e)}
                 onQuickView={(prod) => setQuickViewProduct(prod)}
               />
@@ -657,207 +574,128 @@ export const CustomerDashboard: React.FC = () => {
         )}
       </section>
 
-      {/* ==========================================================
-          SHOT 5: DEAL OF THE DAY (4 CARDS WITH VERTICAL ACTIONS)
-         ========================================================== */}
-      <section style={{ maxWidth: 1320, margin: '68px auto 0', padding: '0 20px' }}>
-        <SectionHeader
-          align="left"
-          titlePrefix="Deal of"
-          serifSuffix="the day"
-          subtitle="Ưu đãi chớp nhoáng với mức giá độc quyền dành riêng cho hôm nay"
-          actionText="TẤT CẢ DEALS"
-          onActionClick={() => {
-            const el = document.getElementById('trending-products');
-            el?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          extraBadge={
-            <div
-              style={{
-                backgroundColor: '#fee2e2',
-                color: STOREFRONT_COLORS.primary,
-                borderRadius: 20,
-                padding: '4px 14px',
-                fontSize: 12,
-                fontWeight: 800,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <ClockCircleOutlined /> KẾT THÚC TRONG: 08 : 42 : 19
-            </div>
-          }
-        />
+      {/* HONEST FEATURED PICKS (No fake discounts, countdowns, or sold counts) */}
+      {featuredProducts.length > 0 && (
+        <section id="featured-products" style={{ maxWidth: 1320, margin: '60px auto 0', padding: '0 24px' }}>
+          <SectionHeader
+            align="left"
+            titlePrefix="Gợi ý"
+            serifSuffix="mua sắm"
+            subtitle="Thêm lựa chọn thiết yếu cho giỏ hàng gia đình hôm nay"
+            actionText="Mở cửa hàng"
+            onActionClick={() => navigate('/shop')}
+          />
 
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gap: 20,
+            }}
+          >
+            {featuredProducts.map((p) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                variant="standard"
+                isWishlisted={wishlistIds.has(p.id)}
+                onToggleWishlist={handleToggleWishlist}
+                onAddToCart={(prod, e) => handleAddToCart(prod, 1, e)}
+                onQuickView={(prod) => setQuickViewProduct(prod)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* REAL COUPON BANNER (CHAO2026) */}
+      <section style={{ maxWidth: 1320, margin: '56px auto 0', padding: '0 24px' }}>
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))',
-            gap: 24,
-          }}
-        >
-          {dealProducts.map((p, idx) => (
-            <ProductCard
-              key={p.id}
-              product={p}
-              variant="deal"
-              discountPercent={20}
-              isWishlisted={wishlist.includes(p.id)}
-              onToggleWishlist={toggleWishlist}
-              onAddToCart={(prod, e) => handleAddToCart(prod, 1, e)}
-              onQuickView={(prod) => setQuickViewProduct(prod)}
-              soldCount={18 + (idx * 3)}
-              totalStock={30}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* ==========================================================
-          SHOT 6: BRAND LOGOS STRIP
-         ========================================================== */}
-      <section
-        style={{
-          maxWidth: 1320,
-          margin: '64px auto 0',
-          padding: '0 20px',
-        }}
-      >
-        <div
-          style={{
-            backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
-            borderRadius: 12,
-            padding: '24px 32px',
-            border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 30,
-            flexWrap: 'wrap',
-          }}
-        >
-          {BRANDS.map((brand) => (
-            <div
-              key={brand}
-              style={{
-                fontSize: 22,
-                fontWeight: 900,
-                letterSpacing: '0.12em',
-                color: isDark ? '#64748b' : '#a8a29e',
-                textTransform: 'uppercase',
-                fontFamily: "'Trebuchet MS', sans-serif",
-                cursor: 'pointer',
-                transition: 'color 0.2s ease',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = STOREFRONT_COLORS.primary;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = isDark ? '#64748b' : '#a8a29e';
-              }}
-            >
-              {brand}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ==========================================================
-          SHOT 6: BLACK FRIDAY DISCOUNT STRIP
-         ========================================================== */}
-      <section style={{ maxWidth: 1320, margin: '40px auto 0', padding: '0 20px' }}>
-        <div
-          style={{
-            backgroundColor: '#1c1917',
+            backgroundColor: '#0f172a',
             color: '#ffffff',
             borderRadius: 14,
-            padding: '28px 36px',
+            padding: '28px 32px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: 20,
-            boxShadow: '0 12px 30px rgba(0, 0, 0, 0.25)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-            {/* Round yellow stamp */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
             <div
               style={{
-                width: 70,
-                height: 70,
-                borderRadius: '50%',
-                backgroundColor: STOREFRONT_COLORS.yellow,
-                color: STOREFRONT_COLORS.textDark,
+                width: 64,
+                height: 64,
+                borderRadius: 14,
+                backgroundColor: STOREFRONT_COLORS.primary,
+                color: '#ffffff',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                textAlign: 'center',
-                fontWeight: 900,
-                fontSize: 10,
-                lineHeight: 1.1,
-                transform: 'rotate(-8deg)',
+                fontWeight: 800,
+                fontSize: 11,
+                lineHeight: 1.15,
+                flexShrink: 0,
               }}
             >
-              <span>BLACK</span>
-              <span style={{ fontSize: 13 }}>50%</span>
-              <span>OFF</span>
+              <span>GIẢM</span>
+              <span style={{ fontSize: 18 }}>10%</span>
             </div>
 
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: STOREFRONT_COLORS.yellow, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                ƯU ĐÃI NÔNG SẢN ĐẶC BIỆT
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#6ee7b7', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                Ưu đãi thành viên mới
               </div>
-              <h3 style={{ fontSize: 22, fontWeight: 800, margin: '4px 0 0 0', color: '#ffffff' }}>
-                Nhập mã <span style={{ color: STOREFRONT_COLORS.yellow }}>VEGIST50</span> để nhận ưu đãi giảm 50%
+              <h3 style={{ fontSize: 'clamp(17px, 2.2vw, 22px)', fontWeight: 700, margin: '4px 0 0 0', color: '#ffffff' }}>
+                Nhập mã <span style={{ color: '#6ee7b7' }}>CHAO2026</span> giảm 10% tối đa 50.000 ₫ (đơn từ 150.000 ₫)
               </h3>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => {
-              navigator.clipboard?.writeText('VEGIST50');
-              message.success('Đã sao chép mã ưu đãi VEGIST50 !');
+              navigator.clipboard?.writeText('CHAO2026');
+              message.success('Đã sao chép mã ưu đãi CHAO2026!');
             }}
             style={{
               backgroundColor: STOREFRONT_COLORS.primary,
               color: '#ffffff',
               border: 'none',
-              borderRadius: 30,
-              padding: '12px 26px',
-              fontSize: 12,
-              fontWeight: 800,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
+              borderRadius: 10,
+              padding: '12px 22px',
+              fontSize: 13,
+              fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              boxShadow: '0 4px 12px rgba(203, 75, 39, 0.35)',
             }}
           >
-            <TagOutlined /> SAO CHÉP MÃ NGAY
+            <TagOutlined /> Sao chép mã ngay
           </button>
         </div>
       </section>
 
-      {/* ==========================================================
-          SHOT 6: POSITIVE FOR STORY (BLOG SECTION - 4 CARDS)
-         ========================================================== */}
-      <section style={{ maxWidth: 1320, margin: '68px auto 0', padding: '0 20px' }}>
+      {/* BLOG SECTION */}
+      <section style={{ maxWidth: 1320, margin: '60px auto 0', padding: '0 24px' }}>
         <SectionHeader
-          titlePrefix="Positive"
-          serifSuffix="for story"
-          subtitle="Góc chia sẻ kiến thức sống xanh, dinh dưỡng hữu cơ và mẹo nấu ăn ngon"
+          titlePrefix="Cẩm nang"
+          serifSuffix="mua sắm"
+          subtitle="Mẹo bảo quản thực phẩm và lên kế hoạch đi chợ gọn gàng mỗi tuần"
+          actionText="Xem thêm"
+          align="left"
+          onActionClick={() => navigate('/blogs')}
         />
 
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: 24,
+            gap: 20,
           }}
         >
           {BLOG_POSTS.map((post) => (
@@ -868,36 +706,32 @@ export const CustomerDashboard: React.FC = () => {
               author={post.author}
               excerpt={post.excerpt}
               image={post.image}
-              onReadMore={() => message.info(`Đang mở bài viết: ${post.title}`)}
+              onReadMore={() => navigate(`/blogs/${post.id}`)}
             />
           ))}
         </div>
       </section>
 
-      {/* ==========================================================
-          MODAL: QUICK VIEW PRODUCT (Interactive Fly-To-Cart)
-         ========================================================== */}
       <QuickViewModal
         open={!!quickViewProduct}
         product={quickViewProduct}
         onClose={() => setQuickViewProduct(null)}
-        isWishlisted={quickViewProduct ? wishlist.includes(quickViewProduct.id) : false}
-        onToggleWishlist={toggleWishlist}
+        isWishlisted={quickViewProduct ? wishlistIds.has(quickViewProduct.id) : false}
+        onToggleWishlist={handleToggleWishlist}
         onAddToCart={(prod, qty, e) => handleAddToCart(prod, qty, e)}
       />
     </div>
   );
 };
 
-// Carousel navigation button helper
 function carouselNavBtnStyle(direction: 'left' | 'right'): React.CSSProperties {
   return {
     position: 'absolute',
-    [direction]: 20,
+    [direction]: 16,
     top: '50%',
     transform: 'translateY(-50%)',
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: '50%',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     border: '1px solid rgba(255, 255, 255, 0.4)',
@@ -909,4 +743,5 @@ function carouselNavBtnStyle(direction: 'left' | 'right'): React.CSSProperties {
     zIndex: 3,
   };
 }
+
 export default CustomerDashboard;

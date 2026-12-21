@@ -1,78 +1,127 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HomeOutlined, ShoppingOutlined, BookOutlined, CustomerServiceOutlined } from '@ant-design/icons';
+import { Button } from 'antd';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useTheme } from '../../context/ThemeContext';
+import { STOREFRONT_COLORS, STOREFRONT_FONTS } from '../../components/storefront/tokens';
 
 export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isDark } = useTheme();
   useDocumentTitle('404 - Không Tìm Thấy Trang');
 
-  return (
-    <div className="min-h-[75vh] flex items-center justify-center py-16 px-4 bg-[#F8FAF4]">
-      <div className="max-w-xl w-full text-center bg-white rounded-3xl p-8 sm:p-12 shadow-sm border border-[#E5EAD7] relative overflow-hidden">
-        {/* Soft Background Accents */}
-        <div className="absolute -top-12 -right-12 w-36 h-36 bg-[#EBF5DF] rounded-full blur-2xl opacity-60 pointer-events-none" />
-        <div className="absolute -bottom-12 -left-12 w-36 h-36 bg-[#FEF3E2] rounded-full blur-2xl opacity-60 pointer-events-none" />
+  const surfaceBg = isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff';
+  const borderCol = isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight;
+  const textMain = isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark;
+  const textMuted = isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted;
 
-        {/* Vegist 404 Visual Motif */}
-        <div className="relative inline-flex items-center justify-center mb-6">
-          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#F0FDF4] border-2 border-[#D1F2D9] flex items-center justify-center text-5xl sm:text-6xl shadow-inner">
-            🥦
-          </div>
-          <span className="absolute -bottom-2 -right-2 px-3 py-1 bg-[#6CA027] text-white text-xs font-bold rounded-full shadow-md">
-            404
-          </span>
+  return (
+    <div
+      style={{
+        minHeight: '75vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '48px 16px',
+        backgroundColor: isDark ? STOREFRONT_COLORS.darkBg : STOREFRONT_COLORS.bgLight,
+        fontFamily: STOREFRONT_FONTS.sans,
+      }}
+    >
+      <div
+        style={{
+          maxWidth: 520,
+          width: '100%',
+          textAlign: 'center',
+          backgroundColor: surfaceBg,
+          borderRadius: 16,
+          padding: '40px 28px',
+          border: `1px solid ${borderCol}`,
+        }}
+      >
+        <div
+          style={{
+            display: 'inline-block',
+            padding: '4px 12px',
+            borderRadius: 999,
+            backgroundColor: isDark ? 'rgba(13, 148, 104, 0.18)' : '#ecfdf5',
+            color: STOREFRONT_COLORS.primary,
+            fontSize: 13,
+            fontWeight: 700,
+            marginBottom: 16,
+          }}
+        >
+          Lỗi 404
         </div>
 
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#1E293B] mb-3">
-          Không Tìm Thấy Trang Yêu Cầu
+        <h1
+          style={{
+            fontSize: 26,
+            fontWeight: 800,
+            color: textMain,
+            margin: '0 0 10px',
+            letterSpacing: '-0.02em',
+          }}
+        >
+          Không tìm thấy trang yêu cầu
         </h1>
-        <p className="text-gray-500 text-sm sm:text-base leading-relaxed mb-8 max-w-md mx-auto">
-          Đường dẫn nông sản bạn đang tìm kiếm có thể đã được thay đổi, thu hoạch hết hoặc tạm thời không khả dụng. Hãy cùng khám phá thêm các loại rau củ hữu cơ tươi ngon khác nhé!
+
+        <p style={{ color: textMuted, fontSize: 14.5, lineHeight: 1.6, margin: '0 0 28px' }}>
+          Đường dẫn bạn truy cập có thể đã thay đổi hoặc không còn tồn tại. Bạn có thể quay về trang chủ hoặc tiếp tục mua sắm tại StockFlow.
         </p>
 
-        {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-8">
-          <button
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
+          <Button
+            type="primary"
+            size="large"
+            icon={<HomeOutlined />}
             onClick={() => navigate('/')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#6CA027] hover:bg-[#5b8821] text-white font-medium rounded-full shadow-md transition-all duration-200 cursor-pointer text-sm"
+            style={{ backgroundColor: STOREFRONT_COLORS.primary, borderColor: STOREFRONT_COLORS.primary, borderRadius: 10 }}
           >
-            <HomeOutlined />
-            <span>Về Trang Chủ</span>
-          </button>
-
-          <button
+            Về trang chủ
+          </Button>
+          <Button
+            size="large"
+            icon={<ShoppingOutlined />}
             onClick={() => navigate('/shop')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-white border border-[#6CA027] text-[#6CA027] hover:bg-[#F0FDF4] font-medium rounded-full shadow-sm transition-all duration-200 cursor-pointer text-sm"
+            style={{ borderRadius: 10 }}
           >
-            <ShoppingOutlined />
-            <span>Ghé Cửa Hàng Nông Sản</span>
-          </button>
+            Xem sản phẩm
+          </Button>
         </div>
 
-        {/* Helpful Links */}
-        <div className="pt-6 border-t border-gray-100 flex flex-wrap items-center justify-center gap-4 text-xs text-gray-500">
+        <div
+          style={{
+            paddingTop: 16,
+            borderTop: `1px solid ${borderCol}`,
+            display: 'flex',
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            gap: 16,
+            fontSize: 13,
+            color: textMuted,
+          }}
+        >
           <button
+            type="button"
             onClick={() => navigate('/blogs')}
-            className="inline-flex items-center gap-1 hover:text-[#6CA027] transition-colors cursor-pointer"
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
-            <BookOutlined />
-            <span>Cẩm nang nông nghiệp</span>
+            <BookOutlined /> Cẩm nang mua sắm
           </button>
-          <span>•</span>
           <button
+            type="button"
             onClick={() => navigate('/about')}
-            className="hover:text-[#6CA027] transition-colors cursor-pointer"
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}
           >
-            Về nông trại Vegist
+            Giới thiệu StockFlow
           </button>
-          <span>•</span>
           <button
+            type="button"
             onClick={() => navigate('/contact')}
-            className="inline-flex items-center gap-1 hover:text-[#6CA027] transition-colors cursor-pointer"
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
-            <CustomerServiceOutlined />
-            <span>Hỗ trợ khách hàng</span>
+            <CustomerServiceOutlined /> Liên hệ hỗ trợ
           </button>
         </div>
       </div>

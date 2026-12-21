@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { Modal, Button, Table } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { getStoreSettings } from '../../features/settings/storeSettings';
 
 export interface DocumentPrintItem {
   id?: number | string;
@@ -260,14 +261,14 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
                 SF
               </div>
               <span style={{ fontSize: 18, fontWeight: 800, color: '#065f46', letterSpacing: '-0.3px' }}>
-                VEGIST - HỆ THỐNG NÔNG SẢN SẠCH STOCKFLOW
+                {getStoreSettings().storeName} - STOCKFLOW
               </span>
             </div>
             <div style={{ fontSize: 11.5, color: '#475569' }}>
-              Trụ sở & Kho Vận: 123 Đường Nông Sản, KCN Tân Bình Mở Rộng, TP. Hồ Chí Minh
+              Địa chỉ: {getStoreSettings().address}
             </div>
             <div style={{ fontSize: 11.5, color: '#475569' }}>
-              Hotline: 1900 6868  |  Email: logistics@vegist-stockflow.vn  |  Website: vegist.vn
+              Hotline: {getStoreSettings().hotline}  |  Email: {getStoreSettings().email}
             </div>
           </div>
 
@@ -417,7 +418,7 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
         </div>
 
         <div style={{ marginTop: 24, textAlign: 'center', fontSize: 10, color: '#94a3b8', fontStyle: 'italic' }}>
-          Chứng từ được kết xuất tự động từ Hệ thống Quản trị Kho Nông sản StockFlow - Ngày in: {dayjs().format('DD/MM/YYYY HH:mm')}
+          Chứng từ được kết xuất tự động từ Hệ thống Quản trị Kho StockFlow - Ngày in: {dayjs().format('DD/MM/YYYY HH:mm')}
         </div>
       </div>
     </Modal>

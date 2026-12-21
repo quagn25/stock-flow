@@ -118,7 +118,7 @@ export const ResetPasswordPage: React.FC = () => {
             <CheckCircleFilled />
           </div>
           <p style={{ color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted, fontSize: 14, margin: '0 0 28px' }}>
-            Bây giờ bạn có thể đăng nhập vào tài khoản Vegist bằng mật khẩu mới.
+            Bây giờ bạn có thể đăng nhập vào tài khoản StockFlow bằng mật khẩu mới.
           </p>
           <Link to="/login" style={{ textDecoration: 'none' }}>
             <Button
@@ -252,7 +252,7 @@ export const ResetPasswordPage: React.FC = () => {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              boxShadow: '0 4px 14px rgba(203, 75, 39, 0.25)',
+              boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
             }}
           >
             LƯU MẬT KHẨU MỚI <ArrowRightOutlined />

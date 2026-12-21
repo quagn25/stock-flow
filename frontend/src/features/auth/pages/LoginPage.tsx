@@ -96,9 +96,9 @@ export const LoginPage: React.FC = () => {
       titlePrefix="Đăng nhập"
       serifSuffix="tài khoản"
       subtitle="Đăng nhập để theo dõi đơn hàng và tận hưởng ưu đãi dành riêng cho bạn."
-      heroQuote="Tươi ngon từ nông trại, vẹn tròn từng bữa cơm."
-      heroSubtitle="Gia nhập cùng hàng ngàn khách hàng tin chọn nông sản và thực phẩm hữu cơ Vegist mỗi ngày."
-      heroImage="https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80"
+      heroQuote="Mua sắm nhanh gọn, quản lý rõ ràng."
+      heroSubtitle="Đăng nhập để mua sắm thực phẩm thiết yếu, theo dõi đơn hàng và sử dụng mã ưu đãi tại StockFlow."
+      heroImage="https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&q=80"
     >
       {redirectReason === 'checkout' && (
         <Alert
@@ -224,7 +224,7 @@ export const LoginPage: React.FC = () => {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
-              boxShadow: '0 4px 14px rgba(203, 75, 39, 0.25)',
+              boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
               transition: 'background-color 0.2s ease',
             }}
           >

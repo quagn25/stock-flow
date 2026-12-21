@@ -174,7 +174,7 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
         <div style={{ fontSize: '9.5px', borderTop: '1px solid #000000', paddingTop: '4px' }}>
           <div style={{ fontWeight: 800 }}>CHỈ DẪN GIAO HÀNG:</div>
           <div>• Cho xem hàng, không cho thử hàng.</div>
-          <div>• Hàng rau củ tươi sạch organic, xin nhẹ tay & giao sớm.</div>
+          <div>• Hàng thực phẩm thiết yếu, xin nhẹ tay &amp; giao đúng hẹn.</div>
           {order.shippingNotes && (
             <div style={{ fontWeight: 700, color: '#dc2626' }}>• Ghi chú: {order.shippingNotes}</div>
           )}
@@ -182,7 +182,7 @@ export const ShippingLabelPrintModal: React.FC<ShippingLabelPrintModalProps> = (
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', textAlign: 'center' }}>
             <div style={{ width: '45%' }}>
               <div style={{ fontWeight: 700 }}>Chữ ký người gửi</div>
-              <div style={{ height: '24px', fontSize: '9px', fontStyle: 'italic', marginTop: '12px' }}>Vegist Mart</div>
+              <div style={{ height: '24px', fontSize: '9px', fontStyle: 'italic', marginTop: '12px' }}>{storeSettings.storeName}</div>
             </div>
             <div style={{ width: '45%' }}>
               <div style={{ fontWeight: 700 }}>Chữ ký người nhận</div>

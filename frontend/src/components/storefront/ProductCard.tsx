@@ -24,19 +24,21 @@ export interface ProductCardProps {
   onQuickView?: (product: ProductDto) => void;
   soldCount?: number;
   totalStock?: number;
+  rating?: number;
   style?: React.CSSProperties;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   variant = 'standard',
-  discountPercent = 15,
+  discountPercent = 0,
   isWishlisted: isWishlistedProp,
   onToggleWishlist,
   onAddToCart,
   onQuickView,
-  soldCount = 18,
-  totalStock = 30,
+  soldCount,
+  totalStock,
+  rating,
   style,
 }) => {
   const { isDark } = useTheme();
@@ -66,7 +68,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     return new Intl.NumberFormat('vi-VN').format(val) + ' ₫';
   };
 
-  const originalPrice = product.sellingPrice * (1 + discountPercent / 100);
+  const hasDiscount = discountPercent > 0;
+  const originalPrice = hasDiscount ? product.sellingPrice * (1 + discountPercent / 100) : 0;
   const isDeal = variant === 'deal';
 
   return (
@@ -76,37 +79,36 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       style={{
         backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
         border: `1px solid ${isHovered ? STOREFRONT_COLORS.primary : isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
-        borderRadius: 12,
-        padding: isDeal ? '20px 18px 22px' : '16px 14px 20px',
+        borderRadius: 8,
+        padding: isDeal ? '16px 14px 18px' : '12px 12px 16px',
         display: 'flex',
         flexDirection: 'column',
         position: 'relative',
-        transition: 'all 0.25s ease',
-        transform: isHovered ? 'translateY(-4px)' : 'translateY(0)',
-        boxShadow: isHovered
-          ? '0 12px 28px rgba(0, 0, 0, 0.08)'
-          : '0 2px 6px rgba(0, 0, 0, 0.02)',
+        transition: 'border-color 0.2s ease, transform 0.2s ease',
+        transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
         ...style,
       }}
     >
-      {/* Discount Badge */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 12,
-          right: isDeal ? 'auto' : 12,
-          left: isDeal ? 12 : 'auto',
-          backgroundColor: STOREFRONT_COLORS.secondary,
-          color: '#ffffff',
-          fontSize: 11,
-          fontWeight: 800,
-          padding: '3px 8px',
-          borderRadius: 4,
-          zIndex: 2,
-        }}
-      >
-        -{discountPercent}%
-      </div>
+      {/* Discount Badge (only when a real discount is provided) */}
+      {hasDiscount && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 12,
+            right: isDeal ? 'auto' : 12,
+            left: isDeal ? 12 : 'auto',
+            backgroundColor: STOREFRONT_COLORS.primary,
+            color: '#ffffff',
+            fontSize: 11,
+            fontWeight: 700,
+            padding: '2px 7px',
+            borderRadius: 4,
+            zIndex: 2,
+          }}
+        >
+          -{discountPercent}%
+        </div>
+      )}
 
       {/* Product Image Area */}
       <div
@@ -142,13 +144,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80'
             }
             alt={product.name}
+            loading="lazy"
             style={{
               width: '100%',
               height: '100%',
-              objectFit: 'contain',
-              padding: 8,
+              objectFit: 'cover',
               transition: 'transform 0.3s ease',
-              transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+              transform: isHovered ? 'scale(1.04)' : 'scale(1)',
             }}
           />
         </Link>
@@ -170,9 +172,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             <button
+              type="button"
               onClick={handleToggleWishlist}
               style={actionBtnStyle(isWishlisted)}
-              title="Add to wishlist"
+              title="Yêu thích"
+              aria-label="Yêu thích"
             >
               {isWishlisted ? (
                 <HeartFilled style={{ color: '#ef4444' }} />
@@ -181,22 +185,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               )}
             </button>
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onQuickView?.(product);
               }}
               style={actionBtnStyle(false)}
-              title="Quick view"
+              title="Xem nhanh"
+              aria-label="Xem nhanh"
             >
               <EyeOutlined />
             </button>
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onAddToCart?.(product, e);
               }}
               style={actionBtnStyle(false, true)}
-              title="Add to cart"
+              title="Thêm vào giỏ"
+              aria-label="Thêm vào giỏ"
             >
               <ShoppingOutlined />
             </button>
@@ -219,9 +227,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             <button
+              type="button"
               onClick={handleToggleWishlist}
               style={actionBtnStyle(isWishlisted)}
-              title="Wishlist"
+              title="Yêu thích"
+              aria-label="Yêu thích"
             >
               {isWishlisted ? (
                 <HeartFilled style={{ color: '#ef4444' }} />
@@ -230,22 +240,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               )}
             </button>
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onAddToCart?.(product, e);
               }}
               style={actionBtnStyle(false, true)}
-              title="Add to cart"
+              title="Thêm vào giỏ"
+              aria-label="Thêm vào giỏ"
             >
               <ShoppingOutlined />
             </button>
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onQuickView?.(product);
               }}
               style={actionBtnStyle(false)}
-              title="Quick view"
+              title="Xem nhanh"
+              aria-label="Xem nhanh"
             >
               <EyeOutlined />
             </button>
@@ -263,7 +277,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             marginBottom: 4,
           }}
         >
-          {product.categoryName || 'Organic Farm'}
+          {product.categoryName || 'Thực phẩm & Tiện lợi'}
         </div>
 
         <h4
@@ -296,10 +310,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </Link>
         </h4>
 
-        {/* Rating */}
-        <div style={{ marginBottom: 8, display: 'flex', justifyContent: isDeal ? 'flex-start' : 'center' }}>
-          <StarRating count={5} size={12} />
-        </div>
+        {/* Rating (only when a real rating is provided) */}
+        {rating !== undefined && rating > 0 && (
+          <div style={{ marginBottom: 8, display: 'flex', justifyContent: isDeal ? 'flex-start' : 'center' }}>
+            <StarRating count={Math.round(rating)} size={12} />
+          </div>
+        )}
 
         {/* Pricing */}
         <div
@@ -314,25 +330,29 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <span
             style={{
               fontSize: 15,
-              fontWeight: 800,
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
               color: isDeal ? STOREFRONT_COLORS.primary : isDark ? '#f1f5f9' : STOREFRONT_COLORS.textDark,
             }}
           >
             {formatMoney(product.sellingPrice)}
           </span>
-          <span
-            style={{
-              fontSize: 12,
-              color: STOREFRONT_COLORS.textMuted,
-              textDecoration: 'line-through',
-            }}
-          >
-            {formatMoney(originalPrice)}
-          </span>
+          {hasDiscount && (
+            <span
+              style={{
+                fontSize: 12,
+                fontVariantNumeric: 'tabular-nums',
+                color: STOREFRONT_COLORS.textMuted,
+                textDecoration: 'line-through',
+              }}
+            >
+              {formatMoney(originalPrice)}
+            </span>
+          )}
         </div>
 
-        {/* Deal Progress Bar (for deal variant) */}
-        {isDeal && (
+        {/* Deal Progress Bar (only when real stock counts are provided) */}
+        {isDeal && soldCount !== undefined && totalStock !== undefined && totalStock > 0 && (
           <div style={{ marginTop: 8 }}>
             <div
               style={{

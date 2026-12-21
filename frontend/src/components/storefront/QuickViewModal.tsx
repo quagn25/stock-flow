@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal, InputNumber } from 'antd';
 import { ShoppingCartOutlined, HeartOutlined, HeartFilled } from '@ant-design/icons';
 import type { ProductDto } from '../../features/products/types';
-import { StarRating } from './StarRating';
+import { useTheme } from '../../context/ThemeContext';
 import { STOREFRONT_COLORS } from './tokens';
 
 export interface QuickViewModalProps {
@@ -22,9 +22,15 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
   isWishlisted = false,
   onToggleWishlist,
 }) => {
+  const { isDark } = useTheme();
   const [quantity, setQuantity] = useState<number>(1);
 
   if (!product) return null;
+
+  const textMain = isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark;
+  const textMuted = isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted;
+  const imageBg = isDark ? '#0f172a' : STOREFRONT_COLORS.bgLight;
+  const borderCol = isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight;
 
   const formatMoney = (val: number) => {
     return new Intl.NumberFormat('vi-VN').format(val) + ' ₫';
@@ -42,7 +48,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
       footer={null}
       width={680}
       centered
-      destroyOnClose
+      destroyOnHidden
     >
       <div
         style={{
@@ -55,21 +61,22 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
         {/* Left: Product Image */}
         <div
           style={{
-            backgroundColor: STOREFRONT_COLORS.bgLight,
-            borderRadius: 8,
+            backgroundColor: imageBg,
+            borderRadius: 10,
             padding: 16,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            border: `1px solid ${STOREFRONT_COLORS.borderLight}`,
+            border: `1px solid ${borderCol}`,
           }}
         >
           <img
             src={
               product.imageUrl ||
-              'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80'
+              'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80'
             }
             alt={product.name}
+            loading="lazy"
             style={{
               maxHeight: 240,
               maxWidth: '100%',
@@ -82,35 +89,34 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div
             style={{
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: 700,
               color: STOREFRONT_COLORS.secondary,
               textTransform: 'uppercase',
+              letterSpacing: '0.04em',
               marginBottom: 4,
             }}
           >
-            {product.categoryName || 'Organic Food'}
+            {product.categoryName || 'Hàng thiết yếu'}
           </div>
 
           <h2
             style={{
-              fontSize: 18,
+              fontSize: 19,
               fontWeight: 800,
-              color: STOREFRONT_COLORS.textDark,
-              marginBottom: 8,
+              color: textMain,
+              margin: '0 0 10px 0',
+              lineHeight: 1.3,
             }}
           >
             {product.name}
           </h2>
 
-          <div style={{ marginBottom: 10 }}>
-            <StarRating count={5} size={13} showText />
-          </div>
-
           <div
             style={{
-              fontSize: 20,
+              fontSize: 22,
               fontWeight: 800,
+              fontVariantNumeric: 'tabular-nums',
               color: STOREFRONT_COLORS.primary,
               marginBottom: 12,
             }}
@@ -120,27 +126,28 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
 
           <p
             style={{
-              fontSize: 12.5,
-              color: STOREFRONT_COLORS.textMuted,
+              fontSize: 13,
+              color: textMuted,
               lineHeight: 1.6,
               marginBottom: 14,
             }}
           >
-            {product.description ||
-              'Sản phẩm nông sản và thực phẩm tươi sạch đạt tiêu chuẩn Organic, thu hoạch trực tiếp từ trang trại.'}
+            {product.description?.trim()
+              ? product.description
+              : 'Chưa có mô tả chi tiết cho sản phẩm này.'}
           </p>
 
           <div
             style={{
-              fontSize: 12,
-              color: STOREFRONT_COLORS.textMuted,
+              fontSize: 12.5,
+              color: textMuted,
               lineHeight: 1.8,
               marginBottom: 18,
             }}
           >
-            Mã SKU: <strong style={{ color: STOREFRONT_COLORS.textDark }}>{product.sku}</strong>
+            Mã SKU: <strong style={{ color: textMain }}>{product.sku}</strong>
             <br />
-            Đơn vị tính: <strong style={{ color: STOREFRONT_COLORS.textDark }}>{product.unit || 'Kg'}</strong>
+            Đơn vị tính: <strong style={{ color: textMain }}>{product.unit || 'Cái'}</strong>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 'auto' }}>
@@ -149,9 +156,11 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
               max={99}
               value={quantity}
               onChange={(val) => setQuantity(val || 1)}
-              style={{ width: 75, borderRadius: 20 }}
+              style={{ width: 75 }}
+              aria-label="Số lượng"
             />
             <button
+              type="button"
               onClick={(e) => {
                 onAddToCart(product, quantity, e);
                 handleClose();
@@ -161,7 +170,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                 backgroundColor: STOREFRONT_COLORS.primary,
                 color: '#ffffff',
                 border: 'none',
-                borderRadius: 20,
+                borderRadius: 8,
                 padding: '9px 18px',
                 fontSize: 13,
                 fontWeight: 700,
@@ -170,7 +179,6 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 6,
-                textTransform: 'uppercase',
                 transition: 'background-color 0.2s ease',
               }}
               onMouseEnter={(e) => {
@@ -180,25 +188,27 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                 e.currentTarget.style.backgroundColor = STOREFRONT_COLORS.primary;
               }}
             >
-              <ShoppingCartOutlined /> Thêm Vào Giỏ
+              <ShoppingCartOutlined /> Thêm vào giỏ
             </button>
 
             {onToggleWishlist && (
               <button
+                type="button"
                 onClick={() => onToggleWishlist(product.id)}
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: '50%',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: isWishlisted ? '#fee2e2' : '#ffffff',
-                  color: isWishlisted ? STOREFRONT_COLORS.primary : STOREFRONT_COLORS.textDark,
+                  borderRadius: 8,
+                  border: `1px solid ${borderCol}`,
+                  backgroundColor: isWishlisted ? (isDark ? 'rgba(239,68,68,0.18)' : '#fef2f2') : 'transparent',
+                  color: isWishlisted ? '#ef4444' : textMain,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
                   fontSize: 15,
                 }}
+                aria-label={isWishlisted ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
                 title="Yêu thích"
               >
                 {isWishlisted ? <HeartFilled /> : <HeartOutlined />}
