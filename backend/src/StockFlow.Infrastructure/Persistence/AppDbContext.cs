@@ -23,6 +23,7 @@ namespace StockFlow.Infrastructure.Persistence
         public DbSet<Customer> Customers => Set<Customer>();
         public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
         public DbSet<Inventory> Inventories => Set<Inventory>();
+        public DbSet<InventoryBatch> InventoryBatches => Set<InventoryBatch>();
         public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<OrderItem> OrderItems => Set<OrderItem>();

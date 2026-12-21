@@ -99,6 +99,15 @@ namespace StockFlow.Domain.Entities
             UpdatedAt = DateTime.UtcNow;
         }
 
+        public void UpdateCostPrice(decimal newCostPrice)
+        {
+            if (newCostPrice < 0)
+                throw new ArgumentException("Cost price cannot be negative.", nameof(newCostPrice));
+
+            CostPrice = newCostPrice;
+            UpdatedAt = DateTime.UtcNow;
+        }
+
         public void Activate() { IsActive = true; UpdatedAt = DateTime.UtcNow; }
         public void Deactivate() { IsActive = false; UpdatedAt = DateTime.UtcNow; }
     }

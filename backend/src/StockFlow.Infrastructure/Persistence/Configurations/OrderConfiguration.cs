@@ -29,6 +29,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.DiscountAmount).HasPrecision(18, 2).IsRequired();
         builder.Property(o => o.TotalAmount).HasPrecision(18, 2).IsRequired();
         builder.Property(o => o.CouponCode).HasMaxLength(50);
+        builder.Property(o => o.IdempotencyKey).HasMaxLength(64);
 
         // Snapshot thông tin địa chỉ
         builder.Property(o => o.RecipientName).IsRequired().HasMaxLength(100);
@@ -42,6 +43,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         // Indexes
         builder.HasIndex(o => o.OrderCode).IsUnique();
+        builder.HasIndex(o => o.IdempotencyKey).IsUnique();
         builder.HasIndex(o => o.CustomerId);
         builder.HasIndex(o => o.Status);
         builder.HasIndex(o => o.TrackingCode);

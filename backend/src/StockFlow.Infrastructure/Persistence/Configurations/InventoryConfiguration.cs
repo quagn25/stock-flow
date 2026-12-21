@@ -13,7 +13,10 @@ public class InventoryConfiguration : IEntityTypeConfiguration<Inventory>
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.Quantity).IsRequired();
+        builder.Property(i => i.ReservedQuantity).HasDefaultValue(0).IsRequired();
         builder.Property(i => i.MinimumStock).HasDefaultValue(5);
+        builder.Property(i => i.MaximumStock).HasDefaultValue(0).IsRequired();
+        builder.Ignore(i => i.AvailableQuantity);
 
         // Unique Index: Mỗi sản phẩm chỉ có 1 bản ghi tồn kho tương ứng
         builder.HasIndex(i => i.ProductId).IsUnique();
