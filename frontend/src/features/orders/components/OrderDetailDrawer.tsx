@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Drawer, Descriptions, Divider, Spin, Button, Tag } from 'antd';
+import { Drawer, Descriptions, Divider, Spin, Button, Tag, Grid } from 'antd';
 import { PrinterOutlined, CarOutlined, EditOutlined } from '@ant-design/icons';
 import WarehouseDocumentPrintModal from '../../../components/common/WarehouseDocumentPrintModal';
 import { useGetAdminOrderByIdQuery } from '../orderApi';
@@ -17,6 +17,8 @@ interface Props {
 }
 
 const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.md === false;
   const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
   const [showLabelModal, setShowLabelModal] = useState<boolean>(false);
   const [showShippingUpdateModal, setShowShippingUpdateModal] = useState<boolean>(false);
@@ -28,7 +30,7 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
   return (
     <Drawer
       title={`Chi tiết đơn hàng: ${order?.orderCode || ''}`}
-      width={740}
+      width={isMobile ? '100%' : 740}
       open={!!orderId}
       onClose={onClose}
     >
@@ -89,7 +91,7 @@ const OrderDetailDrawer: React.FC<Props> = ({ orderId, onClose }) => {
               </div>
             }
             bordered
-            column={2}
+            column={isMobile ? 1 : 2}
             size="small"
           >
             <Descriptions.Item label="Đơn vị vận chuyển">

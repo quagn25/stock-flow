@@ -45,6 +45,7 @@ const OrderItemsTable: React.FC<Props> = ({ items }) => {
       rowKey="id"
       pagination={false}
       size="small"
+      scroll={{ x: 'max-content' }}
     />
   );
 };

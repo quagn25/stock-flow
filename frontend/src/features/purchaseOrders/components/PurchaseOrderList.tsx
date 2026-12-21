@@ -209,6 +209,7 @@ const PurchaseOrderList: React.FC<PurchaseOrderListProps> = ({ onEdit, canEdit =
         rowKey="id"
         loading={isLoading || isFetching}
         pagination={{ pageSize: 10 }}
+        scroll={{ x: 'max-content' }}
       />
 
       {selectedPOForPrint && (

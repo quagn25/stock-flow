@@ -56,7 +56,7 @@ export const AdminProfilePage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '4px 0 24px 0' }}>
+    <div>
       {/* Page Title */}
       <div style={{ marginBottom: 20 }}>
         <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>

@@ -4,6 +4,7 @@ import { QrcodeOutlined, CheckCircleOutlined, CloseOutlined } from '@ant-design/
 import { useGetStoreSettingsQuery } from '../../settings/storeSettingsApi';
 import { getStoreSettings } from '../../settings/storeSettings';
 import { buildVietQrImageUrl } from '../../settings/vietqrBanks';
+import { useTheme } from '../../../context/ThemeContext';
 
 const { Text } = Typography;
 
@@ -24,6 +25,7 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
   onCancel,
   loading,
 }) => {
+  const { isDark } = useTheme();
   const { data: remoteSettings } = useGetStoreSettingsQuery(undefined, { skip: !visible });
   const settings = remoteSettings || getStoreSettings();
   const bankCode = settings.bankCode;
@@ -110,7 +112,15 @@ export const VietQrModal: React.FC<VietQrModalProps> = ({
         </div>
       )}
 
-      <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: 8, textAlign: 'left' }}>
+      <div
+        style={{
+          background: isDark ? '#1e293b' : '#f8fafc',
+          border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
+          padding: '12px 16px',
+          borderRadius: 8,
+          textAlign: 'left',
+        }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
           <Text type="secondary">Số tiền thanh toán:</Text>
           <Text strong style={{ fontSize: 18, color: '#10b981' }}>

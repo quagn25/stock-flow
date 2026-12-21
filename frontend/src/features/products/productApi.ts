@@ -63,7 +63,7 @@ export const productApi = api.injectEndpoints({
         method: 'POST',
         body: formData,
       }),
-      invalidatesTags: ['Product', 'Inventory'],
+      invalidatesTags: ['Product', 'Inventory', 'Category', 'InventoryTransaction'],
     }),
   }),
 });
@@ -87,7 +87,7 @@ export const downloadProductsExcel = async (token?: string | null) => {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Vegist_SanPham_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.download = `StockFlow_SanPham_${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -104,7 +104,7 @@ export const downloadProductImportTemplate = async (token?: string | null) => {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'Mau_Nhap_SanPham_Vegist.xlsx';
+  a.download = 'Mau_Nhap_SanPham_StockFlow.xlsx';
   document.body.appendChild(a);
   a.click();
   a.remove();

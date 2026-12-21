@@ -214,7 +214,7 @@ export const ReviewManagementPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <Card
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -257,6 +257,7 @@ export const ReviewManagementPage: React.FC = () => {
           dataSource={data?.items || []}
           rowKey="id"
           loading={isLoading}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize,

@@ -233,7 +233,7 @@ export const CouponManagementPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: '4px' }}>
+    <div>
       {/* Header */}
       <div
         style={{
@@ -279,7 +279,7 @@ export const CouponManagementPage: React.FC = () => {
               setSearch(e.target.value);
               setPage(1);
             }}
-            style={{ width: 260 }}
+            style={{ width: '100%', maxWidth: 260 }}
             allowClear
           />
 
@@ -322,6 +322,7 @@ export const CouponManagementPage: React.FC = () => {
           columns={columns}
           dataSource={data?.items || []}
           loading={isLoading}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize,

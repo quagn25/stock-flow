@@ -102,6 +102,7 @@ const OrderTable: React.FC<Props> = ({ orders, loading, pagination, onChange, on
       loading={loading}
       pagination={pagination}
       onChange={onChange}
+      scroll={{ x: 'max-content' }}
     />
   );
 };

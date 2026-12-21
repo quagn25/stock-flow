@@ -32,7 +32,7 @@ export const PurchaseOrderManagementPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <Card 
         title={<Title level={4} style={{ margin: 0 }}>Quản lý Nhập hàng (Purchase Orders)</Title>}
         extra={

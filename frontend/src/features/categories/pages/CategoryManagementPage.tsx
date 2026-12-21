@@ -32,7 +32,7 @@ export const CategoryManagementPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <Card 
         title={<Title level={4} style={{ margin: 0 }}>Quản lý Danh mục (Categories)</Title>}
         extra={

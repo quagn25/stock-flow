@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Layout, Menu, Button, Avatar, Dropdown, Space, Tag, Tooltip } from 'antd';
+import { Layout, Menu, Button, Avatar, Dropdown, Space, Tag, Tooltip, Drawer, Grid } from 'antd';
 import type { MenuProps } from 'antd';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -39,17 +39,22 @@ type MenuItem = Required<MenuProps>['items'][number];
 
 const AdminLayout: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const { isDark, toggleTheme } = useTheme();
+  const screens = Grid.useBreakpoint();
+  const isMobile = screens.lg === false;
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const { user, refreshToken } = useAppSelector((state) => state.auth);
   const [logoutApi] = useLogoutMutation();
+  const isPosRoute = location.pathname.startsWith('/admin/pos');
+  const effectiveCollapsed = isMobile ? false : collapsed;
 
   const { data: sidebarMetrics } = useGetMetricsQuery('month');
-  const invVal = sidebarMetrics?.currentInventoryValue ?? 0;
-  const safeRatio = sidebarMetrics?.safeStockRatio ?? 85;
+  const invVal = sidebarMetrics?.currentInventoryValue;
+  const safeRatio = sidebarMetrics?.safeStockRatio;
 
   const handleLogout = () => {
     setLogoutConfirmOpen(true);
@@ -92,7 +97,7 @@ const AdminLayout: React.FC = () => {
   const menuItems: MenuItem[] = [
     {
       type: 'group',
-      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>TỔNG QUAN</span> : null,
+      label: !effectiveCollapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>TỔNG QUAN</span> : null,
       children: [
         {
           key: 'dashboard',
@@ -103,7 +108,7 @@ const AdminLayout: React.FC = () => {
     },
     {
       type: 'group',
-      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>COMMERCE</span> : null,
+      label: !effectiveCollapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>BÁN HÀNG</span> : null,
       children: [
         {
           key: 'pos',
@@ -111,7 +116,7 @@ const AdminLayout: React.FC = () => {
           label: (
             <Link to="/admin/pos" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span>Bán hàng POS</span>
-              {!collapsed && (
+              {!effectiveCollapsed && (
                 <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '18px', padding: '0 6px', borderRadius: 4 }}>
                   Quầy
                 </Tag>
@@ -143,7 +148,7 @@ const AdminLayout: React.FC = () => {
     },
     {
       type: 'group',
-      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>CATALOG & KHO</span> : null,
+      label: !effectiveCollapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>SẢN PHẨM &amp; KHO</span> : null,
       children: [
         {
           key: 'products',
@@ -179,7 +184,7 @@ const AdminLayout: React.FC = () => {
     },
     {
       type: 'group',
-      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>PHÂN TÍCH & BÁO CÁO</span> : null,
+      label: !effectiveCollapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>PHÂN TÍCH & BÁO CÁO</span> : null,
       children: [
         {
           key: 'reports-xnt',
@@ -187,7 +192,7 @@ const AdminLayout: React.FC = () => {
           label: (
             <Link to="/admin/reports/xnt" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span>Báo cáo XNT</span>
-              {!collapsed && (
+              {!effectiveCollapsed && (
                 <span
                   style={{
                     fontSize: 9.5,
@@ -213,7 +218,7 @@ const AdminLayout: React.FC = () => {
     },
     {
       type: 'group',
-      label: !collapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>HỆ THỐNG</span> : null,
+      label: !effectiveCollapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>HỆ THỐNG</span> : null,
       children: [
         {
           key: 'settings',
@@ -244,8 +249,8 @@ const AdminLayout: React.FC = () => {
       disabled: true,
       label: (
         <div style={{ padding: '4px 0', cursor: 'default' }}>
-          <div style={{ fontWeight: 600, color: '#1e293b' }}>{user?.fullName || 'Administrator'}</div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>{user?.email || 'admin@stockflow.vn'}</div>
+          <div style={{ fontWeight: 600, color: isDark ? '#f8fafc' : '#1e293b' }}>{user?.fullName || 'Administrator'}</div>
+          <div style={{ fontSize: 12, color: isDark ? '#94a3b8' : '#64748b' }}>{user?.email || 'admin@stockflow.vn'}</div>
         </div>
       ),
     },
@@ -275,233 +280,270 @@ const AdminLayout: React.FC = () => {
     },
   ];
 
-  return (
-    <Layout style={{ minHeight: '100vh', background: '#f8fafc' }}>
-      {/* Sider Navigation */}
-      <Sider
-        collapsible
-        collapsed={collapsed}
-        onCollapse={(value) => setCollapsed(value)}
-        trigger={null}
-        width={260}
-        collapsedWidth={80}
-        theme="dark"
+  const sidebarContent = (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', backgroundColor: '#090d16' }}>
+      {/* Brand Header */}
+      <div
         style={{
-          overflow: 'auto',
-          height: '100vh',
-          position: 'fixed',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          zIndex: 100,
-          backgroundColor: '#090d16',
-          borderRight: '1px solid #1e293b',
+          height: 64,
+          padding: effectiveCollapsed ? '0' : '0 20px',
           display: 'flex',
-          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: effectiveCollapsed ? 'center' : 'flex-start',
+          gap: 12,
+          borderBottom: '1px solid #1e293b',
+          transition: 'all 0.3s',
+          flexShrink: 0,
         }}
       >
-        {/* Brand Header */}
         <div
           style={{
-            height: 64,
-            padding: collapsed ? '0' : '0 20px',
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            gap: 12,
-            borderBottom: '1px solid #1e293b',
-            transition: 'all 0.3s',
+            justifyContent: 'center',
+            boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)',
+            flexShrink: 0,
           }}
         >
-          {/* Logo Badge */}
-          <div
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2 12L12 17L22 12M2 7L12 12L22 7M12 2L2 7L12 12L22 7Z" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </div>
+
+        {!effectiveCollapsed && (
+          <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 17, fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.4px' }}>
+                StockFlow
+              </span>
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  color: '#34d399',
+                  padding: '1px 6px',
+                  borderRadius: 4,
+                  letterSpacing: '0.05em',
+                }}
+              >
+                PRO
+              </span>
+            </div>
+            <span style={{ fontSize: 10, fontWeight: 600, color: '#64748b', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+              Admin Console
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Navigation Menu */}
+      <div style={{ flex: 1, padding: '12px 8px', overflowY: 'auto' }}>
+        <Menu
+          theme="dark"
+          mode="inline"
+          selectedKeys={[selectedKey]}
+          items={menuItems}
+          onClick={() => isMobile && setMobileMenuOpen(false)}
+          style={{
+            backgroundColor: 'transparent',
+            borderRight: 'none',
+            fontSize: 13.5,
+            fontWeight: 500,
+          }}
+        />
+      </div>
+
+      {/* Live Inventory Mini Card */}
+      {!effectiveCollapsed && (
+        <div
+          style={{
+            margin: '8px 12px 12px 12px',
+            padding: '12px 14px',
+            borderRadius: 12,
+            background: 'linear-gradient(135deg, #13315c 0%, #0b2545 100%)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            color: '#ffffff',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: '#93b4de', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Giá trị tồn kho hiện tại
+          </div>
+          <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
+            {invVal === undefined
+              ? '—'
+              : invVal >= 1_000_000
+              ? (invVal / 1_000_000).toFixed(1) + ' Tr ₫'
+              : invVal.toLocaleString('vi-VN') + ' ₫'}
+          </div>
+
+          <div style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', margin: '8px 0 6px 0', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: safeRatio === undefined ? '0%' : Math.min(100, Math.max(5, safeRatio)) + '%',
+                height: '100%',
+                background: 'linear-gradient(90deg, #38bdf8, #34d399)',
+              }}
+            />
+          </div>
+          <div style={{ fontSize: 10.5, color: '#bfdbfe', display: 'flex', justifyContent: 'space-between' }}>
+            <span>Tồn an toàn</span>
+            <strong>{safeRatio === undefined ? '—' : `${Math.round(safeRatio)}%`}</strong>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 10 }}>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate('/admin/purchase-orders');
+              }}
+              style={{
+                padding: '5px 8px',
+                borderRadius: 6,
+                border: 'none',
+                backgroundColor: '#059669',
+                color: '#ffffff',
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: 'pointer',
+                textAlign: 'center',
+              }}
+            >
+              + Nhập PO
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate('/admin/orders');
+              }}
+              style={{
+                padding: '5px 8px',
+                borderRadius: 6,
+                border: '1px solid rgba(255,255,255,0.2)',
+                backgroundColor: 'rgba(255,255,255,0.08)',
+                color: '#ffffff',
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: 'pointer',
+                textAlign: 'center',
+              }}
+            >
+              − Xuất bán
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sidebar Footer User Profile */}
+      <div
+        style={{
+          padding: effectiveCollapsed ? '16px 8px' : '16px 14px',
+          borderTop: '1px solid #1e293b',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: effectiveCollapsed ? 'center' : 'space-between',
+          gap: 10,
+          backgroundColor: 'rgba(15, 23, 42, 0.5)',
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <Avatar
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)',
+              background: 'linear-gradient(135deg, #10b981 0%, #3b82f6 100%)',
+              color: '#ffffff',
+              fontWeight: 700,
+              fontSize: 13,
               flexShrink: 0,
             }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M2 12L12 17L22 12M2 7L12 12L22 7M12 2L2 7L12 12L22 7Z" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </div>
-
-          {!collapsed && (
-            <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 17, fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.4px' }}>
-                  StockFlow
-                </span>
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                    color: '#34d399',
-                    padding: '1px 6px',
-                    borderRadius: 4,
-                    letterSpacing: '0.05em',
-                  }}
-                >
-                  PRO
-                </span>
+            {userInitials}
+          </Avatar>
+          {!effectiveCollapsed && (
+            <div style={{ overflow: 'hidden', lineHeight: 1.2 }}>
+              <div style={{ color: '#f8fafc', fontSize: 13, fontWeight: 600, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                {user?.fullName || 'Quản trị viên'}
               </div>
-              <span style={{ fontSize: 10, fontWeight: 600, color: '#64748b', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-                Admin Console
-              </span>
+              <Tag color="success" style={{ margin: '4px 0 0 0', fontSize: 10, padding: '0 6px', borderRadius: 4, lineHeight: '16px' }}>
+                Admin
+              </Tag>
             </div>
           )}
         </div>
 
-        {/* Navigation Menu */}
-        <div style={{ flex: 1, padding: '12px 8px', overflowY: 'auto' }}>
-          <Menu
-            theme="dark"
-            mode="inline"
-            selectedKeys={[selectedKey]}
-            items={menuItems}
-            style={{
-              backgroundColor: 'transparent',
-              borderRight: 'none',
-              fontSize: 13.5,
-              fontWeight: 500,
-            }}
-          />
-        </div>
-
-        {/* Live Inventory Mini Card */}
-        {!collapsed && (
-          <div
-            style={{
-              margin: '8px 12px 12px 12px',
-              padding: '12px 14px',
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, #13315c 0%, #0b2545 100%)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              color: '#ffffff',
-            }}
-          >
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: '#93b4de', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Giá trị tồn kho hiện tại
-            </div>
-            <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
-              {invVal >= 1_000_000 ? (invVal / 1_000_000).toFixed(1) + ' Tr ₫' : invVal.toLocaleString() + ' ₫'}
-            </div>
-
-            {/* Progress Bar */}
-            <div style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', margin: '8px 0 6px 0', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: Math.min(100, Math.max(5, safeRatio)) + '%',
-                  height: '100%',
-                  background: 'linear-gradient(90deg, #38bdf8, #34d399)',
-                }}
-              />
-            </div>
-            <div style={{ fontSize: 10.5, color: '#bfdbfe', display: 'flex', justifyContent: 'space-between' }}>
-              <span>Tồn an toàn</span>
-              <strong>{Math.round(safeRatio)}%</strong>
-            </div>
-
-            {/* Quick Action Buttons */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 10 }}>
-              <button
-                onClick={() => navigate('/admin/purchase-orders')}
-                style={{
-                  padding: '5px 8px',
-                  borderRadius: 6,
-                  border: 'none',
-                  backgroundColor: '#059669',
-                  color: '#ffffff',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                }}
-              >
-                + Nhập PO
-              </button>
-              <button
-                onClick={() => navigate('/admin/orders')}
-                style={{
-                  padding: '5px 8px',
-                  borderRadius: 6,
-                  border: '1px solid rgba(255,255,255,0.2)',
-                  backgroundColor: 'rgba(255,255,255,0.08)',
-                  color: '#ffffff',
-                  fontSize: 11,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                }}
-              >
-                − Xuất bán
-              </button>
-            </div>
-          </div>
+        {!effectiveCollapsed && (
+          <Tooltip title="Đăng xuất">
+            <Button
+              type="text"
+              size="small"
+              icon={<LogoutOutlined style={{ color: '#94a3b8', fontSize: 15 }} />}
+              onClick={handleLogout}
+              style={{ color: '#94a3b8', borderRadius: 6 }}
+            />
+          </Tooltip>
         )}
+      </div>
+    </div>
+  );
 
-        {/* Sidebar Footer User Profile */}
-        <div
+  return (
+    <Layout style={{ minHeight: '100vh', background: isDark ? '#090d16' : '#f8fafc' }}>
+      {/* Desktop Sider */}
+      {!isMobile && (
+        <Sider
+          collapsible
+          collapsed={collapsed}
+          onCollapse={(value) => setCollapsed(value)}
+          trigger={null}
+          width={260}
+          collapsedWidth={80}
+          theme="dark"
           style={{
-            padding: collapsed ? '16px 8px' : '16px 14px',
-            borderTop: '1px solid #1e293b',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'space-between',
-            gap: 10,
-            backgroundColor: 'rgba(15, 23, 42, 0.5)',
+            overflow: 'hidden',
+            height: '100vh',
+            position: 'fixed',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            zIndex: 100,
+            backgroundColor: '#090d16',
+            borderRight: '1px solid #1e293b',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <Avatar
-              style={{
-                background: 'linear-gradient(135deg, #10b981 0%, #3b82f6 100%)',
-                color: '#ffffff',
-                fontWeight: 700,
-                fontSize: 13,
-                flexShrink: 0,
-              }}
-            >
-              {userInitials}
-            </Avatar>
-            {!collapsed && (
-              <div style={{ overflow: 'hidden', lineHeight: 1.2 }}>
-                <div style={{ color: '#f8fafc', fontSize: 13, fontWeight: 600, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                  {user?.fullName || 'Quản trị viên'}
-                </div>
-                <Tag color="success" style={{ margin: '4px 0 0 0', fontSize: 10, padding: '0 6px', borderRadius: 4, lineHeight: '16px' }}>
-                  Admin
-                </Tag>
-              </div>
-            )}
-          </div>
+          {sidebarContent}
+        </Sider>
+      )}
 
-          {!collapsed && (
-            <Tooltip title="Đăng xuất">
-              <Button
-                type="text"
-                size="small"
-                icon={<LogoutOutlined style={{ color: '#94a3b8', fontSize: 15 }} />}
-                onClick={handleLogout}
-                style={{
-                  color: '#94a3b8',
-                  borderRadius: 6,
-                }}
-              />
-            </Tooltip>
-          )}
-        </div>
-      </Sider>
+      {/* Mobile Drawer */}
+      {isMobile && (
+        <Drawer
+          placement="left"
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+          closable={false}
+          width={260}
+          styles={{ body: { padding: 0, backgroundColor: '#090d16' } }}
+        >
+          {sidebarContent}
+        </Drawer>
+      )}
 
       {/* Main Layout Area */}
-      <Layout style={{ marginLeft: collapsed ? 80 : 260, transition: 'all 0.2s', minHeight: '100vh', background: isDark ? '#090d16' : '#f8fafc' }}>
+      <Layout
+        style={{
+          marginLeft: isMobile ? 0 : collapsed ? 80 : 260,
+          transition: 'margin-left 0.2s',
+          minHeight: '100vh',
+          background: isDark ? '#090d16' : '#f8fafc',
+        }}
+      >
         {/* Sticky Header */}
         <Header
           style={{
@@ -510,21 +552,23 @@ const AdminLayout: React.FC = () => {
             zIndex: 90,
             width: '100%',
             height: 64,
-            padding: '0 24px',
+            padding: isMobile ? '0 12px' : '0 24px',
             background: isDark ? '#0f172a' : '#ffffff',
             borderBottom: isDark ? '1px solid #1e293b' : '1px solid #e2e8f0',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: 8,
             boxShadow: isDark ? '0 1px 3px rgba(0, 0, 0, 0.2)' : '0 1px 3px rgba(0, 0, 0, 0.02)',
           }}
         >
           {/* Left Header Tools */}
-          <Space orientation="horizontal" size={16} align="center">
+          <Space orientation="horizontal" size={isMobile ? 8 : 16} align="center">
             <Button
               type="text"
-              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed(!collapsed)}
+              aria-label="Mở menu"
+              icon={isMobile ? <MenuUnfoldOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => (isMobile ? setMobileMenuOpen(true) : setCollapsed(!collapsed))}
               style={{
                 fontSize: 16,
                 width: 38,
@@ -534,22 +578,26 @@ const AdminLayout: React.FC = () => {
               }}
             />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ color: isDark ? '#64748b' : '#94a3b8', fontSize: 13 }}>Hệ thống Quản lý</span>
-              <span style={{ color: isDark ? '#334155' : '#cbd5e1' }}>/</span>
-              <span style={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 600, fontSize: 14 }}>
+              {!isMobile && (
+                <>
+                  <span style={{ color: isDark ? '#64748b' : '#94a3b8', fontSize: 13 }}>Hệ thống Quản lý</span>
+                  <span style={{ color: isDark ? '#334155' : '#cbd5e1' }}>/</span>
+                </>
+              )}
+              <span style={{ color: isDark ? '#f8fafc' : '#0f172a', fontWeight: 600, fontSize: isMobile ? 13.5 : 14 }}>
                 {selectedKey.toUpperCase()}
               </span>
             </div>
           </Space>
 
           {/* Right Header Tools */}
-          <Space orientation="horizontal" size={16} align="center">
-            {/* Quick Link to Storefront */}
+          <Space orientation="horizontal" size={isMobile ? 6 : 16} align="center">
             <Tooltip title="Mở trang mua sắm phía khách hàng">
               <Button
                 type="default"
                 icon={<EyeOutlined />}
                 onClick={() => navigate('/')}
+                aria-label="Xem Storefront"
                 style={{
                   borderRadius: 8,
                   borderColor: isDark ? '#334155' : '#e2e8f0',
@@ -562,11 +610,10 @@ const AdminLayout: React.FC = () => {
                   gap: 6,
                 }}
               >
-                Storefront
+                {!isMobile && 'Storefront'}
               </Button>
             </Tooltip>
 
-            {/* Light / Dark Mode Toggle (Flux Style) */}
             <Tooltip title={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}>
               <Button
                 type="text"
@@ -584,20 +631,17 @@ const AdminLayout: React.FC = () => {
               />
             </Tooltip>
 
-            {/* Notification Bell */}
             <NotificationBell />
 
-            {/* User Dropdown */}
             <Dropdown menu={{ items: profileMenuItems }} placement="bottomRight" trigger={['click']}>
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 8,
+                  gap: 6,
                   cursor: 'pointer',
-                  padding: '4px 8px',
+                  padding: '4px 6px',
                   borderRadius: 8,
-                  transition: 'background 0.2s',
                 }}
               >
                 <Avatar
@@ -613,22 +657,17 @@ const AdminLayout: React.FC = () => {
                 >
                   {userInitials}
                 </Avatar>
-                <div style={{ display: 'none', flexDirection: 'column', textAlign: 'left', lineHeight: 1.2 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: '#1e293b' }}>
-                    {user?.fullName || 'Admin'}
-                  </span>
-                </div>
-                <DownOutlined style={{ fontSize: 10, color: '#94a3b8' }} />
+                {!isMobile && <DownOutlined style={{ fontSize: 10, color: '#94a3b8' }} />}
               </div>
             </Dropdown>
           </Space>
         </Header>
 
-        {/* Dynamic Content */}
+        {/* Dynamic Content (single source of page padding; zero on POS route) */}
         <Content
           style={{
             margin: 0,
-            padding: '24px 28px',
+            padding: isPosRoute ? 0 : isMobile ? '12px' : '24px',
             minHeight: 'calc(100vh - 64px)',
             background: isDark ? '#090d16' : '#f8fafc',
           }}

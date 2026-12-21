@@ -102,12 +102,12 @@ const SupplierList: React.FC<SupplierListProps> = ({ onEdit, canEdit = true }) =
 
   return (
     <Space direction="vertical" style={{ width: '100%' }} size="large">
-      <Space>
+      <Space wrap>
         <Search
           placeholder="Tìm kiếm nhà cung cấp..."
           onSearch={(value) => setSearchTerm(value)}
           enterButton
-          style={{ width: 300 }}
+          style={{ width: '100%', maxWidth: 300 }}
           allowClear
         />
         <Select
@@ -127,6 +127,7 @@ const SupplierList: React.FC<SupplierListProps> = ({ onEdit, canEdit = true }) =
         rowKey="id"
         loading={isLoading || isFetching}
         pagination={{ pageSize: 10 }}
+        scroll={{ x: 'max-content' }}
       />
     </Space>
   );

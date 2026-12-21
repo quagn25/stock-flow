@@ -77,33 +77,33 @@ export const CustomerTab: React.FC<CustomerTabProps> = ({ filter }) => {
       {/* KPI Cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={8}>
-          <Card bordered={false} style={{ background: '#e6f7ff' }}>
+          <Card variant="outlined">
             <Statistic
               title="Tổng số khách hàng"
               value={data?.totalCustomers || 0}
               prefix={<TeamOutlined />}
-              valueStyle={{ color: '#1890ff', fontWeight: 'bold' }}
+              styles={{ content: { color: '#3b82f6', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} style={{ background: '#f6ffed' }}>
+          <Card variant="outlined">
             <Statistic
               title="Khách hàng mới trong kỳ"
               value={data?.newCustomersInPeriod || 0}
               prefix={<UserAddOutlined />}
-              valueStyle={{ color: '#52c41a', fontWeight: 'bold' }}
+              styles={{ content: { color: '#10b981', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card bordered={false} style={{ background: '#fff7e6' }}>
+          <Card variant="outlined">
             <Statistic
               title="Đơn hàng TB / Khách hàng"
               value={data?.averageOrdersPerCustomer || 0}
               precision={2}
               prefix={<ShoppingOutlined />}
-              valueStyle={{ color: '#fa8c16', fontWeight: 'bold' }}
+              styles={{ content: { color: '#f59e0b', fontWeight: 700 } }}
             />
           </Card>
         </Col>
@@ -134,6 +134,7 @@ export const CustomerTab: React.FC<CustomerTabProps> = ({ filter }) => {
           columns={columns}
           dataSource={data?.topCustomers || []}
           pagination={{ pageSize: 10 }}
+          scroll={{ x: 'max-content' }}
         />
       </Card>
     </div>

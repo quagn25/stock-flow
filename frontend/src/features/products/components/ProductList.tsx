@@ -60,15 +60,19 @@ const ProductList: React.FC<ProductListProps> = ({ onEdit, canEdit = true }) => 
       key: 'categoryName',
       width: 150,
     },
-    {
-      title: 'Giá nhập',
-      dataIndex: 'costPrice',
-      key: 'costPrice',
-      width: 120,
-      align: 'right',
-      render: (price: number) => price.toLocaleString('vi-VN') + ' đ',
-      sorter: (a, b) => a.costPrice - b.costPrice,
-    },
+    ...(canEdit
+      ? [
+          {
+            title: 'Giá nhập',
+            dataIndex: 'costPrice',
+            key: 'costPrice',
+            width: 120,
+            align: 'right' as const,
+            render: (price: number) => price.toLocaleString('vi-VN') + ' đ',
+            sorter: (a: ProductDto, b: ProductDto) => a.costPrice - b.costPrice,
+          },
+        ]
+      : []),
     {
       title: 'Giá bán',
       dataIndex: 'sellingPrice',
@@ -118,24 +122,26 @@ const ProductList: React.FC<ProductListProps> = ({ onEdit, canEdit = true }) => 
       render: (dateString: string) => new Date(dateString).toLocaleDateString('vi-VN'),
       sorter: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
     },
-    {
-      title: 'Hành động',
-      key: 'action',
-      width: 100,
-      render: (_, record) => (
-        <Space size="middle">
-          {canEdit && (
-            <Button 
-              type="text" 
-              icon={<EditOutlined />} 
-              onClick={() => onEdit(record)}
-              aria-label="Chỉnh sửa"
-              title="Chỉnh sửa"
-            />
-          )}
-        </Space>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            title: 'Hành động',
+            key: 'action',
+            width: 100,
+            render: (_: unknown, record: ProductDto) => (
+              <Space size="middle">
+                <Button
+                  type="text"
+                  icon={<EditOutlined />}
+                  onClick={() => onEdit(record)}
+                  aria-label="Chỉnh sửa"
+                  title="Chỉnh sửa"
+                />
+              </Space>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (

@@ -4,6 +4,7 @@ import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { SearchOutlined, MoreOutlined } from '@ant-design/icons';
 import { useGetInventoryListQuery } from '../inventoryApi';
+import { useAppSelector } from '../../../store/hooks';
 import type { InventoryDto } from '../types';
 import { InventoryDetailDrawer } from './InventoryDetailDrawer';
 import { AdjustmentForm } from './AdjustmentForm';
@@ -14,6 +15,8 @@ import dayjs from 'dayjs';
 const { Text } = Typography;
 
 export const InventoryList: React.FC = () => {
+  const { user } = useAppSelector((state) => state.auth);
+  const isAdmin = user?.roles?.includes('Admin') ?? false;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -44,14 +47,18 @@ export const InventoryList: React.FC = () => {
           setDrawerVisible(true);
         },
       },
-      {
-        key: 'adjust',
-        label: 'Điều chỉnh tồn',
-        onClick: () => {
-          setSelectedProduct(record);
-          setAdjustmentVisible(true);
-        },
-      },
+      ...(isAdmin
+        ? [
+            {
+              key: 'adjust',
+              label: 'Điều chỉnh tồn',
+              onClick: () => {
+                setSelectedProduct(record);
+                setAdjustmentVisible(true);
+              },
+            },
+          ]
+        : []),
       {
         key: 'issue',
         label: 'Xuất kho thủ công',
@@ -131,7 +138,7 @@ export const InventoryList: React.FC = () => {
             prefix={<SearchOutlined />}
             onPressEnter={(e) => setSearchTerm(e.currentTarget.value)}
             onBlur={(e) => setSearchTerm(e.currentTarget.value)}
-            style={{ width: 300 }}
+            style={{ width: '100%', maxWidth: 300 }}
           />
           <Space>
             <Switch checked={onlyLowStock} onChange={setOnlyLowStock} />
@@ -155,6 +162,7 @@ export const InventoryList: React.FC = () => {
             setPageSize(s);
           }
         }}
+        scroll={{ x: 'max-content' }}
       />
 
       <InventoryDetailDrawer
@@ -165,13 +173,15 @@ export const InventoryList: React.FC = () => {
 
       {selectedProduct && (
         <>
-          <AdjustmentForm
-            productId={selectedProduct.productId}
-            productName={selectedProduct.productName}
-            currentQuantity={selectedProduct.quantity}
-            visible={adjustmentVisible}
-            onClose={() => setAdjustmentVisible(false)}
-          />
+          {isAdmin && (
+            <AdjustmentForm
+              productId={selectedProduct.productId}
+              productName={selectedProduct.productName}
+              currentQuantity={selectedProduct.quantity}
+              visible={adjustmentVisible}
+              onClose={() => setAdjustmentVisible(false)}
+            />
+          )}
           <ManualIssueForm
             productId={selectedProduct.productId}
             productName={selectedProduct.productName}

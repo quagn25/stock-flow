@@ -110,6 +110,7 @@ const CustomerTable: React.FC = () => {
           showSizeChanger: true,
         }}
         onChange={handleTableChange}
+        scroll={{ x: 'max-content' }}
       />
     </div>
   );

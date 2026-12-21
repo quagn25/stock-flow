@@ -71,7 +71,7 @@ export const StoreSettingsPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '4px 0 24px 0' }}>
+    <div>
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
         <Title level={3} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -110,7 +110,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Tên cửa hàng / Siêu thị"
                     rules={[{ required: true, message: 'Vui lòng nhập tên cửa hàng' }]}
                   >
-                    <Input placeholder="Ví dụ: VEGIST ORGANIC MART" />
+                    <Input placeholder="Ví dụ: STOCKFLOW MINI MART" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>
@@ -119,7 +119,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Khẩu hiệu / Phụ đề thương hiệu"
                     rules={[{ required: true, message: 'Vui lòng nhập khẩu hiệu' }]}
                   >
-                    <Input placeholder="Ví dụ: Nông sản sạch chuẩn VietGAP & GlobalGAP" />
+                    <Input placeholder="Ví dụ: Thực phẩm & hàng tiêu dùng thiết yếu" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>
@@ -128,7 +128,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Hotline / Số điện thoại hỗ trợ"
                     rules={[{ required: true, message: 'Vui lòng nhập hotline' }]}
                   >
-                    <Input prefix={<PhoneOutlined style={{ color: '#94a3b8' }} />} placeholder="1900 6868" />
+                    <Input prefix={<PhoneOutlined style={{ color: '#94a3b8' }} />} placeholder="Nhập số điện thoại cửa hàng" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} md={12}>
@@ -137,7 +137,7 @@ export const StoreSettingsPage: React.FC = () => {
                     label="Email liên hệ / CSKH"
                     rules={[{ required: true, type: 'email', message: 'Email không hợp lệ' }]}
                   >
-                    <Input placeholder="contact@vegist.vn" />
+                    <Input placeholder="Nhập email cửa hàng" />
                   </Form.Item>
                 </Col>
                 <Col xs={24}>
@@ -246,7 +246,7 @@ export const StoreSettingsPage: React.FC = () => {
 
             {/* Actions */}
             <Card style={{ borderRadius: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                 <ConfirmAction
                   title="Khôi phục cài đặt mặc định?"
                   description="Toàn bộ thông tin cửa hàng và tài khoản ngân hàng sẽ trở về giá trị mặc định."
@@ -337,14 +337,14 @@ export const StoreSettingsPage: React.FC = () => {
                     <span style={{ width: 60, textAlign: 'right' }}>T.Tiền</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ flex: 1 }}>Cà chua Cherry Organic</span>
+                    <span style={{ flex: 1 }}>Sữa tươi tiệt trùng 1L</span>
                     <span style={{ width: 30, textAlign: 'center' }}>2</span>
-                    <span style={{ width: 60, textAlign: 'right' }}>90.000 đ</span>
+                    <span style={{ width: 60, textAlign: 'right' }}>70.000 đ</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ flex: 1 }}>Rau xà lách Thủy Canh</span>
+                    <span style={{ flex: 1 }}>Mì gói ly tiện lợi</span>
                     <span style={{ width: 30, textAlign: 'center' }}>1</span>
-                    <span style={{ width: 60, textAlign: 'right' }}>35.000 đ</span>
+                    <span style={{ width: 60, textAlign: 'right' }}>15.000 đ</span>
                   </div>
                 </div>
 
@@ -352,7 +352,7 @@ export const StoreSettingsPage: React.FC = () => {
                 <div style={{ borderTop: '1px dashed #94a3b8', paddingTop: 6, fontSize: 11 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: 13 }}>
                     <span>TỔNG TIỀN:</span>
-                    <span>125.000 đ</span>
+                    <span>85.000 đ</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontSize: 10 }}>
                     <span>Thanh toán:</span>

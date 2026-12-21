@@ -73,7 +73,7 @@ export const OrderManagementPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div>
       <Title level={2} style={{ marginBottom: 24 }}>Quản lý đơn hàng</Title>
       <OrderFilters
         initialValues={query}

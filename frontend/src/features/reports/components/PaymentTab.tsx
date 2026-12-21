@@ -122,24 +122,24 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({ filter }) => {
       {/* KPI Card */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12}>
-          <Card bordered={false} style={{ background: '#f6ffed', border: '1px solid #b7eb8f' }}>
+          <Card variant="outlined">
             <Statistic
               title="Tổng tiền thanh toán thực tế thành công"
               value={data?.totalPaidAmount || 0}
               precision={0}
               prefix={<CheckCircleOutlined />}
               suffix="₫"
-              valueStyle={{ color: '#3f8600', fontWeight: 'bold' }}
+              styles={{ content: { color: '#10b981', fontWeight: 700 } }}
             />
           </Card>
         </Col>
         <Col xs={24} sm={12}>
-          <Card bordered={false}>
+          <Card variant="outlined">
             <Statistic
               title="Số cổng / phương thức thanh toán hỗ trợ"
               value={data?.byMethod?.length || 0}
               prefix={<CreditCardOutlined />}
-              valueStyle={{ fontWeight: 'bold' }}
+              styles={{ content: { fontWeight: 700 } }}
             />
           </Card>
         </Col>
@@ -153,6 +153,7 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({ filter }) => {
               columns={methodColumns}
               dataSource={data?.byMethod || []}
               pagination={false}
+              scroll={{ x: 'max-content' }}
             />
           </Card>
         </Col>
@@ -163,6 +164,7 @@ export const PaymentTab: React.FC<PaymentTabProps> = ({ filter }) => {
               columns={statusColumns}
               dataSource={data?.byStatus || []}
               pagination={false}
+              scroll={{ x: 'max-content' }}
             />
           </Card>
         </Col>
