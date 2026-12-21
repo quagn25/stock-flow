@@ -1,0 +1,23 @@
+name: data-platform-ci
+
+on:
+  push:
+    paths: ["data-platform/**"]
+  pull_request:
+    paths: ["data-platform/**"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: data-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: python -m stockflow_data.cli run --seed
+      - run: pytest
+      - run: ruff check src tests
