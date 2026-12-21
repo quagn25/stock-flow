@@ -13,6 +13,7 @@ public class PosCheckoutRequest
     public decimal DiscountAmount { get; set; }
     public string? TransactionCode { get; set; }
     public string? Note { get; set; }
+    public string? IdempotencyKey { get; set; }
 }
 
 public class PosCheckoutItemRequest

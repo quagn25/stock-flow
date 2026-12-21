@@ -59,7 +59,9 @@ public class InventoryRepository : IInventoryRepository
                 ProductSKU = i.Product.SKU,
                 ProductName = i.Product.Name,
                 Quantity = i.Quantity,
-                MinimumStock = i.MinimumStock
+                ReservedQuantity = i.ReservedQuantity,
+                MinimumStock = i.MinimumStock,
+                MaximumStock = i.MaximumStock
             })
             .ToListAsync(cancellationToken);
 

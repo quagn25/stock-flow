@@ -177,11 +177,14 @@ public class PurchaseOrderService(
             // 1. Chuyển state
             po.Receive(DateTime.UtcNow);
 
-            // 2. Cập nhật tồn kho (Inventory)
+            // 2. Cập nhật tồn kho (Inventory) & Giá vốn bình quân gia quyền (WAC)
             var productIds = po.PurchaseOrderItems.Select(x => x.ProductId).Distinct().OrderBy(x => x).ToList();
 
-            var inventories = await inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId), ct);
+            var inventories = await inventoryRepository.GetListAsync(i => productIds.Contains(i.ProductId), ct) ?? Array.Empty<DomainInventory>();
             var inventoryMap = inventories.ToDictionary(x => x.ProductId);
+
+            var products = await productRepository.GetListAsync(p => productIds.Contains(p.Id), ct) ?? Array.Empty<Product>();
+            var productMap = products.ToDictionary(p => p.Id);
 
             foreach (var item in po.PurchaseOrderItems.OrderBy(x => x.ProductId))
             {
@@ -193,7 +196,18 @@ public class PurchaseOrderService(
                     inventoryMap[item.ProductId] = inventory;
                 }
 
+                var oldQuantity = inventory.Quantity;
                 inventory.AddStock(item.Quantity);
+
+                if (productMap.TryGetValue(item.ProductId, out var product))
+                {
+                    var totalQuantity = oldQuantity + item.Quantity;
+                    var weightedAverageCost = totalQuantity <= 0
+                        ? item.UnitCost
+                        : Math.Round(((oldQuantity * product.CostPrice) + (item.Quantity * item.UnitCost)) / totalQuantity, 2, MidpointRounding.AwayFromZero);
+                    product.UpdateCostPrice(weightedAverageCost);
+                    productRepository.Update(product);
+                }
 
                 // 3. Ghi log Transaction
                 var transaction = new InventoryTransaction(

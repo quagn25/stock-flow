@@ -40,6 +40,16 @@ public class PosService : IPosService
 
     public async Task<Result<PosCheckoutResponseDto>> CheckoutAsync(Guid cashierUserId, string cashierName, PosCheckoutRequest request)
     {
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            var normalizedKey = request.IdempotencyKey.Trim();
+            var existingOrder = await _orderRepository.FirstOrDefaultAsync(o => o.IdempotencyKey == normalizedKey);
+            if (existingOrder != null)
+            {
+                return BuildExistingOrderResponse(existingOrder, cashierName);
+            }
+        }
+
         if (request.Items == null || request.Items.Count == 0)
         {
             return Error.Validation("Pos.EmptyItems", "Đơn hàng tại quầy phải có ít nhất 1 sản phẩm.");
@@ -81,10 +91,10 @@ public class PosService : IPosService
                 return Error.Validation("Pos.ProductInactive", $"Sản phẩm '{product.Name}' đã ngừng kinh doanh.");
             }
 
-            if (!inventoryMap.TryGetValue(item.ProductId, out var inventory) || inventory.Quantity < item.Quantity)
+            if (!inventoryMap.TryGetValue(item.ProductId, out var inventory) || inventory.AvailableQuantity < item.Quantity)
             {
-                var available = inventory?.Quantity ?? 0;
-                return Error.Validation("Pos.InsufficientStock", $"Sản phẩm '{product.Name}' không đủ tồn kho (còn {available}, yêu cầu {item.Quantity}).");
+                var available = inventory?.AvailableQuantity ?? 0;
+                return Error.Validation("Pos.InsufficientStock", $"Sản phẩm '{product.Name}' không đủ tồn kho khả dụng (còn {available}, yêu cầu {item.Quantity}).");
             }
         }
 
@@ -119,6 +129,7 @@ public class PosService : IPosService
             customerPhone,
             "Bán trực tiếp tại quầy POS"
         );
+        order.SetIdempotencyKey(request.IdempotencyKey);
 
         var responseItems = new List<PosCheckoutItemDto>();
 
@@ -127,7 +138,7 @@ public class PosService : IPosService
             var product = productMap[item.ProductId];
             // Luôn lấy giá bán niêm yết từ DB, không tin UnitPrice do client gửi lên
             var unitPrice = product.SellingPrice;
-            order.AddItem(product.Id, item.Quantity, unitPrice);
+            order.AddItem(product.Id, item.Quantity, unitPrice, product.CostPrice);
 
             responseItems.Add(new PosCheckoutItemDto
             {
@@ -239,5 +250,36 @@ public class PosService : IPosService
         };
 
         return responseDto;
+    }
+
+    private static PosCheckoutResponseDto BuildExistingOrderResponse(Order order, string cashierName)
+    {
+        return new PosCheckoutResponseDto
+        {
+            OrderId = order.Id,
+            OrderCode = order.OrderCode,
+            CreatedAt = order.CreatedAt,
+            CashierName = !string.IsNullOrWhiteSpace(cashierName) ? cashierName : "Thu ngân",
+            CustomerName = order.RecipientName,
+            CustomerPhone = order.RecipientPhone,
+            SubTotal = order.SubTotal,
+            DiscountAmount = order.DiscountAmount,
+            TotalAmount = order.TotalAmount,
+            CustomerPaidAmount = order.TotalAmount,
+            ChangeAmount = 0,
+            PaymentMethod = order.Payment?.Method.ToString() ?? PaymentMethod.Cash.ToString(),
+            PaymentStatus = order.Payment?.Status.ToString() ?? PaymentStatus.Paid.ToString(),
+            TransactionCode = order.Payment?.TransactionCode ?? string.Empty,
+            Items = order.OrderItems.Select(i => new PosCheckoutItemDto
+            {
+                ProductId = i.ProductId,
+                ProductName = i.Product?.Name ?? string.Empty,
+                Sku = i.Product?.SKU ?? string.Empty,
+                Unit = i.Product?.Unit ?? string.Empty,
+                Quantity = i.Quantity,
+                UnitPrice = i.UnitPrice,
+                LineTotal = i.SubTotal
+            }).ToList()
+        };
     }
 }

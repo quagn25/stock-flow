@@ -21,6 +21,12 @@ public class PosController : ControllerBase
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout([FromBody] PosCheckoutRequest request)
     {
+        if (string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            && Request.Headers.TryGetValue("Idempotency-Key", out var headerValues))
+        {
+            request.IdempotencyKey = headerValues.FirstOrDefault();
+        }
+
         var userId = GetUserId();
         var userName = User.FindFirstValue(ClaimTypes.Name) 
             ?? User.FindFirstValue("fullName") 

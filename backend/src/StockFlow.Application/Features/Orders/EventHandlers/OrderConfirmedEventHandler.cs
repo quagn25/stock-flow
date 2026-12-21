@@ -56,10 +56,17 @@ public class OrderConfirmedEventHandler : INotificationHandler<OrderConfirmedEve
                 ?? order.OrderItems.FirstOrDefault(x => x.ProductId == item.ProductId)?.Product?.Name
                 ?? $"Sản phẩm #{item.ProductId}";
 
-            if (inventory.Quantity < item.TotalQuantity)
-                throw new BusinessRuleException($"Sản phẩm {productName} không đủ số lượng trong kho.");
+            if (inventory.ReservedQuantity >= item.TotalQuantity)
+            {
+                inventory.CommitReservation(item.TotalQuantity);
+            }
+            else
+            {
+                if (inventory.Quantity < item.TotalQuantity)
+                    throw new BusinessRuleException($"Sản phẩm {productName} không đủ số lượng trong kho.");
 
-            inventory.RemoveStock(item.TotalQuantity);
+                inventory.RemoveStock(item.TotalQuantity);
+            }
 
             var transaction = new InventoryTransaction(
                 productId: item.ProductId,

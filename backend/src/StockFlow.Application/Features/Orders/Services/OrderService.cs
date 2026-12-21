@@ -92,10 +92,11 @@ namespace StockFlow.Application.Features.Orders.Services
                 if (!product.IsActive)
                     return Error.Validation("Product.Inactive", $"Sản phẩm {product.Name} đã ngừng bán.");
 
-                if (!inventoryMap.TryGetValue(itemReq.ProductId, out var inventory) || inventory.Quantity < itemReq.Quantity)
-                    return Error.Validation("Inventory.InsufficientStock", $"Sản phẩm {product.Name} không đủ số lượng trong kho.");
+                if (!inventoryMap.TryGetValue(itemReq.ProductId, out var inventory) || inventory.AvailableQuantity < itemReq.Quantity)
+                    return Error.Validation("Inventory.InsufficientStock", $"Sản phẩm {product.Name} không đủ số lượng khả dụng trong kho.");
 
-                order.AddItem(product.Id, itemReq.Quantity, product.SellingPrice);
+                inventory.ReserveStock(itemReq.Quantity);
+                order.AddItem(product.Id, itemReq.Quantity, product.SellingPrice, product.CostPrice);
             }
 
             decimal discountAmount = 0;
@@ -239,7 +240,7 @@ namespace StockFlow.Application.Features.Orders.Services
                                 _couponRepository.Update(coupon);
                             }
                         }
-                        if (currentStatus == OrderStatus.Confirmed || currentStatus == OrderStatus.Processing || currentStatus == OrderStatus.Shipped)
+                        if (currentStatus == OrderStatus.Pending || currentStatus == OrderStatus.Confirmed || currentStatus == OrderStatus.Processing || currentStatus == OrderStatus.Shipped)
                         {
                             await _mediator.Publish(new OrderCancelledEvent(order, currentUserId));
                         }
