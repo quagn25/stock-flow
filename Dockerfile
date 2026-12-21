@@ -19,8 +19,7 @@ EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 
-RUN adduser --disabled-password --gecos "" appuser && chown -R appuser /app
-USER appuser
-
 COPY --from=build /app/publish .
+RUN mkdir -p /app/logs && chown -R "$APP_UID:$APP_UID" /app
+USER $APP_UID
 ENTRYPOINT ["dotnet", "StockFlow.API.dll"]
