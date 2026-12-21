@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+data/bronze/*
+data/silver/*
+data/warehouse/*
+!data/bronze/.gitkeep
+!data/silver/.gitkeep
+!data/warehouse/.gitkeep

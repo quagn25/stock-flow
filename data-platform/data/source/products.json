@@ -1,0 +1,110 @@
+[
+  {
+    "product_id": "P100",
+    "sku": "COFFEE-250",
+    "name": "Arabica Coffee 250g",
+    "category": "Beverage",
+    "unit_cost": 4.0,
+    "unit_price": 8.5,
+    "reorder_level": 20
+  },
+  {
+    "product_id": "P110",
+    "sku": "COFFEE-500",
+    "name": "Robusta Coffee 500g",
+    "category": "Beverage",
+    "unit_cost": 6.5,
+    "unit_price": 13.0,
+    "reorder_level": 18
+  },
+  {
+    "product_id": "P200",
+    "sku": "TEA-100",
+    "name": "Jasmine Tea 100g",
+    "category": "Beverage",
+    "unit_cost": 2.5,
+    "unit_price": 6.0,
+    "reorder_level": 15
+  },
+  {
+    "product_id": "P210",
+    "sku": "MATCHA-50",
+    "name": "Ceremonial Matcha 50g",
+    "category": "Beverage",
+    "unit_cost": 7.0,
+    "unit_price": 16.0,
+    "reorder_level": 12
+  },
+  {
+    "product_id": "P300",
+    "sku": "MUG-001",
+    "name": "Ceramic Coffee Mug",
+    "category": "Accessories",
+    "unit_cost": 3.0,
+    "unit_price": 12.0,
+    "reorder_level": 10
+  },
+  {
+    "product_id": "P310",
+    "sku": "TUMBLER-500",
+    "name": "Stainless Tumbler 500ml",
+    "category": "Accessories",
+    "unit_cost": 8.0,
+    "unit_price": 22.0,
+    "reorder_level": 12
+  },
+  {
+    "product_id": "P320",
+    "sku": "FILTER-100",
+    "name": "Paper Coffee Filters",
+    "category": "Accessories",
+    "unit_cost": 1.5,
+    "unit_price": 5.0,
+    "reorder_level": 25
+  },
+  {
+    "product_id": "P400",
+    "sku": "FRENCH-PRESS",
+    "name": "French Press 350ml",
+    "category": "Equipment",
+    "unit_cost": 12.0,
+    "unit_price": 29.0,
+    "reorder_level": 8
+  },
+  {
+    "product_id": "P410",
+    "sku": "HAND-GRINDER",
+    "name": "Manual Coffee Grinder",
+    "category": "Equipment",
+    "unit_cost": 25.0,
+    "unit_price": 55.0,
+    "reorder_level": 6
+  },
+  {
+    "product_id": "P420",
+    "sku": "SCALE-001",
+    "name": "Digital Coffee Scale",
+    "category": "Equipment",
+    "unit_cost": 18.0,
+    "unit_price": 42.0,
+    "reorder_level": 5
+  },
+  {
+    "product_id": "P500",
+    "sku": "GIFT-STARTER",
+    "name": "Coffee Starter Gift Set",
+    "category": "Gift Set",
+    "unit_cost": 18.0,
+    "unit_price": 39.0,
+    "reorder_level": 7
+  },
+  {
+    "product_id": "P510",
+    "sku": "GIFT-PREMIUM",
+    "name": "Premium Coffee Gift Set",
+    "category": "Gift Set",
+    "unit_cost": 35.0,
+    "unit_price": 79.0,
+    "reorder_level": 5
+  }
+]

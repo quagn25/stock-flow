@@ -38,6 +38,13 @@ public class CustomerRepository : Repository<Customer, int>, ICustomerRepository
             .FirstOrDefaultAsync(x => x.UserId == userId);
     }
 
+    public async Task<Customer?> GetByIdWithOrdersAsync(int id)
+    {
+        return await _dbSet
+            .Include(x => x.Orders)
+            .FirstOrDefaultAsync(x => x.Id == id);
+    }
+
     public async Task<(IEnumerable<CustomerSummaryDto> Items, int TotalCount)> GetPagedCustomersAsync(CustomerListQuery query)
     {
         var dbQuery = _dbSet.AsQueryable();

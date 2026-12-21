@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stockflow-data-platform"
+version = "0.1.0"
+description = "A production-style retail data platform for the StockFlow domain"
+requires-python = ">=3.11"
+dependencies = [
+  "duckdb>=1.1,<2",
+  "pandas>=2.2,<3",
+  "pyarrow>=17,<19",
+  "pydantic-settings>=2.6,<3",
+  "typer>=0.15,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<9", "ruff>=0.8,<1"]
+
+[project.scripts]
+stockflow-pipeline = "stockflow_data.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stockflow_data"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

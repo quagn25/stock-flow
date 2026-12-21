@@ -1,0 +1,50 @@
+[
+  {
+    "product_id": "P100",
+    "on_hand": 32
+  },
+  {
+    "product_id": "P110",
+    "on_hand": 29
+  },
+  {
+    "product_id": "P200",
+    "on_hand": 25
+  },
+  {
+    "product_id": "P210",
+    "on_hand": 21
+  },
+  {
+    "product_id": "P300",
+    "on_hand": 18
+  },
+  {
+    "product_id": "P310",
+    "on_hand": 19
+  },
+  {
+    "product_id": "P320",
+    "on_hand": 31
+  },
+  {
+    "product_id": "P400",
+    "on_hand": 13
+  },
+  {
+    "product_id": "P410",
+    "on_hand": 10
+  },
+  {
+    "product_id": "P420",
+    "on_hand": 17
+  },
+  {
+    "product_id": "P500",
+    "on_hand": 18
+  },
+  {
+    "product_id": "P510",
+    "on_hand": 15
+  }
+]

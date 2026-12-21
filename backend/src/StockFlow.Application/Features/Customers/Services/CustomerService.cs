@@ -88,7 +88,7 @@ public class CustomerService : ICustomerService
 
     public async Task<Result<CustomerSummaryDto>> GetCustomerByIdAsync(int id)
     {
-        var customer = await _customerRepository.GetByIdAsync(id);
+        var customer = await _customerRepository.GetByIdWithOrdersAsync(id);
         if (customer == null)
             return Error.NotFound("Customer.NotFound", "Không tìm thấy khách hàng.");
 
@@ -100,6 +100,7 @@ public class CustomerService : ICustomerService
             FullName = customer.FullName,
             Email = customer.Email,
             PhoneNumber = customer.PhoneNumber,
+            TotalOrders = customer.Orders.Count,
             CreatedAt = customer.CreatedAt
         });
     }
