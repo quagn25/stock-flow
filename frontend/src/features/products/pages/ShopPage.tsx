@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Slider,
   Checkbox,
@@ -14,6 +14,7 @@ import {
   Tag,
   Tooltip,
   message,
+  Modal,
 } from 'antd';
 import {
   FilterOutlined,
@@ -47,6 +48,9 @@ export const ShopPage: React.FC = () => {
   const screens = useBreakpoint();
   const isMobile = screens.md === false;
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const { triggerFlyToCart } = useFlyToCart();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -102,6 +106,19 @@ export const ShopPage: React.FC = () => {
   };
 
   const handleAddToCart = (product: ProductDto, qty = 1, e?: React.MouseEvent) => {
+    if (!isAuthenticated) {
+      e?.stopPropagation();
+      Modal.confirm({
+        title: 'Yêu cầu đăng nhập',
+        content: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng',
+        okText: 'Đăng nhập',
+        cancelText: 'Hủy',
+        centered: true,
+        onOk: () => navigate('/login', { state: { from: location } }),
+      });
+      return;
+    }
+
     if (e && product.imageUrl) {
       e.stopPropagation();
       triggerFlyToCart(e, product.imageUrl);
@@ -204,7 +221,7 @@ export const ShopPage: React.FC = () => {
           backgroundColor: isDark ? '#1e293b' : '#ffffff',
           borderRadius: 12,
           padding: '20px 22px',
-          border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
+          border: isDark ? '1px solid #334155' : '1px solid #e2e8e4',
           boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
         }}
       >
@@ -259,7 +276,7 @@ export const ShopPage: React.FC = () => {
               <span
                 style={{
                   fontSize: 11,
-                  backgroundColor: selectedCategory === null ? STOREFRONT_COLORS.primary : isDark ? '#334155' : '#f0ede6',
+                  backgroundColor: selectedCategory === null ? STOREFRONT_COLORS.primary : isDark ? '#334155' : '#f0fdf4',
                   color: selectedCategory === null ? '#ffffff' : isDark ? '#94a3b8' : '#777777',
                   padding: '2px 8px',
                   borderRadius: 10,
@@ -308,7 +325,7 @@ export const ShopPage: React.FC = () => {
                   <span
                     style={{
                       fontSize: 11,
-                      backgroundColor: isSelected ? STOREFRONT_COLORS.primary : isDark ? '#334155' : '#f0ede6',
+                      backgroundColor: isSelected ? STOREFRONT_COLORS.primary : isDark ? '#334155' : '#f0fdf4',
                       color: isSelected ? '#ffffff' : isDark ? '#94a3b8' : '#777777',
                       padding: '2px 8px',
                       borderRadius: 10,
@@ -330,7 +347,7 @@ export const ShopPage: React.FC = () => {
           backgroundColor: isDark ? '#1e293b' : '#ffffff',
           borderRadius: 12,
           padding: '20px 22px',
-          border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
+          border: isDark ? '1px solid #334155' : '1px solid #e2e8e4',
           boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
         }}
       >
@@ -383,7 +400,7 @@ export const ShopPage: React.FC = () => {
           backgroundColor: isDark ? '#1e293b' : '#ffffff',
           borderRadius: 12,
           padding: '20px 22px',
-          border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
+          border: isDark ? '1px solid #334155' : '1px solid #e2e8e4',
           boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
         }}
       >
@@ -564,7 +581,7 @@ export const ShopPage: React.FC = () => {
                 backgroundColor: isDark ? '#1e293b' : '#ffffff',
                 borderRadius: 12,
                 padding: '14px 20px',
-                border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
+                border: isDark ? '1px solid #334155' : '1px solid #e2e8e4',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
                 display: 'flex',
                 flexWrap: 'wrap',
@@ -586,7 +603,7 @@ export const ShopPage: React.FC = () => {
                   <Tag
                     closable
                     onClose={() => handleCategorySelect(null)}
-                    color="volcano"
+                    color="green"
                     style={{ borderRadius: 12, padding: '2px 10px', fontSize: 12 }}
                   >
                     Danh mục: {categories.find((c) => c.id === selectedCategory)?.name}
@@ -683,7 +700,7 @@ export const ShopPage: React.FC = () => {
                       padding: 16,
                       height: 320,
                       animation: 'pulse 1.5s infinite',
-                      border: isDark ? '1px solid #334155' : '1px solid #f0ede6',
+                      border: isDark ? '1px solid #334155' : '1px solid #f0fdf4',
                     }}
                   />
                 ))}
@@ -696,7 +713,7 @@ export const ShopPage: React.FC = () => {
                   borderRadius: 12,
                   padding: '60px 24px',
                   textAlign: 'center',
-                  border: isDark ? '1px solid #334155' : '1px solid #ece7dd',
+                  border: isDark ? '1px solid #334155' : '1px solid #e2e8e4',
                 }}
               >
                 <Empty
@@ -706,7 +723,7 @@ export const ShopPage: React.FC = () => {
                         Không tìm thấy sản phẩm phù hợp
                       </h3>
                       <p style={{ color: isDark ? '#94a3b8' : '#777777', fontSize: 14 }}>
-                        Hãy thử điều chỉnh lại bộ lọc giá hoặc danh mục để tìm kiếm nông sản phù hợp.
+                        Hãy thử điều chỉnh lại bộ lọc giá hoặc danh mục để tìm kiếm sản phẩm phù hợp.
                       </p>
                     </div>
                   }
@@ -912,6 +929,8 @@ export const ShopPage: React.FC = () => {
         product={quickViewProduct}
         open={!!quickViewProduct}
         onClose={() => setQuickViewProduct(null)}
+        isWishlisted={quickViewProduct ? wishlistIds.has(quickViewProduct.id) : false}
+        onToggleWishlist={handleToggleWishlist}
         onAddToCart={(prod, qty, e) => handleAddToCart(prod, qty, e)}
       />
     </div>

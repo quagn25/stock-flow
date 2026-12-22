@@ -27,4 +27,5 @@ public interface IIdentityService
         string email,
         string fullName);
     Task<IReadOnlyList<Guid>> GetUserIdsInRoleAsync(string roleName);
+    Task<IReadOnlyList<IdentityUserDto>> GetUsersInRoleAsync(string roleName);
 }

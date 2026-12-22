@@ -1,21 +1,22 @@
 /**
  * Storefront Design Tokens - StockFlow Mini-Supermarket
- * One neutral ground, one deep ink, one brand accent (#0D9468).
+ * Fresh leaf green retail palette inspired by modern Vietnamese supermarkets.
  */
 
 export const STOREFRONT_COLORS = {
-  primary: '#0D9468', // StockFlow Brand Emerald
-  primaryDark: '#0A7552',
-  secondary: '#0F766E', // Deep Teal-Green accent for secondary CTAs
-  secondaryLight: '#10B981',
+  primary: '#16A34A', // Vibrant Fresh Market Green (icons, active accents, borders)
+  primaryDark: '#15803D', // High-contrast Leaf Green (WCAG AA 5.14:1 with white text)
+  primaryDeep: '#166534', // Hover state for dark green surfaces
+  secondary: '#15803D', // Leaf Green for primary CTAs & headers
+  secondaryLight: '#22C55E', // Spring Leaf highlight (great on dark backgrounds)
   yellow: '#D97706', // Amber for stars / warnings only
   textDark: '#0F172A',
   textMuted: '#64748B',
   textLight: '#94A3B8',
-  bgLight: '#F8FAFC', // Clean neutral storefront ground
-  cardBgIvory: '#F1F5F9', // Subtle neutral tone step
-  borderLight: '#E2E8F0',
-  borderIvory: '#E2E8F0',
+  bgLight: '#F4F6F5', // Soft neutral ground so white retail shelves pop
+  cardBgIvory: '#F0FDF4', // Very light fresh green tint
+  borderLight: '#E2E8E4',
+  borderIvory: '#DCFCE7',
   darkBg: '#090D16',
   darkCardBg: '#111827',
   darkBorder: '#1F2937',

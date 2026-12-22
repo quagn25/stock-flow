@@ -57,6 +57,7 @@ const XntReportPage = lazy(() => import('./features/reports/pages/XntReportPage'
 const PosPage = lazy(() => import('./features/pos/pages/PosPage'));
 const CouponManagementPage = lazy(() => import('./features/coupons/pages/CouponManagementPage'));
 const AdminProfilePage = lazy(() => import('./features/admin/pages/AdminProfilePage'));
+const StaffManagementPage = lazy(() => import('./features/admin/pages/StaffManagementPage'));
 const StoreSettingsPage = lazy(() => import('./features/admin/pages/StoreSettingsPage'));
 const StaffProfilePage = lazy(() => import('./features/staff/pages/StaffProfilePage'));
 const WishlistPage = lazy(() => import('./features/wishlist/pages/WishlistPage'));
@@ -260,6 +261,14 @@ function App() {
               element={
                 <Suspense fallback={<TablePageSkeleton />}>
                   <ReportsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="staff"
+              element={
+                <Suspense fallback={<TablePageSkeleton />}>
+                  <StaffManagementPage />
                 </Suspense>
               }
             />

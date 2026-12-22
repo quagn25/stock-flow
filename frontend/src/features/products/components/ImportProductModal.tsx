@@ -181,7 +181,7 @@ export const ImportProductModal: React.FC<ImportProductModalProps> = ({
           style={{ padding: '20px 0' }}
         >
           <p className="ant-upload-drag-icon">
-            <InboxOutlined style={{ fontSize: 42, color: '#6ca027' }} />
+            <InboxOutlined style={{ fontSize: 42, color: 'var(--color-primary-light, #0d9468)' }} />
           </p>
           <p className="ant-upload-text" style={{ fontWeight: 600 }}>
             Nhấp hoặc kéo thả file Excel (.xlsx) vào đây

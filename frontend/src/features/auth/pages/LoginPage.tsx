@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Form, Input, Button, Alert, Checkbox } from 'antd';
-import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
-import { useLoginMutation, useGoogleLoginMutation } from '../authApi';
+import { useLoginMutation } from '../authApi';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAppDispatch } from '../../../store/hooks';
 import { setCredentials } from '../authSlice';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import type { LoginRequest } from '../types';
-import { ArrowRightOutlined, MailOutlined, LockOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import { MailOutlined, LockOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import AuthLayout from '../../../layouts/AuthLayout';
 import { STOREFRONT_COLORS } from '../../../components/storefront/tokens';
 import { useTheme } from '../../../context/ThemeContext';
@@ -16,7 +16,6 @@ export const LoginPage: React.FC = () => {
   useDocumentTitle('Đăng Nhập Tài Khoản');
   const [form] = Form.useForm();
   const [login, { isLoading }] = useLoginMutation();
-  const [googleLogin, { isLoading: isGoogleLoading }] = useGoogleLoginMutation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,8 +30,8 @@ export const LoginPage: React.FC = () => {
       typeof fromLocation === 'string'
         ? fromLocation
         : fromLocation?.pathname
-        ? `${fromLocation.pathname}${fromLocation.search || ''}`
-        : undefined;
+          ? `${fromLocation.pathname}${fromLocation.search || ''}`
+          : undefined;
 
     const isSafeRelativePath =
       !!rawFrom &&
@@ -76,32 +75,6 @@ export const LoginPage: React.FC = () => {
         setErrorMsg(error.data.message);
       } else {
         setErrorMsg('Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.');
-      }
-    }
-  };
-
-  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
-    if (!credentialResponse.credential) {
-      setErrorMsg('Không nhận được mã xác thực từ Google.');
-      return;
-    }
-    try {
-      setErrorMsg(null);
-      const rememberMe = form.getFieldValue('rememberMe') ?? false;
-      const result = await googleLogin({
-        idToken: credentialResponse.credential,
-        rememberMe,
-      }).unwrap();
-      dispatch(setCredentials(result));
-      handleRedirectAfterLogin(result.roles || []);
-    } catch (err) {
-      const error = err as { data?: { description?: string; message?: string } };
-      if (error?.data?.description) {
-        setErrorMsg(error.data.description);
-      } else if (error?.data?.message) {
-        setErrorMsg(error.data.message);
-      } else {
-        setErrorMsg('Đăng nhập bằng Google thất bại. Vui lòng thử lại.');
       }
     }
   };
@@ -178,25 +151,27 @@ export const LoginPage: React.FC = () => {
           />
         </Form.Item>
 
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <label
+            htmlFor="login_form_password"
+            style={{ fontWeight: 700, fontSize: 11.5, color: isDark ? '#cbd5e1' : '#444444', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+          >
+            Mật khẩu
+          </label>
+          <Link
+            to="/forgot-password"
+            style={{
+              color: STOREFRONT_COLORS.primary,
+              fontSize: 12,
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            Quên mật khẩu?
+          </Link>
+        </div>
+
         <Form.Item
-          label={
-            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, fontSize: 11.5, color: isDark ? '#cbd5e1' : '#444444', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Mật khẩu
-              </span>
-              <Link
-                to="/forgot-password"
-                style={{
-                  color: STOREFRONT_COLORS.primary,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Quên mật khẩu?
-              </Link>
-            </div>
-          }
           name="password"
           rules={[{ required: true, message: 'Vui lòng nhập mật khẩu!' }]}
           style={{ marginBottom: 14 }}
@@ -217,7 +192,7 @@ export const LoginPage: React.FC = () => {
 
         <Form.Item name="rememberMe" valuePropName="checked" style={{ marginBottom: 22 }}>
           <Checkbox style={{ color: isDark ? '#94a3b8' : '#555555', fontSize: 13, fontWeight: 500 }}>
-            Ghi nhớ đăng nhập trên thiết bị này (30 ngày)
+            Ghi nhớ đăng nhập
           </Checkbox>
         </Form.Item>
 
@@ -225,10 +200,11 @@ export const LoginPage: React.FC = () => {
           <Button
             type="primary"
             htmlType="submit"
-            loading={isLoading || isGoogleLoading}
+            loading={isLoading}
             block
             style={{
-              height: 48,
+              width: '100%',
+              height: 46,
               borderRadius: 25,
               backgroundColor: STOREFRONT_COLORS.primary,
               borderColor: STOREFRONT_COLORS.primary,
@@ -240,12 +216,11 @@ export const LoginPage: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 8,
               boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
               transition: 'background-color 0.2s ease',
             }}
           >
-            ĐĂNG NHẬP NGAY <ArrowRightOutlined />
+            ĐĂNG NHẬP NGAY
           </Button>
         </Form.Item>
 
@@ -258,18 +233,16 @@ export const LoginPage: React.FC = () => {
           <div style={{ flex: 1, height: 1, backgroundColor: isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight }} />
         </div>
 
-        {/* Google OAuth Login */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 24 }}>
-          <GoogleLogin
-            onSuccess={handleGoogleSuccess}
-            onError={() => {
-              setErrorMsg('Đăng nhập Google thất bại hoặc bạn đã đóng cửa sổ đăng nhập.');
-            }}
-            theme={isDark ? 'filled_black' : 'outline'}
-            size="large"
-            width="380"
+        {/* Google Login */}
+        <div style={{ marginBottom: 24 }}>
+          <GoogleAuthButton
             text="signin_with"
-            shape="pill"
+            getRememberMe={() => Boolean(form.getFieldValue('rememberMe'))}
+            onSuccess={(roles) => {
+              setErrorMsg(null);
+              handleRedirectAfterLogin(roles);
+            }}
+            onError={(msg) => setErrorMsg(msg)}
           />
         </div>
 

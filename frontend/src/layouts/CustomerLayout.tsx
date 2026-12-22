@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Layout, Avatar, Dropdown, Tooltip, Badge, Drawer, Button, Grid } from 'antd';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Layout, Avatar, Dropdown, Tooltip, Badge, Drawer, Button, Grid, Modal, message } from 'antd';
 import type { MenuProps } from 'antd';
 import { Outlet, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
@@ -21,10 +21,12 @@ import {
   HomeOutlined,
   ReadOutlined,
   TagOutlined,
+  RobotOutlined,
 } from '@ant-design/icons';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { clearSessionState } from '../store/api';
 import { useLogoutMutation } from '../features/auth/authApi';
+import { useGetProductsQuery } from '../features/products/productApi';
 import { setCartDrawerOpen } from '../features/cart/cartSlice';
 import { selectWishlistCount } from '../features/wishlist/wishlistSlice';
 import CartDrawer from '../features/cart/components/CartDrawer';
@@ -80,19 +82,58 @@ const CustomerLayoutContent: React.FC = () => {
   const [logoutApi] = useLogoutMutation();
 
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || searchParams.get('search') || '');
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const desktopSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
+
+  const { data: activeProducts = [] } = useGetProductsQuery({ isActive: true });
 
   const screens = Grid.useBreakpoint();
   const isMobile = screens.md === false;
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const totalCartQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  const trimmedSearch = searchInput.trim();
+  const searchResults = useMemo(() => {
+    if (!trimmedSearch) return [];
+    const keyword = trimmedSearch.toLowerCase();
+    return activeProducts
+      .filter(
+        (product) =>
+          product.name.toLowerCase().includes(keyword) ||
+          product.sku?.toLowerCase().includes(keyword)
+      )
+      .slice(0, 8);
+  }, [activeProducts, trimmedSearch]);
 
   useEffect(() => {
     const handleScroll = () => setShowScrollTop(window.scrollY > 300);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const insideDesktop = desktopSearchRef.current?.contains(target);
+      const insideMobile = mobileSearchRef.current?.contains(target);
+      if (!insideDesktop && !insideMobile) {
+        setSearchDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSearchDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const scrollToTop = () => {
@@ -102,31 +143,155 @@ const CustomerLayoutContent: React.FC = () => {
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const query = searchInput.trim();
+    if (!query) return;
+    setSearchDropdownOpen(false);
     if (location.pathname === '/shop') {
-      if (query) {
-        setSearchParams({ q: query });
-      } else {
-        setSearchParams({});
-      }
-    } else if (query) {
-      navigate(`/shop?q=${encodeURIComponent(query)}`);
+      setSearchParams({ q: query });
     } else {
-      navigate('/shop');
-    }
-    if (isMobile) {
-      setMobileSearchOpen(false);
+      navigate(`/shop?q=${encodeURIComponent(query)}`);
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await logoutApi({ refreshToken }).unwrap();
-    } catch {
-      // Ignore network errors during logout
-    } finally {
-      clearSessionState(dispatch);
-      navigate('/login');
-    }
+  const handleSearchResultClick = (productId: number) => {
+    setSearchDropdownOpen(false);
+    navigate(`/products/${productId}`);
+  };
+
+  const formatMoney = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`;
+
+  const renderSearchDropdown = () => {
+    if (!searchDropdownOpen || !trimmedSearch) return null;
+    return (
+      <div
+        role="listbox"
+        aria-label="Kết quả tìm kiếm sản phẩm"
+        style={{
+          position: 'absolute',
+          top: 'calc(100% + 6px)',
+          left: 0,
+          right: 0,
+          backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
+          border: `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
+          borderRadius: 12,
+          boxShadow: isDark ? '0 12px 28px rgba(0,0,0,0.45)' : '0 12px 28px rgba(15,23,42,0.14)',
+          zIndex: 1200,
+          overflow: 'hidden',
+          maxHeight: 420,
+          overflowY: 'auto',
+        }}
+      >
+        {searchResults.length === 0 ? (
+          <div
+            style={{
+              padding: '14px 16px',
+              fontSize: 13.5,
+              color: isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted,
+              textAlign: 'center',
+            }}
+          >
+            Không tìm thấy sản phẩm phù hợp
+          </div>
+        ) : (
+          searchResults.map((product, index) => (
+            <button
+              key={product.id}
+              type="button"
+              role="option"
+              aria-selected={false}
+              onClick={() => handleSearchResultClick(product.id)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                padding: '9px 14px',
+                border: 'none',
+                borderBottom:
+                  index < searchResults.length - 1
+                    ? `1px solid ${isDark ? STOREFRONT_COLORS.darkBorder : '#f1f5f9'}`
+                    : 'none',
+                backgroundColor: 'transparent',
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = isDark ? 'rgba(255,255,255,0.06)' : '#f8fafc';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent';
+              }}
+            >
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 8,
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  backgroundColor: isDark ? '#0f172a' : '#f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {product.imageUrl ? (
+                  <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                ) : (
+                  <ShoppingOutlined style={{ fontSize: 16, color: isDark ? '#64748b' : '#94a3b8' }} />
+                )}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    color: isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {product.name}
+                </div>
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark,
+                    marginTop: 2,
+                  }}
+                >
+                  {formatMoney(product.sellingPrice)}
+                </div>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    );
+  };
+
+  const handleLogout = () => {
+    Modal.confirm({
+      title: 'Bạn có chắc muốn đăng xuất?',
+      okText: 'Đăng xuất',
+      cancelText: 'Hủy',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await logoutApi({ refreshToken }).unwrap();
+        } catch {
+          // Ignore network errors during logout
+        } finally {
+          clearSessionState(dispatch);
+          navigate('/login');
+        }
+      },
+    });
   };
 
   const userInitials = (() => {
@@ -244,6 +409,12 @@ const CustomerLayoutContent: React.FC = () => {
   const mutedText = isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted;
   const mainText = isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark;
 
+  // WinMart-inspired vibrant leaf green header (Light) / calm dark header (Dark)
+  const headerBg = isDark ? '#0f172a' : STOREFRONT_COLORS.primaryDark;
+  const headerBorder = isDark ? 'rgba(34, 197, 94, 0.25)' : 'rgba(255, 255, 255, 0.16)';
+  const headerText = '#ffffff';
+  const headerSubText = isDark ? '#94a3b8' : 'rgba(255, 255, 255, 0.82)';
+
   return (
     <Layout
       style={{
@@ -254,51 +425,50 @@ const CustomerLayoutContent: React.FC = () => {
       }}
     >
       {/* ==========================================================
-          1. MAIN HEADER (Responsive)
+          1. MAIN HEADER (WinMart-Inspired Green Header, Responsive)
          ========================================================== */}
       <header
         style={{
-          backgroundColor: surfaceColor,
-          borderBottom: `1px solid ${borderColor}`,
-          padding: isMobile ? '12px 16px' : '14px 24px',
           position: 'sticky',
           top: 0,
           zIndex: 100,
+          boxShadow: isDark ? '0 2px 12px rgba(0,0,0,0.35)' : '0 2px 12px -4px rgba(15, 23, 42, 0.1)',
         }}
       >
+        <div
+          style={{
+            backgroundColor: headerBg,
+            borderBottom: `1px solid ${headerBorder}`,
+            padding: isMobile ? '10px 14px' : '11px 24px',
+          }}
+        >
         {isMobile ? (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Button
                   type="text"
-                  icon={<MenuOutlined style={{ fontSize: 19, color: mainText }} />}
+                  icon={<MenuOutlined style={{ fontSize: 19, color: headerText }} />}
                   onClick={() => setMobileDrawerOpen(true)}
                   aria-label="Mở menu điều hướng"
                   style={{ padding: 4 }}
                 />
                 <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
                   <StockFlowLogoMark size={28} />
-                  <span style={{ fontSize: 20, fontWeight: 800, color: mainText, letterSpacing: '-0.02em' }}>
+                  <span style={{ fontSize: 20, fontWeight: 800, color: headerText, letterSpacing: '-0.02em' }}>
                     StockFlow
                   </span>
                 </Link>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Button
-                  type="text"
-                  icon={<SearchOutlined style={{ fontSize: 18, color: mainText }} />}
-                  onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
-                  aria-label="Tìm kiếm sản phẩm"
-                  style={{ padding: 4 }}
-                />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <NotificationBell iconColor="#ffffff" compact />
 
                 <Tooltip title={isDark ? 'Chế độ Sáng' : 'Chế độ Tối'}>
                   <button
                     type="button"
                     onClick={toggleTheme}
-                    style={{ ...iconButtonStyle, color: isDark ? '#fbbf24' : mutedText, fontSize: 16 }}
+                    style={{ ...iconButtonStyle, color: isDark ? '#fbbf24' : '#ffffff', fontSize: 16 }}
                     aria-label="Đổi giao diện sáng tối"
                   >
                     {isDark ? <SunOutlined /> : <MoonOutlined />}
@@ -311,8 +481,8 @@ const CustomerLayoutContent: React.FC = () => {
                   style={iconButtonStyle}
                   aria-label={`Mở giỏ hàng (${totalCartQuantity} sản phẩm)`}
                 >
-                  <Badge count={totalCartQuantity} size="small" color={STOREFRONT_COLORS.primary}>
-                    <ShoppingCartOutlined style={{ fontSize: 20, color: mainText }} />
+                  <Badge count={totalCartQuantity} size="small" color={isDark ? '#22c55e' : '#f59e0b'}>
+                    <ShoppingCartOutlined style={{ fontSize: 20, color: headerText }} />
                   </Badge>
                 </button>
 
@@ -321,13 +491,14 @@ const CustomerLayoutContent: React.FC = () => {
                     <button type="button" style={iconButtonStyle} aria-label="Tài khoản">
                       <Avatar
                         style={{
-                          backgroundColor: STOREFRONT_COLORS.primary,
+                          backgroundColor: isDark ? STOREFRONT_COLORS.primary : 'rgba(255,255,255,0.22)',
                           color: '#ffffff',
                           fontSize: 11,
                           fontWeight: 700,
                           width: 28,
                           height: 28,
                           lineHeight: '28px',
+                          border: '1px solid rgba(255,255,255,0.35)',
                         }}
                       >
                         {userInitials}
@@ -340,10 +511,11 @@ const CustomerLayoutContent: React.FC = () => {
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: STOREFRONT_COLORS.primary,
+                      color: headerText,
                       textDecoration: 'none',
                       padding: '4px 10px',
-                      border: `1px solid ${STOREFRONT_COLORS.primary}`,
+                      border: '1px solid rgba(255,255,255,0.45)',
+                      backgroundColor: 'rgba(255,255,255,0.12)',
                       borderRadius: 8,
                     }}
                   >
@@ -353,18 +525,17 @@ const CustomerLayoutContent: React.FC = () => {
               </div>
             </div>
 
-            {mobileSearchOpen && (
+            <div ref={mobileSearchRef} style={{ position: 'relative', marginTop: 10 }}>
               <form
                 onSubmit={handleSearchSubmit}
                 style={{
-                  marginTop: 10,
                   display: 'flex',
                   alignItems: 'center',
-                  backgroundColor: isDark ? '#0f172a' : STOREFRONT_COLORS.bgLight,
-                  border: `1px solid ${borderColor}`,
-                  borderRadius: 10,
+                  backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                  border: `1px solid ${isDark ? borderColor : 'transparent'}`,
+                  borderRadius: 999,
                   overflow: 'hidden',
-                  padding: '2px 4px 2px 12px',
+                  padding: '2px 4px 2px 14px',
                   height: 40,
                 }}
               >
@@ -372,27 +543,33 @@ const CustomerLayoutContent: React.FC = () => {
                   type="text"
                   placeholder="Tìm sản phẩm, sữa, đồ uống, gia vị..."
                   value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  autoFocus
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSearchInput(value);
+                    setSearchDropdownOpen(value.trim().length > 0);
+                  }}
+                  onFocus={() => {
+                    if (searchInput.trim().length > 0) setSearchDropdownOpen(true);
+                  }}
                   style={{
                     flex: 1,
                     border: 'none',
                     outline: 'none',
                     backgroundColor: 'transparent',
                     fontSize: 13.5,
-                    color: mainText,
+                    color: isDark ? '#f8fafc' : '#0f172a',
                   }}
                 />
                 <button
                   type="submit"
                   aria-label="Tìm kiếm"
                   style={{
-                    backgroundColor: STOREFRONT_COLORS.primary,
+                    backgroundColor: STOREFRONT_COLORS.primaryDark,
                     color: '#ffffff',
                     border: 'none',
                     width: 34,
                     height: 32,
-                    borderRadius: 8,
+                    borderRadius: 999,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -402,21 +579,31 @@ const CustomerLayoutContent: React.FC = () => {
                   <SearchOutlined style={{ fontSize: 14 }} />
                 </button>
               </form>
-            )}
+              {renderSearchDropdown()}
+            </div>
           </div>
         ) : (
-          <div style={{ maxWidth: 1320, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {/* Top Row: Logo + Search + Action Icons */}
+          <div style={{ maxWidth: 1320, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {/* Top Row: Logo + Pill Search + Action Icons */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24 }}>
               <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
-                <StockFlowLogoMark size={36} />
+                <div
+                  style={{
+                    borderRadius: 10,
+                    backgroundColor: isDark ? STOREFRONT_COLORS.primary : 'rgba(255,255,255,0.18)',
+                    border: isDark ? 'none' : '1px solid rgba(255,255,255,0.35)',
+                    padding: 2,
+                  }}
+                >
+                  <StockFlowLogoMark size={34} />
+                </div>
                 <div>
                   <span
                     style={{
                       fontSize: 22,
                       fontWeight: 800,
                       letterSpacing: '-0.02em',
-                      color: mainText,
+                      color: headerText,
                       lineHeight: 1.05,
                       display: 'block',
                     }}
@@ -426,8 +613,8 @@ const CustomerLayoutContent: React.FC = () => {
                   <span
                     style={{
                       fontSize: 10,
-                      fontWeight: 600,
-                      color: mutedText,
+                      fontWeight: 700,
+                      color: headerSubText,
                       letterSpacing: '0.1em',
                       display: 'block',
                     }}
@@ -437,88 +624,109 @@ const CustomerLayoutContent: React.FC = () => {
                 </div>
               </Link>
 
-              <form
-                onSubmit={handleSearchSubmit}
-                style={{
-                  flex: 1,
-                  maxWidth: 540,
-                  display: 'flex',
-                  alignItems: 'center',
-                  backgroundColor: isDark ? '#0f172a' : STOREFRONT_COLORS.bgLight,
-                  border: `1px solid ${borderColor}`,
-                  borderRadius: 10,
-                  overflow: 'hidden',
-                  padding: '2px 4px 2px 14px',
-                  height: 42,
-                }}
-              >
-                <input
-                  type="text"
-                  placeholder="Tìm kiếm thực phẩm, sữa, đồ uống, gia vị..."
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
+              <div ref={desktopSearchRef} style={{ position: 'relative', flex: 1, maxWidth: 560 }}>
+                <form
+                  onSubmit={handleSearchSubmit}
                   style={{
-                    flex: 1,
-                    border: 'none',
-                    outline: 'none',
-                    backgroundColor: 'transparent',
-                    fontSize: 14,
-                    color: mainText,
-                    padding: '6px 4px',
-                  }}
-                />
-                <button
-                  type="submit"
-                  aria-label="Tìm kiếm"
-                  style={{
-                    backgroundColor: STOREFRONT_COLORS.primary,
-                    color: '#ffffff',
-                    border: 'none',
-                    height: 34,
-                    padding: '0 16px',
-                    borderRadius: 8,
-                    display: 'inline-flex',
+                    display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
+                    backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                    border: `1px solid ${isDark ? borderColor : 'transparent'}`,
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                    padding: '2px 4px 2px 18px',
+                    height: 44,
+                    boxShadow: isDark ? 'none' : '0 2px 8px rgba(0, 0, 0, 0.08)',
                   }}
                 >
-                  <SearchOutlined style={{ fontSize: 14 }} />
-                  <span>Tìm</span>
-                </button>
-              </form>
+                  <input
+                    type="text"
+                    placeholder="Tìm kiếm thực phẩm, sữa, đồ uống, gia vị..."
+                    value={searchInput}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setSearchInput(value);
+                      setSearchDropdownOpen(value.trim().length > 0);
+                    }}
+                    onFocus={() => {
+                      if (searchInput.trim().length > 0) setSearchDropdownOpen(true);
+                    }}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      outline: 'none',
+                      backgroundColor: 'transparent',
+                      fontSize: 14,
+                      color: isDark ? '#f8fafc' : '#0f172a',
+                      padding: '6px 4px',
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Tìm kiếm"
+                    style={{
+                      backgroundColor: STOREFRONT_COLORS.primaryDark,
+                      color: '#ffffff',
+                      border: 'none',
+                      height: 36,
+                      padding: '0 18px',
+                      borderRadius: 999,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <SearchOutlined style={{ fontSize: 14 }} />
+                    <span>Tìm</span>
+                  </button>
+                </form>
+                {renderSearchDropdown()}
+              </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
                 <Tooltip title={isDark ? 'Chế độ Sáng' : 'Chế độ Tối'}>
                   <button
                     type="button"
                     onClick={toggleTheme}
-                    style={{ ...iconButtonStyle, color: isDark ? '#fbbf24' : mutedText, fontSize: 17, width: 34, height: 34 }}
+                    style={{
+                      ...iconButtonStyle,
+                      color: isDark ? '#fbbf24' : '#ffffff',
+                      fontSize: 17,
+                      width: 34,
+                      height: 34,
+                      backgroundColor: 'rgba(255,255,255,0.1)',
+                    }}
                     aria-label="Đổi giao diện"
                   >
                     {isDark ? <SunOutlined /> : <MoonOutlined />}
                   </button>
                 </Tooltip>
 
-                <NotificationBell />
+                <NotificationBell iconColor="#ffffff" compact />
 
                 <Link
                   to="/wishlist"
                   style={{
                     ...iconButtonStyle,
+                    color: headerText,
                     textDecoration: 'none',
                     gap: 5,
                     fontSize: 17,
-                    padding: '4px 8px',
+                    padding: wishlistCount > 0 ? '6px 10px' : '6px',
+                    backgroundColor: 'rgba(255,255,255,0.12)',
+                    borderRadius: 999,
                   }}
                   aria-label={`Sản phẩm yêu thích (${wishlistCount})`}
                 >
-                  {wishlistCount > 0 ? <HeartFilled style={{ color: '#ef4444' }} /> : <HeartOutlined />}
-                  <span style={{ fontSize: 12, fontWeight: 700, color: wishlistCount > 0 ? '#ef4444' : mutedText }}>
-                    {wishlistCount}
-                  </span>
+                  {wishlistCount > 0 ? <HeartFilled style={{ color: '#fecaca' }} /> : <HeartOutlined />}
+                  {wishlistCount > 0 && (
+                    <span style={{ fontSize: 12, fontWeight: 700, color: headerText }}>
+                      {wishlistCount}
+                    </span>
+                  )}
                 </Link>
 
                 <button
@@ -527,17 +735,19 @@ const CustomerLayoutContent: React.FC = () => {
                   onClick={() => dispatch(setCartDrawerOpen(true))}
                   style={{
                     ...iconButtonStyle,
-                    padding: '6px 12px',
+                    padding: '7px 14px',
                     gap: 8,
-                    border: `1px solid ${borderColor}`,
-                    backgroundColor: isDark ? '#1e293b' : STOREFRONT_COLORS.bgLight,
+                    borderRadius: 999,
+                    border: '1px solid rgba(255,255,255,0.32)',
+                    backgroundColor: isDark ? '#1e293b' : 'rgba(255,255,255,0.16)',
+                    color: headerText,
                   }}
                   aria-label={`Mở giỏ hàng (${totalCartQuantity} sản phẩm)`}
                 >
-                  <Badge count={totalCartQuantity} size="small" color={STOREFRONT_COLORS.primary} offset={[2, -2]}>
-                    <ShoppingCartOutlined style={{ fontSize: 17, color: mainText }} />
+                  <Badge count={totalCartQuantity} size="small" color={isDark ? '#22c55e' : '#f59e0b'} offset={[2, -2]}>
+                    <ShoppingCartOutlined style={{ fontSize: 17, color: headerText }} />
                   </Badge>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: mainText }}>Giỏ hàng</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: headerText }}>Giỏ hàng</span>
                 </button>
 
                 <Dropdown menu={{ items: profileMenuItems }} placement="bottomRight" trigger={['click']}>
@@ -546,24 +756,27 @@ const CustomerLayoutContent: React.FC = () => {
                     style={{
                       ...iconButtonStyle,
                       gap: 8,
-                      padding: user ? '2px 6px' : '6px 12px',
-                      border: user ? 'none' : `1px solid ${STOREFRONT_COLORS.primary}`,
-                      color: user ? mainText : STOREFRONT_COLORS.primary,
+                      padding: user ? '2px 4px' : '7px 14px',
+                      borderRadius: 999,
+                      border: user ? 'none' : '1px solid rgba(255,255,255,0.45)',
+                      backgroundColor: user ? 'transparent' : 'rgba(255,255,255,0.12)',
+                      color: headerText,
                       fontSize: 13,
-                      fontWeight: 600,
+                      fontWeight: 700,
                     }}
                     aria-label="Menu tài khoản"
                   >
                     {user ? (
                       <Avatar
                         style={{
-                          backgroundColor: STOREFRONT_COLORS.primary,
+                          backgroundColor: isDark ? STOREFRONT_COLORS.primary : 'rgba(255,255,255,0.22)',
                           color: '#ffffff',
                           fontWeight: 700,
                           fontSize: 12,
-                          width: 30,
-                          height: 30,
-                          lineHeight: '30px',
+                          width: 32,
+                          height: 32,
+                          lineHeight: '32px',
+                          border: '1px solid rgba(255,255,255,0.4)',
                         }}
                       >
                         {userInitials}
@@ -579,31 +792,47 @@ const CustomerLayoutContent: React.FC = () => {
               </div>
             </div>
 
-            {/* Secondary Row: Clean Navigation */}
+          </div>
+        )}
+        </div>
+
+        {/* Clean White Secondary Navigation Bar (Desktop) */}
+        {!isMobile && (
+          <div
+            style={{
+              backgroundColor: surfaceColor,
+              borderBottom: `1px solid ${borderColor}`,
+              padding: '0 24px',
+            }}
+          >
             <div
               style={{
+                maxWidth: 1320,
+                margin: '0 auto',
+                height: 44,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                paddingTop: 10,
-                borderTop: `1px solid ${borderColor}`,
                 gap: 16,
               }}
             >
-              <nav aria-label="Điều hướng chính" style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+              <nav aria-label="Điều hướng chính" style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
                 {desktopNavItems.map((item) => {
                   const active = isNavActive(item.to);
                   return (
                     <Link
                       key={item.to}
                       to={item.to}
+                      className="sf-nav-link"
+                      aria-current={active ? 'page' : undefined}
                       style={{
                         fontSize: 13.5,
                         fontWeight: active ? 700 : 500,
-                        color: active ? STOREFRONT_COLORS.primary : mainText,
+                        color: active
+                          ? isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark
+                          : mainText,
                         textDecoration: 'none',
                         paddingBottom: 2,
-                        borderBottom: active ? `2px solid ${STOREFRONT_COLORS.primary}` : '2px solid transparent',
                       }}
                     >
                       {item.label}
@@ -616,9 +845,10 @@ const CustomerLayoutContent: React.FC = () => {
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: STOREFRONT_COLORS.primary,
+                      color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark,
                       textDecoration: 'none',
-                      border: `1px solid ${STOREFRONT_COLORS.primary}`,
+                      border: `1px solid ${isDark ? '#22c55e' : STOREFRONT_COLORS.primaryDark}`,
+                      backgroundColor: isDark ? 'rgba(34,197,94,0.12)' : '#f0fdf4',
                       padding: '2px 10px',
                       borderRadius: 6,
                     }}
@@ -632,9 +862,10 @@ const CustomerLayoutContent: React.FC = () => {
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: STOREFRONT_COLORS.secondary,
+                      color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark,
                       textDecoration: 'none',
-                      border: `1px solid ${STOREFRONT_COLORS.secondary}`,
+                      border: `1px solid ${isDark ? '#22c55e' : STOREFRONT_COLORS.primaryDark}`,
+                      backgroundColor: isDark ? 'rgba(34,197,94,0.12)' : '#f0fdf4',
                       padding: '2px 10px',
                       borderRadius: 6,
                     }}
@@ -655,9 +886,9 @@ const CustomerLayoutContent: React.FC = () => {
                   gap: 6,
                 }}
               >
-                <TagOutlined style={{ color: STOREFRONT_COLORS.primary }} />
+                <TagOutlined style={{ color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark }} />
                 <span>
-                  Nhập mã <strong style={{ color: STOREFRONT_COLORS.primary }}>CHAO2026</strong> giảm 10% đơn từ 150.000 ₫
+                  Nhập mã <strong style={{ color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark }}>CHAO2026</strong> giảm 10% đơn từ 150.000 ₫
                 </span>
               </Link>
             </div>
@@ -922,33 +1153,153 @@ const CustomerLayoutContent: React.FC = () => {
         </div>
       </Footer>
 
-      {/* Scroll To Top Button */}
-      {showScrollTop && (
-        <button
-          type="button"
-          onClick={scrollToTop}
-          style={{
-            position: 'fixed',
-            bottom: 24,
-            right: 24,
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            backgroundColor: surfaceColor,
-            border: `1px solid ${STOREFRONT_COLORS.primary}`,
-            color: STOREFRONT_COLORS.primary,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-            zIndex: 99,
-          }}
-          aria-label="Cuộn lên đầu trang"
-        >
-          <VerticalAlignTopOutlined />
-        </button>
-      )}
+      {/* Floating Contact Actions + Scroll To Top */}
+      <div
+        style={{
+          position: 'fixed',
+          bottom: isMobile ? 20 : 24,
+          right: isMobile ? 16 : 24,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: isMobile ? 10 : 12,
+          zIndex: 99,
+        }}
+      >
+        {showScrollTop && (
+          <Tooltip title="Cuộn lên đầu trang" placement="left">
+            <button
+              type="button"
+              onClick={scrollToTop}
+              style={{
+                width: isMobile ? 38 : 40,
+                height: isMobile ? 38 : 40,
+                borderRadius: '50%',
+                backgroundColor: surfaceColor,
+                border: `1px solid ${STOREFRONT_COLORS.primary}`,
+                color: STOREFRONT_COLORS.primary,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'scale(1.1)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'scale(1)';
+              }}
+              aria-label="Cuộn lên đầu trang"
+            >
+              <VerticalAlignTopOutlined />
+            </button>
+          </Tooltip>
+        )}
+
+        <Tooltip title="Chat Zalo (sắp ra mắt)" placement="left">
+          <button
+            type="button"
+            onClick={() => message.info('Tính năng đang được triển khai')}
+            aria-label="Chat Zalo (sắp ra mắt)"
+            style={{
+              width: isMobile ? 44 : 48,
+              height: isMobile ? 44 : 48,
+              borderRadius: '50%',
+              backgroundColor: '#0068FF',
+              border: '2px solid rgba(255,255,255,0.9)',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              boxShadow: '0 6px 16px rgba(0, 104, 255, 0.35)',
+              fontSize: isMobile ? 11 : 12,
+              fontWeight: 800,
+              letterSpacing: '-0.02em',
+              transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'scale(1.1)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
+          >
+            Zalo
+          </button>
+        </Tooltip>
+
+        <Tooltip title="Messenger (sắp ra mắt)" placement="left">
+          <button
+            type="button"
+            onClick={() => message.info('Tính năng đang được triển khai')}
+            aria-label="Messenger (sắp ra mắt)"
+            style={{
+              width: isMobile ? 44 : 48,
+              height: isMobile ? 44 : 48,
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #00B2FF 0%, #006AFF 100%)',
+              border: '2px solid rgba(255,255,255,0.9)',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              boxShadow: '0 6px 16px rgba(0, 132, 255, 0.35)',
+              transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'scale(1.1)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
+          >
+            <svg
+              width={isMobile ? 20 : 22}
+              height={isMobile ? 20 : 22}
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 2C6.48 2 2 6.14 2 11.24c0 2.9 1.45 5.49 3.72 7.18V22l3.4-1.87c.91.25 1.88.39 2.88.39 5.52 0 10-4.14 10-9.28S17.52 2 12 2zm1 12.48l-2.55-2.72-4.97 2.72 5.47-5.8 2.61 2.72 4.91-2.72-5.47 5.8z" />
+            </svg>
+          </button>
+        </Tooltip>
+
+        <Tooltip title="Trợ lý Chatbot (sắp ra mắt)" placement="left">
+          <button
+            type="button"
+            onClick={() => message.info('Tính năng đang được triển khai')}
+            aria-label="Trợ lý Chatbot (sắp ra mắt)"
+            style={{
+              width: isMobile ? 44 : 48,
+              height: isMobile ? 44 : 48,
+              borderRadius: '50%',
+              backgroundColor: '#15803D',
+              border: '2px solid rgba(255,255,255,0.9)',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              boxShadow: '0 6px 16px rgba(21, 128, 61, 0.35)',
+              fontSize: isMobile ? 19 : 21,
+              transition: 'transform 0.18s ease, box-shadow 0.18s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'scale(1.1)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
+          >
+            <RobotOutlined />
+          </button>
+        </Tooltip>
+      </div>
 
       <CartDrawer />
       <CheckoutModal />

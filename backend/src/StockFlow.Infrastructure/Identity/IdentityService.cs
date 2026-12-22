@@ -234,4 +234,26 @@ public class IdentityService : IIdentityService
         var users = await _userManager.GetUsersInRoleAsync(roleName);
         return users.Select(u => u.Id).ToList();
     }
+
+    public async Task<IReadOnlyList<IdentityUserDto>> GetUsersInRoleAsync(string roleName)
+    {
+        var users = await _userManager.GetUsersInRoleAsync(roleName);
+        var result = new List<IdentityUserDto>(users.Count);
+
+        foreach (var user in users.OrderByDescending(u => u.CreatedAt))
+        {
+            var isLocked = await _userManager.IsLockedOutAsync(user);
+            var roles = await _userManager.GetRolesAsync(user);
+            result.Add(new IdentityUserDto(
+                user.Id,
+                user.Email ?? string.Empty,
+                user.FullName,
+                user.IsActive,
+                isLocked,
+                roles,
+                user.PhoneNumber));
+        }
+
+        return result;
+    }
 }

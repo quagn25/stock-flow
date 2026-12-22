@@ -23,10 +23,11 @@ import {
   GiftOutlined,
   CloseCircleOutlined,
 } from '@ant-design/icons';
-import { useGetMyAddressesQuery, useCreateAddressMutation } from '../../customers/customerApi';
+import { useGetMyAddressesQuery, useCreateAddressMutation, useGetMyProfileQuery } from '../../customers/customerApi';
+import { applyAddressApiError, VN_MOBILE_PHONE_REGEX } from '../../customers/addressValidation';
 import { useCreateOrderMutation } from '../../orders/orderApi';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
-import { clearCart, setCheckoutOpen, applyCoupon, removeCoupon } from '../cartSlice';
+import { clearCart, setCheckoutOpen, applyCoupon, removeCoupon, calculateCouponDiscount } from '../cartSlice';
 import type { PaymentMethod } from '../../orders/types';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useValidateCouponMutation, useGetAvailableCouponsQuery } from '../../coupons/couponApi';
@@ -34,6 +35,33 @@ import { useTheme } from '../../../context/ThemeContext';
 
 const { Text, Paragraph } = Typography;
 const { TextArea } = Input;
+
+const ADDRESS_DRAFT_STORAGE_KEY = 'stockflow_address_draft';
+
+const loadAddressDraft = (): Record<string, unknown> => {
+  try {
+    const raw = sessionStorage.getItem(ADDRESS_DRAFT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveAddressDraft = (values: Record<string, unknown>) => {
+  try {
+    sessionStorage.setItem(ADDRESS_DRAFT_STORAGE_KEY, JSON.stringify(values));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const clearAddressDraft = () => {
+  try {
+    sessionStorage.removeItem(ADDRESS_DRAFT_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+};
 
 export const CheckoutModal: React.FC = () => {
   const [form] = Form.useForm();
@@ -43,9 +71,10 @@ export const CheckoutModal: React.FC = () => {
   const dispatch = useAppDispatch();
   const { isDark } = useTheme();
   const { items, isCheckoutOpen, appliedCoupon } = useAppSelector((state) => state.cart);
-  const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
 
   const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
+  const [addressDraft, setAddressDraft] = useState<Record<string, unknown>>(() => loadAddressDraft());
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -54,6 +83,10 @@ export const CheckoutModal: React.FC = () => {
   const [validateCoupon, { isLoading: isValidatingCoupon }] = useValidateCouponMutation();
   const { data: availableCoupons = [] } = useGetAvailableCouponsQuery(undefined, {
     skip: !isCheckoutOpen,
+  });
+
+  const { data: profile } = useGetMyProfileQuery(undefined, {
+    skip: !isCheckoutOpen || !isAuthenticated,
   });
 
   const { data: addresses, isLoading: isAddressLoading, refetch: refetchAddresses } = useGetMyAddressesQuery(
@@ -66,24 +99,7 @@ export const CheckoutModal: React.FC = () => {
 
   const subTotal = items.reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0);
 
-  // Tính lại chiết khấu voucher thực tế theo subTotal (không dùng stale discountAmount làm trần)
-  let currentDiscount = 0;
-  let couponBelowMin = false;
-  if (appliedCoupon && subTotal > 0) {
-    if (appliedCoupon.minOrderAmount && subTotal < appliedCoupon.minOrderAmount) {
-      couponBelowMin = true;
-      currentDiscount = 0;
-    } else if (appliedCoupon.discountType === 1) {
-      currentDiscount = Math.round(subTotal * (appliedCoupon.discountValue / 100));
-      if (appliedCoupon.maxDiscountAmount && appliedCoupon.maxDiscountAmount > 0 && currentDiscount > appliedCoupon.maxDiscountAmount) {
-        currentDiscount = appliedCoupon.maxDiscountAmount;
-      }
-    } else {
-      currentDiscount = Math.min(appliedCoupon.discountValue || appliedCoupon.discountAmount, subTotal);
-    }
-  }
-
-  const finalTotal = Math.max(0, subTotal - currentDiscount);
+  const { currentDiscount, couponBelowMin, finalTotal } = calculateCouponDiscount(appliedCoupon, subTotal);
 
   const handleClose = () => {
     dispatch(setCheckoutOpen(false));
@@ -95,21 +111,64 @@ export const CheckoutModal: React.FC = () => {
       ? (addresses.find((a) => a.isDefault) || addresses[0]).id
       : null);
 
+  const handleOpenAddressModal = () => {
+    const savedDraft = Object.keys(addressDraft).length > 0 ? addressDraft : loadAddressDraft();
+    const draftRecipient = String(savedDraft.recipientName ?? '').trim();
+    const draftPhone = String(savedDraft.phone ?? '').trim();
+    const prefillValues: Record<string, unknown> = {
+      ...savedDraft,
+      recipientName: draftRecipient || profile?.fullName || user?.fullName || undefined,
+      phone: draftPhone || profile?.phoneNumber || undefined,
+    };
+    setIsAddingNewAddress(true);
+    setTimeout(() => {
+      addressForm.setFieldsValue(prefillValues);
+    }, 0);
+  };
+
+  const handleCloseAddressModal = () => {
+    const currentValues = addressForm.getFieldsValue();
+    setAddressDraft(currentValues);
+    saveAddressDraft(currentValues);
+    setIsAddingNewAddress(false);
+  };
+
   const handleAddNewAddress = async () => {
     try {
       const values = await addressForm.validateFields();
       const newAddr = await createAddress({
-        ...values,
+        recipientName: String(values.recipientName ?? '').trim(),
+        phone: String(values.phone ?? '').trim(),
+        addressLine: String(values.addressLine ?? '').trim(),
+        ward: String(values.ward ?? '').trim(),
+        district: '',
+        province: String(values.province ?? '').trim(),
         isDefault: addresses?.length === 0,
       }).unwrap();
 
       message.success('Đã thêm địa chỉ giao hàng thành công!');
-      setIsAddingNewAddress(false);
+      clearAddressDraft();
+      setAddressDraft({});
       addressForm.resetFields();
+      setIsAddingNewAddress(false);
       refetchAddresses();
       setSelectedAddressId(newAddr.id);
-    } catch {
-      message.error('Không thể lưu địa chỉ. Vui lòng kiểm tra lại thông tin.');
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'errorFields' in err) {
+        const errorFields = (err as { errorFields: Array<{ name: (string | number)[]; errors: string[] }> }).errorFields;
+        const firstField = errorFields[0];
+        if (firstField) {
+          addressForm.scrollToField(firstField.name, { behavior: 'smooth', block: 'center' });
+          const firstMsg = firstField.errors?.[0];
+          if (firstMsg) {
+            message.error(firstMsg);
+          }
+        }
+        return;
+      }
+      message.error(
+        applyAddressApiError(err, addressForm, 'Không thể lưu địa chỉ giao hàng. Vui lòng thử lại sau.')
+      );
     }
   };
 
@@ -141,7 +200,7 @@ export const CheckoutModal: React.FC = () => {
         );
         message.success({
           content: `Đã áp dụng mã ${res.code}: Giảm ${res.discountAmount.toLocaleString('vi-VN')} ₫`,
-          icon: <CheckCircleOutlined style={{ color: '#0D9468' }} />,
+          icon: <CheckCircleOutlined style={{ color: '#15803d' }} />,
         });
         setCouponInput('');
       } else {
@@ -188,7 +247,7 @@ export const CheckoutModal: React.FC = () => {
 
       message.success({
         content: `Đặt hàng thành công! Mã đơn: ${result.orderCode || '#' + result.id}`,
-        icon: <CheckCircleOutlined style={{ color: '#0D9468' }} />,
+        icon: <CheckCircleOutlined style={{ color: '#15803d' }} />,
         duration: 4,
       });
 
@@ -203,10 +262,11 @@ export const CheckoutModal: React.FC = () => {
   };
 
   return (
+    <>
     <Modal
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <EnvironmentOutlined style={{ color: '#0D9468', fontSize: '20px' }} />
+          <EnvironmentOutlined style={{ color: '#15803d', fontSize: '20px' }} />
           <span>Xác nhận Đặt hàng & Giao tận nơi</span>
         </div>
       }
@@ -227,7 +287,7 @@ export const CheckoutModal: React.FC = () => {
                   handleClose();
                   navigate('/login', { state: { from: location, reason: 'checkout' } });
                 }}
-                style={{ backgroundColor: '#0D9468' }}
+                style={{ backgroundColor: '#15803d' }}
               >
                 Đăng nhập để đặt hàng
               </Button>,
@@ -242,7 +302,7 @@ export const CheckoutModal: React.FC = () => {
                 loading={isCreatingOrder}
                 onClick={handlePlaceOrder}
                 style={{
-                  backgroundColor: '#0D9468',
+                  backgroundColor: '#15803d',
                   paddingLeft: 24,
                   paddingRight: 24,
                   fontWeight: 600,
@@ -281,118 +341,41 @@ export const CheckoutModal: React.FC = () => {
 
           {/* 1. Chọn địa chỉ giao hàng */}
           <div style={{ marginBottom: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
               <Text strong style={{ fontSize: '14px' }}>
                 Địa chỉ nhận hàng
               </Text>
-              {!isAddingNewAddress && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Button
+                  type="link"
+                  onClick={() => {
+                    handleClose();
+                    navigate('/addresses');
+                  }}
+                  style={{ padding: 0, fontSize: '13px' }}
+                >
+                  Quản lý sổ địa chỉ
+                </Button>
                 <Button
                   type="link"
                   icon={<PlusOutlined />}
-                  onClick={() => setIsAddingNewAddress(true)}
-                  style={{ color: '#0D9468', padding: 0 }}
+                  onClick={handleOpenAddressModal}
+                  style={{ color: '#15803d', padding: 0, fontWeight: 600 }}
                 >
                   Thêm địa chỉ mới
                 </Button>
-              )}
+              </div>
             </div>
-
-            {/* Form thêm địa chỉ mới */}
-            {isAddingNewAddress && (
-              <Card
-                size="small"
-                style={{
-                  marginBottom: 16,
-                  background: isDark ? '#1e293b' : '#f8fafc',
-                  borderRadius: '8px',
-                  border: isDark ? '1px dashed #475569' : '1px dashed #cbd5e1',
-                }}
-                title={<span style={{ fontSize: '13px' }}>Thông tin địa chỉ mới</span>}
-                extra={
-                  <Button type="text" size="small" onClick={() => setIsAddingNewAddress(false)}>
-                    Hủy
-                  </Button>
-                }
-              >
-                <Form form={addressForm} layout="vertical">
-                  <div style={{ display: 'flex', gap: '12px' }}>
-                    <Form.Item
-                      name="recipientName"
-                      label="Họ tên người nhận"
-                      rules={[{ required: true, message: 'Vui lòng nhập tên người nhận!' }]}
-                      style={{ flex: 1, marginBottom: 12 }}
-                    >
-                      <Input placeholder="Nguyễn Văn A" />
-                    </Form.Item>
-                    <Form.Item
-                      name="phone"
-                      label="Số điện thoại"
-                      rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
-                      style={{ flex: 1, marginBottom: 12 }}
-                    >
-                      <Input placeholder="0912345678" />
-                    </Form.Item>
-                  </div>
-
-                  <Form.Item
-                    name="addressLine"
-                    label="Địa chỉ cụ thể (Số nhà, đường)"
-                    rules={[{ required: true, message: 'Vui lòng nhập số nhà, tên đường!' }]}
-                    style={{ marginBottom: 12 }}
-                  >
-                    <Input placeholder="123 Đường Lê Lợi" />
-                  </Form.Item>
-
-                  <div style={{ display: 'flex', gap: '12px' }}>
-                    <Form.Item
-                      name="ward"
-                      label="Phường / Xã"
-                      rules={[{ required: true, message: 'Vui lòng nhập phường/xã!' }]}
-                      style={{ flex: 1, marginBottom: 12 }}
-                    >
-                      <Input placeholder="Phường Bến Nghé" />
-                    </Form.Item>
-                    <Form.Item
-                      name="district"
-                      label="Quận / Huyện"
-                      rules={[{ required: true, message: 'Vui lòng nhập quận/huyện!' }]}
-                      style={{ flex: 1, marginBottom: 12 }}
-                    >
-                      <Input placeholder="Quận 1" />
-                    </Form.Item>
-                    <Form.Item
-                      name="province"
-                      label="Tỉnh / Thành phố"
-                      rules={[{ required: true, message: 'Vui lòng nhập tỉnh/thành!' }]}
-                      style={{ flex: 1, marginBottom: 12 }}
-                    >
-                      <Input placeholder="TP. Hồ Chí Minh" />
-                    </Form.Item>
-                  </div>
-
-                  <Button
-                    type="primary"
-                    loading={isCreatingAddress}
-                    onClick={handleAddNewAddress}
-                    style={{ backgroundColor: '#0D9468', borderRadius: '6px' }}
-                  >
-                    Lưu và chọn địa chỉ này
-                  </Button>
-                </Form>
-              </Card>
-            )}
 
             {/* Danh sách địa chỉ có sẵn */}
             {isAddressLoading ? (
               <Paragraph type="secondary">Đang tải sổ địa chỉ...</Paragraph>
             ) : !addresses || addresses.length === 0 ? (
-              !isAddingNewAddress && (
-                <Alert
-                  type="info"
-                  message="Bạn chưa có địa chỉ nhận hàng nào. Hãy bấm 'Thêm địa chỉ mới' ở trên."
-                  showIcon
-                />
-              )
+              <Alert
+                type="info"
+                message="Bạn chưa có địa chỉ nhận hàng nào. Hãy bấm 'Thêm địa chỉ mới' ở trên."
+                showIcon
+              />
             ) : (
               <Radio.Group
                 value={effectiveAddressId}
@@ -407,13 +390,13 @@ export const CheckoutModal: React.FC = () => {
                       borderRadius: '8px',
                       cursor: 'pointer',
                       border: effectiveAddressId === addr.id
-                        ? '2px solid #0D9468'
+                        ? '2px solid #15803d'
                         : isDark
                         ? '1px solid #334155'
                         : '1px solid #e2e8f0',
                       backgroundColor: effectiveAddressId === addr.id
                         ? isDark
-                          ? 'rgba(13, 148, 104, 0.16)'
+                          ? 'rgba(22, 163, 74, 0.16)'
                           : '#f0fdf4'
                         : isDark
                         ? '#111827'
@@ -430,7 +413,7 @@ export const CheckoutModal: React.FC = () => {
                           {addr.isDefault && <Tag color="green">Mặc định</Tag>}
                         </div>
                         <Text type="secondary" style={{ fontSize: '13px', display: 'block', marginTop: '2px' }}>
-                          {addr.addressLine}, {addr.ward}, {addr.district}, {addr.province}
+                          {[addr.addressLine, addr.ward, addr.district, addr.province].filter(Boolean).join(', ')}
                         </Text>
                       </div>
                     </div>
@@ -464,7 +447,7 @@ export const CheckoutModal: React.FC = () => {
                     gap: '8px',
                   }}
                 >
-                  <DollarOutlined style={{ fontSize: '18px', color: '#0D9468' }} />
+                  <DollarOutlined style={{ fontSize: '18px', color: '#15803d' }} />
                   <div>
                     <div style={{ fontWeight: 600 }}>Thanh toán khi nhận hàng (COD)</div>
                     <div style={{ fontSize: '11.5px', color: '#6b7280' }}>Nhận hàng, kiểm tra rồi trả tiền</div>
@@ -497,15 +480,15 @@ export const CheckoutModal: React.FC = () => {
             style={{
               padding: '12px 14px',
               borderRadius: '10px',
-              background: isDark ? 'rgba(13, 148, 104, 0.12)' : '#f0fdf4',
-              border: isDark ? '1px dashed #047857' : '1px dashed #86efac',
+              background: isDark ? 'rgba(22, 163, 74, 0.12)' : '#f0fdf4',
+              border: isDark ? '1px dashed #166534' : '1px dashed #86efac',
               marginBottom: 16,
             }}
           >
             {appliedCoupon ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Space>
-                  <GiftOutlined style={{ color: '#0D9468', fontSize: '18px' }} />
+                  <GiftOutlined style={{ color: '#15803d', fontSize: '18px' }} />
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Tag color={couponBelowMin ? 'warning' : 'green'} style={{ fontWeight: 600, fontSize: '12px', margin: 0 }}>
@@ -516,7 +499,7 @@ export const CheckoutModal: React.FC = () => {
                           Cần đơn từ {(appliedCoupon.minOrderAmount ?? 0).toLocaleString('vi-VN')} ₫
                         </Text>
                       ) : (
-                        <Text strong style={{ color: '#0D9468', fontSize: '13px' }}>
+                        <Text strong style={{ color: '#15803d', fontSize: '13px' }}>
                           -{currentDiscount.toLocaleString('vi-VN')} ₫
                         </Text>
                       )}
@@ -543,7 +526,7 @@ export const CheckoutModal: React.FC = () => {
             ) : (
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-                  <GiftOutlined style={{ color: '#0D9468' }} />
+                  <GiftOutlined style={{ color: '#15803d' }} />
                   <Text strong style={{ fontSize: '13px' }}>Mã khuyến mãi / Voucher</Text>
                 </div>
                 <Space.Compact orientation="horizontal" style={{ width: '100%' }}>
@@ -558,7 +541,7 @@ export const CheckoutModal: React.FC = () => {
                     type="primary"
                     onClick={() => handleApplyCoupon()}
                     loading={isValidatingCoupon}
-                    style={{ backgroundColor: '#0D9468' }}
+                    style={{ backgroundColor: '#15803d' }}
                   >
                     Áp dụng
                   </Button>
@@ -633,7 +616,7 @@ export const CheckoutModal: React.FC = () => {
             </div>
 
             {appliedCoupon && !couponBelowMin && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0D9468' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d' }}>
                 <span>Ưu đãi ({appliedCoupon.code}):</span>
                 <span>-{currentDiscount.toLocaleString('vi-VN')} ₫</span>
               </div>
@@ -648,7 +631,7 @@ export const CheckoutModal: React.FC = () => {
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text strong style={{ fontSize: '15px' }}>Tổng thanh toán:</Text>
-              <Text strong style={{ fontSize: '22px', color: '#0D9468' }}>
+              <Text strong style={{ fontSize: '22px', color: '#15803d' }}>
                 {finalTotal.toLocaleString('vi-VN')} ₫
               </Text>
             </div>
@@ -656,6 +639,165 @@ export const CheckoutModal: React.FC = () => {
         </>
       )}
     </Modal>
+
+    {/* Modal riêng để thêm địa chỉ mới (giữ nháp khi đóng chưa lưu) */}
+    <Modal
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <EnvironmentOutlined style={{ color: '#15803d', fontSize: '18px' }} />
+          <span>Thêm địa chỉ giao hàng mới</span>
+        </div>
+      }
+      open={isAddingNewAddress}
+      onCancel={handleCloseAddressModal}
+      centered
+      width={560}
+      styles={{
+        body: {
+          paddingTop: 12,
+          color: isDark ? '#f8fafc' : undefined,
+        },
+      }}
+      footer={[
+        <Button key="cancel" onClick={handleCloseAddressModal} disabled={isCreatingAddress}>
+          Hủy
+        </Button>,
+        <Button
+          key="save"
+          type="primary"
+          loading={isCreatingAddress}
+          onClick={handleAddNewAddress}
+          style={{ backgroundColor: '#15803d', fontWeight: 600 }}
+        >
+          Lưu và chọn địa chỉ này
+        </Button>,
+      ]}
+    >
+      <Form
+        form={addressForm}
+        layout="vertical"
+        onValuesChange={(_, allValues) => {
+          setAddressDraft(allValues);
+          saveAddressDraft(allValues);
+        }}
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <Form.Item
+            name="recipientName"
+            label="Họ tên người nhận"
+            rules={[
+              { required: true, whitespace: true, message: 'Vui lòng nhập họ tên người nhận.' },
+              {
+                validator: (_, value?: string) => {
+                  const trimmed = (value ?? '').trim();
+                  if (!trimmed) return Promise.resolve();
+                  if (trimmed.length < 2) {
+                    return Promise.reject(new Error('Họ tên người nhận phải có ít nhất 2 ký tự.'));
+                  }
+                  if (trimmed.length > 100) {
+                    return Promise.reject(new Error('Họ tên người nhận tối đa 100 ký tự.'));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+            style={{ marginBottom: 14 }}
+          >
+            <Input placeholder="Nguyễn Văn A" maxLength={100} />
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="Số điện thoại"
+            rules={[
+              { required: true, whitespace: true, message: 'Vui lòng nhập số điện thoại.' },
+              {
+                validator: (_, value?: string) => {
+                  const trimmed = (value ?? '').trim();
+                  if (!trimmed) return Promise.resolve();
+                  if (!VN_MOBILE_PHONE_REGEX.test(trimmed)) {
+                  return Promise.reject(
+                    new Error('Số điện thoại phải gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.')
+                  );
+                }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+            style={{ marginBottom: 14 }}
+          >
+            <Input placeholder="0912345678" maxLength={10} />
+          </Form.Item>
+        </div>
+
+        <Form.Item
+          name="addressLine"
+          label="Địa chỉ cụ thể (Số nhà, tên đường)"
+          rules={[
+            { required: true, whitespace: true, message: 'Vui lòng nhập địa chỉ chi tiết (số nhà, tên đường).' },
+            {
+              validator: (_, value?: string) => {
+                const trimmed = (value ?? '').trim();
+                if (!trimmed) return Promise.resolve();
+                if (trimmed.length < 5) {
+                  return Promise.reject(new Error('Địa chỉ chi tiết phải có ít nhất 5 ký tự.'));
+                }
+                if (trimmed.length > 200) {
+                  return Promise.reject(new Error('Địa chỉ chi tiết tối đa 200 ký tự.'));
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
+          style={{ marginBottom: 14 }}
+        >
+          <Input placeholder="123 Đường Cầu Giấy" />
+        </Form.Item>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <Form.Item
+            name="ward"
+            label="Phường / Xã"
+            rules={[
+              { required: true, whitespace: true, message: 'Vui lòng nhập Phường / Xã.' },
+              {
+                validator: (_, value?: string) => {
+                  const trimmed = (value ?? '').trim();
+                  if (!trimmed) return Promise.resolve();
+                  if (trimmed.length < 2) {
+                    return Promise.reject(new Error('Tên Phường / Xã phải có ít nhất 2 ký tự.'));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+            style={{ marginBottom: 14 }}
+          >
+            <Input placeholder="Phường Dịch Vọng Hậu" />
+          </Form.Item>
+          <Form.Item
+            name="province"
+            label="Tỉnh / Thành phố"
+            rules={[
+              { required: true, whitespace: true, message: 'Vui lòng nhập Tỉnh / Thành phố.' },
+              {
+                validator: (_, value?: string) => {
+                  const trimmed = (value ?? '').trim();
+                  if (!trimmed) return Promise.resolve();
+                  if (trimmed.length < 2) {
+                    return Promise.reject(new Error('Tên Tỉnh / Thành phố phải có ít nhất 2 ký tự.'));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+            style={{ marginBottom: 14 }}
+          >
+            <Input placeholder="TP. Hà Nội" />
+          </Form.Item>
+        </div>
+      </Form>
+    </Modal>
+    </>
   );
 };
 

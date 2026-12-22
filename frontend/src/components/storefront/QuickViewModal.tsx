@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Modal, InputNumber } from 'antd';
+import { Modal, InputNumber, message } from 'antd';
 import { ShoppingCartOutlined, HeartOutlined, HeartFilled } from '@ant-design/icons';
+import { useNavigate, useLocation } from 'react-router-dom';
 import type { ProductDto } from '../../features/products/types';
 import { useTheme } from '../../context/ThemeContext';
+import { useAppSelector } from '../../store/hooks';
 import { STOREFRONT_COLORS } from './tokens';
 
 export interface QuickViewModalProps {
@@ -23,9 +25,20 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
   onToggleWishlist,
 }) => {
   const { isDark } = useTheme();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const [quantity, setQuantity] = useState<number>(1);
 
   if (!product) return null;
+
+  const availableStock =
+    product.availableQuantity !== undefined
+      ? product.availableQuantity
+      : product.isInStock === false
+      ? 0
+      : undefined;
+  const isOutOfStock = availableStock !== undefined && availableStock <= 0;
 
   const textMain = isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark;
   const textMuted = isDark ? '#94a3b8' : STOREFRONT_COLORS.textMuted;
@@ -148,20 +161,59 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
             Mã SKU: <strong style={{ color: textMain }}>{product.sku}</strong>
             <br />
             Đơn vị tính: <strong style={{ color: textMain }}>{product.unit || 'Cái'}</strong>
+            <br />
+            Tình trạng:{' '}
+            <strong style={{ color: isOutOfStock ? '#ef4444' : STOREFRONT_COLORS.primary }}>
+              {isOutOfStock
+                ? 'Tạm hết hàng'
+                : availableStock !== undefined
+                ? `Còn ${availableStock} ${product.unit || 'sản phẩm'}`
+                : 'Còn hàng'}
+            </strong>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 'auto' }}>
             <InputNumber
               min={1}
-              max={99}
+              max={999}
+              disabled={isOutOfStock}
               value={quantity}
-              onChange={(val) => setQuantity(val || 1)}
+              onChange={(val) => {
+                if (!val || val <= 0) return;
+                if (availableStock !== undefined && val > availableStock) {
+                  message.error(`Chỉ còn ${availableStock} sản phẩm trong kho`);
+                  setQuantity(Math.max(1, availableStock));
+                  return;
+                }
+                setQuantity(val);
+              }}
               style={{ width: 75 }}
               aria-label="Số lượng"
             />
             <button
               type="button"
               onClick={(e) => {
+                if (isOutOfStock) {
+                  message.error('Sản phẩm tạm hết hàng');
+                  return;
+                }
+                if (availableStock !== undefined && quantity > availableStock) {
+                  message.error(`Chỉ còn ${availableStock} sản phẩm trong kho`);
+                  setQuantity(Math.max(1, availableStock));
+                  return;
+                }
+                if (!isAuthenticated) {
+                  e.stopPropagation();
+                  Modal.confirm({
+                    title: 'Yêu cầu đăng nhập',
+                    content: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng',
+                    okText: 'Đăng nhập',
+                    cancelText: 'Hủy',
+                    centered: true,
+                    onOk: () => navigate('/login', { state: { from: location } }),
+                  });
+                  return;
+                }
                 onAddToCart(product, quantity, e);
                 handleClose();
               }}
@@ -174,7 +226,8 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                 padding: '9px 18px',
                 fontSize: 13,
                 fontWeight: 700,
-                cursor: 'pointer',
+                cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                opacity: isOutOfStock ? 0.6 : 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -182,13 +235,15 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                 transition: 'background-color 0.2s ease',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = STOREFRONT_COLORS.primaryDark;
+                if (!isOutOfStock) {
+                  e.currentTarget.style.backgroundColor = STOREFRONT_COLORS.primaryDark;
+                }
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor = STOREFRONT_COLORS.primary;
               }}
             >
-              <ShoppingCartOutlined /> Thêm vào giỏ
+              <ShoppingCartOutlined /> {isOutOfStock ? 'Hết hàng' : 'Thêm vào giỏ'}
             </button>
 
             {onToggleWishlist && (

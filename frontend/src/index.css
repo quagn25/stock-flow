@@ -1,19 +1,30 @@
 :root {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-serif: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  
-  --color-primary-dark: #0A7552;
-  --color-primary-light: #0D9468;
-  --color-accent: #0F766E;
-  --color-bg-light: #F8FAFC;
+
+  --color-primary-dark: #166534;
+  --color-primary-light: #16A34A;
+  --color-accent: #15803D;
+  --color-bg-light: #F4F6F5;
   --color-bg-white: #FFFFFF;
   --color-text-main: #0F172A;
   --color-text-muted: #64748B;
-  --color-border: #E2E8F0;
-  
-  --color-surface-subtle: #F1F5F9;
-  --color-surface-hover: #F8FAFC;
-  --color-surface-success: #ECFDF5;
+  --color-border: #E2E8E4;
+
+  --color-surface-subtle: #F0FDF4;
+  --color-surface-hover: #F4F6F5;
+  --color-surface-success: #DCFCE7;
+
+  /* Elevation & Motion Tokens */
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+  --duration-slow: 360ms;
+  --shadow-card-hover: 0 10px 26px -10px rgba(21, 128, 61, 0.14), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --focus-ring: 0 0 0 3px rgba(22, 163, 74, 0.18);
 }
 
 .dark {
@@ -23,22 +34,59 @@
   --color-text-muted: #94A3B8;
   --color-border: #1F2937;
   --color-surface-subtle: #1E293B;
-  --color-surface-hover: #1E293B;
-  --color-surface-success: rgba(16, 185, 129, 0.14);
+  --color-surface-hover: #161F30;
+  --color-surface-success: rgba(34, 197, 94, 0.14);
+  --shadow-card-hover: 0 14px 32px -12px rgba(0, 0, 0, 0.55);
+  --focus-ring: 0 0 0 3px rgba(34, 197, 94, 0.24);
+}
+
+/* Browser Surface Theming */
+::selection {
+  background-color: rgba(22, 163, 74, 0.18);
+  color: var(--color-text-main);
+}
+
+.dark ::selection {
+  background-color: rgba(34, 197, 94, 0.32);
+  color: #f8fafc;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+/* Sleek Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.28);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.48);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.22);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.4);
 }
 
 .dark .storefront-product-card {
   background-color: var(--color-bg-white);
   border-color: var(--color-border);
-}
-
-.dark .storefront-category-card {
-  background-color: var(--color-surface-subtle);
-  border-color: var(--color-border);
-}
-
-.dark .storefront-category-card:hover {
-  background-color: var(--color-bg-white);
 }
 
 .dark .scroll-to-top-btn {
@@ -65,12 +113,19 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-marquee,
-  .animate-spin-slow,
-  .animate-float,
-  .animate-pulse-gentle,
-  .cart-bounce-effect {
+  .cart-bounce-effect,
+  .sf-page-enter,
+  .sf-fade-up {
     animation: none !important;
+    transform: none !important;
+  }
+
+  .sf-kpi-card,
+  .sf-card-interactive,
+  .storefront-product-card {
+    transition-property: color, background-color, border-color, opacity !important;
+    transition-duration: 120ms !important;
+    transform: none !important;
   }
 
   html {
@@ -92,42 +147,49 @@ body {
   font-family: var(--font-sans) !important;
 }
 
-/* Ant Design Overrides for Minimalist Auth Theme */
+/* Ant Design Overrides for Modern StockFlow Auth Theme */
 .auth-form .ant-input,
 .auth-form .ant-input-password {
-  border-radius: 4px !important;
+  border-radius: var(--radius-control) !important;
   background-color: var(--color-bg-white) !important;
   border: 1px solid var(--color-border) !important;
-  padding: 12px 16px !important;
+  padding: 11px 15px !important;
   font-family: var(--font-sans) !important;
-  font-size: 15px !important;
+  font-size: 14.5px !important;
   box-shadow: none !important;
-  transition: all 0.2s ease;
+  transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
 }
 
 .auth-form .ant-input:focus,
 .auth-form .ant-input-password:focus-within {
-  border-color: var(--color-text-main) !important;
-  box-shadow: 0 0 0 1px var(--color-text-main) !important;
+  border-color: var(--color-primary-light) !important;
+  box-shadow: var(--focus-ring) !important;
   background-color: var(--color-bg-white) !important;
 }
 
 .auth-form .ant-btn-primary {
-  background-color: var(--color-text-main) !important;
-  border-radius: 4px !important;
-  height: 48px !important;
-  font-weight: 500 !important;
+  background-color: var(--color-primary-light) !important;
+  border-radius: var(--radius-control) !important;
+  height: 46px !important;
+  font-weight: 600 !important;
   font-size: 15px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.01em;
   border: none !important;
-  box-shadow: none !important;
+  box-shadow: 0 1px 2px rgba(21, 128, 61, 0.25) !important;
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out-expo), box-shadow var(--duration-fast) var(--ease-standard);
 }
 
 .auth-form .ant-btn-primary:hover {
-  background-color: #333333 !important;
+  background-color: var(--color-primary-dark) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -6px rgba(21, 128, 61, 0.45) !important;
+}
+
+.auth-form .ant-btn-primary:active {
+  transform: scale(0.985);
 }
 
 .auth-title {
@@ -149,76 +211,18 @@ body {
 /* ==========================================================
    StockFlow Storefront Theme Styling
    ========================================================== */
-.font-serif {
-  font-family: var(--font-sans) !important;
-}
-
-.font-sans {
-  font-family: var(--font-sans) !important;
-}
-
-.heading-serif-underline {
-  font-family: var(--font-sans);
-  color: var(--color-primary-light);
-}
-
-/* Marquee / Ticker animation */
-@keyframes stockflow-marquee {
-  0% {
-    transform: translateX(0%);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: stockflow-marquee 35s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
-
-/* Slow spin for promo stamp */
-@keyframes stockflow-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin-slow {
-  animation: stockflow-spin 25s linear infinite;
-}
 
 /* Storefront Product Card Hover */
 .storefront-product-card {
-  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: border-color var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-out-expo), box-shadow var(--duration-base) var(--ease-out-expo);
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e2e8e4;
+  border-radius: 12px;
 }
 
 .storefront-product-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.08);
-  border-color: var(--color-primary-light);
-}
-
-.storefront-category-card {
-  transition: all 0.2s ease;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-}
-
-.storefront-category-card:hover {
-  background-color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.06);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-card-hover);
   border-color: var(--color-primary-light);
 }
 
@@ -270,64 +274,226 @@ body {
   animation: cart-pulse 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Float subtle for organic hero plates and badges */
-@keyframes float-subtle {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(0.8deg);
-  }
-}
+/* ==========================================================
+   StockFlow Modern CSS Motion Primitives (Zero-Dependency)
+   ========================================================== */
 
-.animate-float {
-  animation: float-subtle 5s ease-in-out infinite;
-}
-
-/* Pulse subtle for deal tags */
-@keyframes pulse-gentle {
-  0%, 100% {
-    transform: scale(1);
+@keyframes sf-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
-  50% {
-    transform: scale(1.06);
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.animate-pulse-gentle {
-  animation: pulse-gentle 2.5s ease-in-out infinite;
+@keyframes sf-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* Button interactive active feedback */
-.btn-interactive {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+.sf-page-enter {
+  animation: sf-page-enter 280ms var(--ease-out-expo) both;
 }
 
-.btn-interactive:active {
-  transform: scale(0.95) !important;
+.sf-fade-up {
+  animation: sf-fade-up 360ms var(--ease-out-expo) both;
 }
 
-/* Smooth zoom container for banners & cards */
-.banner-zoom-container {
-  overflow: hidden;
+.sf-stagger-1 { animation-delay: 25ms; }
+.sf-stagger-2 { animation-delay: 55ms; }
+.sf-stagger-3 { animation-delay: 85ms; }
+.sf-stagger-4 { animation-delay: 115ms; }
+.sf-stagger-5 { animation-delay: 145ms; }
+.sf-stagger-6 { animation-delay: 175ms; }
+
+/* Interactive KPI & Content Card */
+.sf-kpi-card {
+  transition: border-color var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-out-expo), box-shadow var(--duration-base) var(--ease-out-expo);
 }
 
-.banner-zoom-container img {
-  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-  will-change: transform;
+.sf-kpi-card:hover {
+  border-color: rgba(22, 163, 74, 0.45) !important;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
 }
 
-.banner-zoom-container:hover img {
-  transform: scale(1.06);
+.sf-card-interactive {
+  transition: border-color var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-out-expo), box-shadow var(--duration-base) var(--ease-out-expo);
 }
 
-.card-img-zoom {
-  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
-  will-change: transform;
+.sf-card-interactive:hover {
+  border-color: var(--color-primary-light);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
 }
 
-.storefront-product-card:hover .card-img-zoom {
-  transform: scale(1.09);
+/* Tactile Button Press */
+.sf-btn-press {
+  transition: transform var(--duration-fast) var(--ease-out-expo), background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.sf-btn-press:active {
+  transform: scale(0.96);
+}
+
+/* Animated Underline Nav Link */
+.sf-nav-link {
+  position: relative;
+}
+
+.sf-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 999px;
+  background-color: var(--color-primary-light);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform var(--duration-base) var(--ease-out-expo);
+}
+
+.sf-nav-link:hover::after,
+.sf-nav-link[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+/* Smooth Dark/Light Table & Card Transitions */
+.ant-card,
+.ant-btn,
+.ant-segmented-item,
+.ant-menu-item {
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-out-expo),
+    transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.ant-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ==========================================================
+   WinMart-Inspired Retail Shelves & Quick Cart Button
+   ========================================================== */
+
+.sf-shelf {
+  background-color: var(--color-bg-white);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.dark .sf-shelf {
+  background-color: var(--color-bg-white);
+  border-color: var(--color-border);
+}
+
+.sf-add-cart-btn {
+  width: 100%;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid #16a34a;
+  background-color: #f0fdf4;
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-out-expo);
+}
+
+.sf-add-cart-btn:hover {
+  background-color: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.sf-add-cart-btn:active {
+  transform: scale(0.97);
+}
+
+.dark .sf-add-cart-btn {
+  background-color: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #4ade80;
+}
+
+.dark .sf-add-cart-btn:hover {
+  background-color: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+.sf-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 992px) {
+  .sf-hero-grid {
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+  }
+}
+
+.sf-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .sf-product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sf-product-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.sf-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .sf-category-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sf-category-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 
 

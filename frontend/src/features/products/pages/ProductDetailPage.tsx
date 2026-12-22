@@ -12,6 +12,7 @@ import {
   Image,
   Tag,
   Divider,
+  Modal,
 } from 'antd';
 import {
   ShoppingCartOutlined,
@@ -74,8 +75,39 @@ export const ProductDetailPage: React.FC = () => {
     return new Intl.NumberFormat('vi-VN').format(val) + ' ₫';
   };
 
+  const promptLoginForCart = () => {
+    Modal.confirm({
+      title: 'Yêu cầu đăng nhập',
+      content: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng',
+      okText: 'Đăng nhập',
+      cancelText: 'Hủy',
+      centered: true,
+      onOk: () => navigate('/login', { state: { from: location } }),
+    });
+  };
+
   const handleAddToCart = (e?: React.MouseEvent) => {
     if (!product) return;
+    const stock =
+      product.availableQuantity !== undefined
+        ? product.availableQuantity
+        : product.isInStock === false
+        ? 0
+        : undefined;
+    if (stock !== undefined && stock <= 0) {
+      message.error('Sản phẩm tạm hết hàng');
+      return;
+    }
+    if (stock !== undefined && quantity > stock) {
+      message.error(`Chỉ còn ${stock} sản phẩm trong kho`);
+      setQuantity(stock);
+      return;
+    }
+    if (!isAuthenticated) {
+      e?.stopPropagation();
+      promptLoginForCart();
+      return;
+    }
     if (e && product.imageUrl) {
       triggerFlyToCart(e, product.imageUrl);
     }
@@ -96,6 +128,25 @@ export const ProductDetailPage: React.FC = () => {
   };
 
   const handleAddToCartRelated = (p: ProductDto, qty = 1, e?: React.MouseEvent) => {
+    const pStock =
+      p.availableQuantity !== undefined
+        ? p.availableQuantity
+        : p.isInStock === false
+        ? 0
+        : undefined;
+    if (pStock !== undefined && pStock <= 0) {
+      message.error(`Sản phẩm "${p.name}" tạm hết hàng`);
+      return;
+    }
+    if (pStock !== undefined && qty > pStock) {
+      message.error(`Chỉ còn ${pStock} sản phẩm trong kho`);
+      return;
+    }
+    if (!isAuthenticated) {
+      e?.stopPropagation();
+      promptLoginForCart();
+      return;
+    }
     if (e && p.imageUrl) {
       e.stopPropagation();
       triggerFlyToCart(e, p.imageUrl);
@@ -118,6 +169,25 @@ export const ProductDetailPage: React.FC = () => {
 
   const handleBuyNow = () => {
     if (!product) return;
+    const stock =
+      product.availableQuantity !== undefined
+        ? product.availableQuantity
+        : product.isInStock === false
+        ? 0
+        : undefined;
+    if (stock !== undefined && stock <= 0) {
+      message.error('Sản phẩm tạm hết hàng');
+      return;
+    }
+    if (stock !== undefined && quantity > stock) {
+      message.error(`Chỉ còn ${stock} sản phẩm trong kho`);
+      setQuantity(stock);
+      return;
+    }
+    if (!isAuthenticated) {
+      promptLoginForCart();
+      return;
+    }
     dispatch(
       addToCart({
         item: {
@@ -131,11 +201,6 @@ export const ProductDetailPage: React.FC = () => {
         quantity,
       })
     );
-    if (!isAuthenticated) {
-      message.info('Vui lòng đăng nhập tài khoản để tiến hành đặt hàng.');
-      navigate('/login', { state: { from: location, reason: 'checkout' } });
-      return;
-    }
     dispatch(setCheckoutOpen(true));
   };
 
@@ -192,7 +257,13 @@ export const ProductDetailPage: React.FC = () => {
   }
 
   const currentImage = product.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=700&q=80';
-  const availableStock = product?.availableQuantity;
+  const availableStock =
+    product.availableQuantity !== undefined
+      ? product.availableQuantity
+      : product.isInStock === false
+      ? 0
+      : undefined;
+  const isOutOfStock = availableStock !== undefined && availableStock <= 0;
 
   // Related products from same category
   const relatedProducts = allProducts
@@ -424,6 +495,7 @@ export const ProductDetailPage: React.FC = () => {
                 >
                   <button
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    disabled={isOutOfStock}
                     style={{
                       width: 38,
                       height: 38,
@@ -432,7 +504,8 @@ export const ProductDetailPage: React.FC = () => {
                       color: isDark ? '#ffffff' : '#222222',
                       fontSize: 16,
                       fontWeight: 700,
-                      cursor: 'pointer',
+                      cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                      opacity: isOutOfStock ? 0.5 : 1,
                     }}
                   >
                     -
@@ -449,7 +522,17 @@ export const ProductDetailPage: React.FC = () => {
                     {quantity}
                   </span>
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
+                    onClick={() => {
+                      if (isOutOfStock) {
+                        message.error('Sản phẩm tạm hết hàng');
+                        return;
+                      }
+                      if (availableStock !== undefined && quantity >= availableStock) {
+                        message.error(`Chỉ còn ${availableStock} sản phẩm trong kho`);
+                        return;
+                      }
+                      setQuantity(quantity + 1);
+                    }}
                     style={{
                       width: 38,
                       height: 38,
@@ -458,7 +541,8 @@ export const ProductDetailPage: React.FC = () => {
                       color: isDark ? '#ffffff' : '#222222',
                       fontSize: 16,
                       fontWeight: 700,
-                      cursor: 'pointer',
+                      cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                      opacity: isOutOfStock ? 0.5 : 1,
                     }}
                   >
                     +
@@ -486,10 +570,11 @@ export const ProductDetailPage: React.FC = () => {
                     fontWeight: 700,
                     fontSize: 14,
                     boxShadow: '0 4px 14px rgba(13, 148, 104, 0.22)',
+                    opacity: isOutOfStock ? 0.6 : 1,
                     flex: 1,
                   }}
                 >
-                  Thêm vào giỏ hàng
+                  {isOutOfStock ? 'Tạm hết hàng' : 'Thêm vào giỏ hàng'}
                 </Button>
 
                 <Button
@@ -505,6 +590,7 @@ export const ProductDetailPage: React.FC = () => {
                     padding: '0 28px',
                     fontWeight: 700,
                     fontSize: 14,
+                    opacity: isOutOfStock ? 0.6 : 1,
                     flex: 1,
                   }}
                 >

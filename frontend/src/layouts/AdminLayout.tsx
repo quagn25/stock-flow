@@ -24,6 +24,7 @@ import {
   SunOutlined,
   MoonOutlined,
   SettingOutlined,
+  TeamOutlined,
 } from '@ant-design/icons';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { clearSessionState } from '../store/api';
@@ -90,6 +91,7 @@ const AdminLayout: React.FC = () => {
     if (path.startsWith('/admin/reports/xnt')) return 'reports-xnt';
     if (path.startsWith('/admin/reports')) return 'reports';
     if (path.startsWith('/admin/settings')) return 'settings';
+    if (path.startsWith('/admin/staff')) return 'staff';
     if (path.startsWith('/admin/profile')) return 'profile';
     return 'dashboard';
   }, [location.pathname]);
@@ -220,6 +222,11 @@ const AdminLayout: React.FC = () => {
       type: 'group',
       label: !effectiveCollapsed ? <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', letterSpacing: '0.08em' }}>HỆ THỐNG</span> : null,
       children: [
+        {
+          key: 'staff',
+          icon: <TeamOutlined style={{ fontSize: 16 }} />,
+          label: <Link to="/admin/staff">Quản lý nhân viên</Link>,
+        },
         {
           key: 'settings',
           icon: <SettingOutlined style={{ fontSize: 16 }} />,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Drawer, Button, Typography, InputNumber, Empty, message, Input, Space, Tag, Divider } from 'antd';
+import { App, Drawer, Button, Typography, InputNumber, Empty, message, Input, Space, Tag, Divider } from 'antd';
 import {
   ShoppingCartOutlined,
   DeleteOutlined,
@@ -7,6 +7,8 @@ import {
   GiftOutlined,
   CloseCircleOutlined,
   CheckCircleOutlined,
+  MinusOutlined,
+  PlusOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
@@ -17,9 +19,11 @@ import {
   removeFromCart,
   applyCoupon,
   removeCoupon,
+  calculateCouponDiscount,
 } from '../cartSlice';
 import { useTheme } from '../../../context/ThemeContext';
 import { useValidateCouponMutation, useGetAvailableCouponsQuery } from '../../coupons/couponApi';
+import { useGetProductsQuery } from '../../products/productApi';
 
 const { Text } = Typography;
 
@@ -30,36 +34,44 @@ export const CartDrawer: React.FC = () => {
   const { items, isDrawerOpen, appliedCoupon } = useAppSelector((state) => state.cart);
   const { isAuthenticated } = useAppSelector((state) => state.auth);
   const { isDark } = useTheme();
+  const { modal } = App.useApp();
 
   const [couponInput, setCouponInput] = useState('');
   const [validateCoupon, { isLoading: isValidatingCoupon }] = useValidateCouponMutation();
   const { data: availableCoupons = [] } = useGetAvailableCouponsQuery(undefined, {
     skip: !isDrawerOpen,
   });
+  const { data: activeProducts = [] } = useGetProductsQuery({ isActive: true }, {
+    skip: !isDrawerOpen,
+  });
+
+  const getAvailableStock = (productId: number): number | undefined => {
+    const product = activeProducts.find((p) => p.id === productId);
+    if (!product) return undefined;
+    if (product.availableQuantity !== undefined) return product.availableQuantity;
+    if (product.isInStock === false) return 0;
+    return undefined;
+  };
 
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const subTotal = items.reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0);
 
-  let currentDiscount = 0;
-  let couponBelowMin = false;
-  if (appliedCoupon && subTotal > 0) {
-    if (appliedCoupon.minOrderAmount && subTotal < appliedCoupon.minOrderAmount) {
-      couponBelowMin = true;
-      currentDiscount = 0;
-    } else if (appliedCoupon.discountType === 1) {
-      currentDiscount = Math.round(subTotal * (appliedCoupon.discountValue / 100));
-      if (appliedCoupon.maxDiscountAmount && appliedCoupon.maxDiscountAmount > 0 && currentDiscount > appliedCoupon.maxDiscountAmount) {
-        currentDiscount = appliedCoupon.maxDiscountAmount;
-      }
-    } else {
-      currentDiscount = Math.min(appliedCoupon.discountValue || appliedCoupon.discountAmount, subTotal);
-    }
-  }
-
-  const finalTotal = Math.max(0, subTotal - currentDiscount);
+  const { currentDiscount, couponBelowMin, finalTotal } = calculateCouponDiscount(appliedCoupon, subTotal);
 
   const handleClose = () => {
     dispatch(setCartDrawerOpen(false));
+  };
+
+  const confirmRemoveItem = (productId: number, name: string) => {
+    modal.confirm({
+      title: 'Xóa sản phẩm khỏi giỏ hàng?',
+      content: `Bạn có chắc muốn xóa "${name}" khỏi giỏ hàng?`,
+      okText: 'Xóa',
+      okButtonProps: { danger: true },
+      cancelText: 'Hủy',
+      centered: true,
+      onOk: () => dispatch(removeFromCart(productId)),
+    });
   };
 
   const handleApplyCoupon = async (overrideCode?: string) => {
@@ -90,7 +102,7 @@ export const CartDrawer: React.FC = () => {
         );
         message.success({
           content: `Đã áp dụng mã ${res.code}: Giảm ${res.discountAmount.toLocaleString('vi-VN')} ₫`,
-          icon: <CheckCircleOutlined style={{ color: '#0D9468' }} />,
+          icon: <CheckCircleOutlined style={{ color: '#15803d' }} />,
         });
         setCouponInput('');
       } else {
@@ -115,7 +127,7 @@ export const CartDrawer: React.FC = () => {
     <Drawer
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShoppingCartOutlined style={{ color: '#0D9468', fontSize: '20px' }} />
+          <ShoppingCartOutlined style={{ color: '#15803d', fontSize: '20px' }} />
           <span>Giỏ hàng của bạn ({totalQuantity} món)</span>
         </div>
       }
@@ -133,11 +145,11 @@ export const CartDrawer: React.FC = () => {
               </div>
 
               {appliedCoupon && !couponBelowMin && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0D9468' }}>
-                  <Text style={{ color: '#0D9468' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d' }}>
+                  <Text style={{ color: '#15803d' }}>
                     Ưu đãi ({appliedCoupon.code}):
                   </Text>
-                  <Text strong style={{ color: '#0D9468', fontVariantNumeric: 'tabular-nums' }}>
+                  <Text strong style={{ color: '#15803d', fontVariantNumeric: 'tabular-nums' }}>
                     -{currentDiscount.toLocaleString('vi-VN')} ₫
                   </Text>
                 </div>
@@ -147,7 +159,7 @@ export const CartDrawer: React.FC = () => {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text strong style={{ fontSize: '15px' }}>Tổng thanh toán:</Text>
-                <Text strong style={{ fontSize: '20px', color: '#0D9468', fontVariantNumeric: 'tabular-nums' }}>
+                <Text strong style={{ fontSize: '20px', color: '#15803d', fontVariantNumeric: 'tabular-nums' }}>
                   {finalTotal.toLocaleString('vi-VN')} ₫
                 </Text>
               </div>
@@ -162,7 +174,7 @@ export const CartDrawer: React.FC = () => {
               style={{
                 height: '46px',
                 borderRadius: '10px',
-                backgroundColor: '#0D9468',
+                backgroundColor: '#15803d',
                 fontSize: '15px',
                 fontWeight: 600,
               }}
@@ -179,13 +191,15 @@ export const CartDrawer: React.FC = () => {
           description="Giỏ hàng đang trống"
           style={{ marginTop: '60px' }}
         >
-          <Button type="primary" onClick={handleClose} style={{ borderRadius: '8px', backgroundColor: '#0D9468' }}>
+          <Button type="primary" onClick={handleClose} style={{ borderRadius: '8px', backgroundColor: '#15803d' }}>
             Mua sắm ngay
           </Button>
         </Empty>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {items.map((item) => (
+          {items.map((item) => {
+            const stock = getAvailableStock(item.productId);
+            return (
             <div
               key={item.productId}
               style={{
@@ -226,9 +240,14 @@ export const CartDrawer: React.FC = () => {
                     </Text>
                   )}
                 </div>
-                <Text strong style={{ color: '#0D9468', fontSize: '13.5px', marginTop: '4px', display: 'block', fontVariantNumeric: 'tabular-nums' }}>
+                <Text strong style={{ color: '#15803d', fontSize: '13.5px', marginTop: '4px', display: 'block', fontVariantNumeric: 'tabular-nums' }}>
                   {item.sellingPrice.toLocaleString('vi-VN')} ₫
                 </Text>
+                {stock !== undefined && (stock <= 0 || item.quantity >= stock) && (
+                  <Text type={stock <= 0 ? 'danger' : 'warning'} style={{ fontSize: '11px', display: 'block' }}>
+                    {stock <= 0 ? 'Tạm hết hàng' : `Còn ${stock} sản phẩm trong kho`}
+                  </Text>
+                )}
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
@@ -238,39 +257,84 @@ export const CartDrawer: React.FC = () => {
                   size="small"
                   aria-label={`Xóa ${item.name}`}
                   icon={<DeleteOutlined />}
-                  onClick={() => dispatch(removeFromCart(item.productId))}
+                  onClick={() => confirmRemoveItem(item.productId, item.name)}
                 />
-                <InputNumber
-                  min={1}
-                  max={999}
-                  size="small"
-                  aria-label={`Số lượng ${item.name}`}
-                  value={item.quantity}
-                  onChange={(val) => {
-                    if (val) {
+                <Space.Compact size="small">
+                  <Button
+                    size="small"
+                    aria-label={`Giảm số lượng ${item.name}`}
+                    icon={<MinusOutlined style={{ fontSize: '10px' }} />}
+                    onClick={() => {
+                      if (item.quantity <= 1) {
+                        confirmRemoveItem(item.productId, item.name);
+                      } else {
+                        dispatch(updateQuantity({ productId: item.productId, quantity: item.quantity - 1 }));
+                      }
+                    }}
+                    style={{ width: '26px', padding: 0 }}
+                  />
+                  <InputNumber
+                    min={1}
+                    max={999}
+                    size="small"
+                    controls={false}
+                    aria-label={`Số lượng ${item.name}`}
+                    value={item.quantity}
+                    onChange={(val) => {
+                      if (!val || val <= 0) return;
+                      if (stock !== undefined && val > stock) {
+                        message.error(
+                          stock <= 0
+                            ? `Sản phẩm "${item.name}" tạm hết hàng`
+                            : `Chỉ còn ${stock} sản phẩm trong kho`
+                        );
+                        if (stock > 0) {
+                          dispatch(updateQuantity({ productId: item.productId, quantity: stock }));
+                        }
+                        return;
+                      }
                       dispatch(updateQuantity({ productId: item.productId, quantity: val }));
-                    }
-                  }}
-                  style={{ width: '64px', borderRadius: '6px' }}
-                />
+                    }}
+                    style={{ width: '40px', textAlign: 'center' }}
+                  />
+                  <Button
+                    size="small"
+                    aria-label={`Tăng số lượng ${item.name}`}
+                    icon={<PlusOutlined style={{ fontSize: '10px' }} />}
+                    disabled={item.quantity >= 999}
+                    onClick={() => {
+                      if (stock !== undefined && item.quantity >= stock) {
+                        message.error(
+                          stock <= 0
+                            ? `Sản phẩm "${item.name}" tạm hết hàng`
+                            : `Chỉ còn ${stock} sản phẩm trong kho`
+                        );
+                        return;
+                      }
+                      dispatch(updateQuantity({ productId: item.productId, quantity: Math.min(999, item.quantity + 1) }));
+                    }}
+                    style={{ width: '26px', padding: 0 }}
+                  />
+                </Space.Compact>
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {/* Voucher section */}
           <div
             style={{
               padding: '12px',
               borderRadius: '10px',
-              background: isDark ? 'rgba(13, 148, 104, 0.12)' : '#f0fdf4',
-              border: isDark ? '1px dashed #047857' : '1px dashed #86efac',
+              background: isDark ? 'rgba(22, 163, 74, 0.12)' : '#f0fdf4',
+              border: isDark ? '1px dashed #166534' : '1px dashed #86efac',
               marginTop: '4px',
             }}
           >
             {appliedCoupon ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <Space>
-                  <GiftOutlined style={{ color: '#0D9468', fontSize: '18px' }} />
+                  <GiftOutlined style={{ color: '#15803d', fontSize: '18px' }} />
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                       <Tag color={couponBelowMin ? 'warning' : 'green'} style={{ fontWeight: 600, fontSize: '12px', margin: 0 }}>
@@ -281,7 +345,7 @@ export const CartDrawer: React.FC = () => {
                           Cần đơn từ {(appliedCoupon.minOrderAmount ?? 0).toLocaleString('vi-VN')} ₫
                         </Text>
                       ) : (
-                        <Text strong style={{ color: '#0D9468', fontSize: '13px', fontVariantNumeric: 'tabular-nums' }}>
+                        <Text strong style={{ color: '#15803d', fontSize: '13px', fontVariantNumeric: 'tabular-nums' }}>
                           -{currentDiscount.toLocaleString('vi-VN')} ₫
                         </Text>
                       )}
@@ -308,7 +372,7 @@ export const CartDrawer: React.FC = () => {
             ) : (
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-                  <GiftOutlined style={{ color: '#0D9468' }} />
+                  <GiftOutlined style={{ color: '#15803d' }} />
                   <Text strong style={{ fontSize: '13px' }}>Mã khuyến mãi / Voucher</Text>
                 </div>
                 <Space.Compact orientation="horizontal" style={{ width: '100%' }}>
@@ -323,7 +387,7 @@ export const CartDrawer: React.FC = () => {
                     type="primary"
                     onClick={() => handleApplyCoupon()}
                     loading={isValidatingCoupon}
-                    style={{ backgroundColor: '#0D9468' }}
+                    style={{ backgroundColor: '#15803d' }}
                   >
                     Áp dụng
                   </Button>

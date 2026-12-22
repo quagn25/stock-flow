@@ -79,7 +79,7 @@ export const XntKpiCards: React.FC<XntKpiCardsProps> = ({
       value: formatMoney(outV),
       unit: outV !== undefined ? '₫' : undefined,
       meta: `${outQ.toLocaleString('vi-VN')} đơn vị · ${outCount} đơn hoàn tất`,
-      accent: '#0d9468',
+      accent: isDark ? '#4ade80' : '#15803d',
     },
     {
       key: 'profit',
@@ -91,7 +91,7 @@ export const XntKpiCards: React.FC<XntKpiCardsProps> = ({
         margin !== undefined && outV !== undefined && outV > 0
           ? `Biên lãi gộp ${margin.toFixed(1)}%`
           : 'Chưa phát sinh doanh thu',
-      accent: profit !== undefined && profit < 0 ? '#dc2626' : '#0d9468',
+      accent: profit !== undefined && profit < 0 ? '#dc2626' : '#15803d',
     },
     {
       key: 'safety',
@@ -114,13 +114,14 @@ export const XntKpiCards: React.FC<XntKpiCardsProps> = ({
         gap: 12,
       }}
     >
-      {items.map((item) => (
+      {items.map((item, idx) => (
         <div
           key={item.key}
+          className={`sf-kpi-card sf-fade-up sf-stagger-${Math.min(idx + 1, 6)}`}
           style={{
             backgroundColor: cardBg,
             border: cardBorder,
-            borderRadius: 10,
+            borderRadius: 12,
             padding: '16px 18px',
             display: 'flex',
             flexDirection: 'column',
