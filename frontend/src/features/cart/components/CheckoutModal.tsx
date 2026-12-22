@@ -27,7 +27,7 @@ import { useGetMyAddressesQuery, useCreateAddressMutation, useGetMyProfileQuery 
 import { applyAddressApiError, VN_MOBILE_PHONE_REGEX } from '../../customers/addressValidation';
 import { useCreateOrderMutation } from '../../orders/orderApi';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
-import { clearCart, setCheckoutOpen, applyCoupon, removeCoupon } from '../cartSlice';
+import { clearCart, setCheckoutOpen, applyCoupon, removeCoupon, calculateCouponDiscount } from '../cartSlice';
 import type { PaymentMethod } from '../../orders/types';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useValidateCouponMutation, useGetAvailableCouponsQuery } from '../../coupons/couponApi';
@@ -99,24 +99,7 @@ export const CheckoutModal: React.FC = () => {
 
   const subTotal = items.reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0);
 
-  // Tính lại chiết khấu voucher thực tế theo subTotal (không dùng stale discountAmount làm trần)
-  let currentDiscount = 0;
-  let couponBelowMin = false;
-  if (appliedCoupon && subTotal > 0) {
-    if (appliedCoupon.minOrderAmount && subTotal < appliedCoupon.minOrderAmount) {
-      couponBelowMin = true;
-      currentDiscount = 0;
-    } else if (appliedCoupon.discountType === 1) {
-      currentDiscount = Math.round(subTotal * (appliedCoupon.discountValue / 100));
-      if (appliedCoupon.maxDiscountAmount && appliedCoupon.maxDiscountAmount > 0 && currentDiscount > appliedCoupon.maxDiscountAmount) {
-        currentDiscount = appliedCoupon.maxDiscountAmount;
-      }
-    } else {
-      currentDiscount = Math.min(appliedCoupon.discountValue || appliedCoupon.discountAmount, subTotal);
-    }
-  }
-
-  const finalTotal = Math.max(0, subTotal - currentDiscount);
+  const { currentDiscount, couponBelowMin, finalTotal } = calculateCouponDiscount(appliedCoupon, subTotal);
 
   const handleClose = () => {
     dispatch(setCheckoutOpen(false));
