@@ -5,18 +5,29 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-stockflow}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_root_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
       MYSQL_USER: ${MYSQL_USER:-stockflow_user}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me_user_password}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
     ports:
       - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-change_me_root_password}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}"]
       interval: 10s
       timeout: 5s
       retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: stockflow-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   api:
     build:
@@ -27,16 +38,20 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-stockflow};User=${MYSQL_USER:-stockflow_user};Password=${MYSQL_PASSWORD:-change_me_user_password};"
-      Jwt__SecretKey: ${JWT_SECRET_KEY:-replace_with_at_least_32_characters_secret_key}
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-stockflow};User=${MYSQL_USER:-stockflow_user};Password=${MYSQL_PASSWORD:?MYSQL_PASSWORD is required};"
+      ConnectionStrings__Redis: ${REDIS_CONNECTION_STRING:-redis:6379}
+      Jwt__SecretKey: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
       Jwt__Issuer: ${JWT_ISSUER:-StockFlow}
       Jwt__Audience: ${JWT_AUDIENCE:-StockFlowUsers}
-      PaymentGateways__VnPayHashSecret: ${VNPAY_HASH_SECRET:-replace_with_random_vnpay_secret_key}
-      PaymentGateways__MoMoSecretKey: ${MOMO_SECRET_KEY:-replace_with_random_momo_secret_key}
-      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-replace_with_google_client_id}
+      PaymentGateways__VnPayHashSecret: ${VNPAY_HASH_SECRET:?VNPAY_HASH_SECRET is required}
+      PaymentGateways__MoMoSecretKey: ${MOMO_SECRET_KEY:?MOMO_SECRET_KEY is required}
+      PaymentGateways__MoMoAccessKey: ${MOMO_ACCESS_KEY:?MOMO_ACCESS_KEY is required}
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
       AllowedHosts: ${ALLOWED_HOSTS:-localhost}
     ports:
