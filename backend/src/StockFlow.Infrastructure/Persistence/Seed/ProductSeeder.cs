@@ -143,8 +143,8 @@ public static class ProductSeeder
                 "0901234567",
                 "123 Nguyễn Thị Minh Khai",
                 "Phường Bến Thành",
-                "Quận 1",
-                "TP. Hồ Chí Minh",
+                "",
+                "TP. Hà Nội",
                 isDefault: true));
             await context.SaveChangesAsync();
         }
@@ -156,12 +156,12 @@ public static class ProductSeeder
         // Hồ sơ khách lẻ tại quầy (KH-RETAIL) + 5 khách hàng thân thiết mua lặp lại (không gán mật khẩu đăng nhập)
         var posCustomerSpecs = new List<CustomerSeedSpec>
         {
-            new("KH-RETAIL", "Khách lẻ tại quầy", "khachle@stockflow.vn", "0900000000", "Tại quầy thu ngân Siêu thị mini StockFlow", "Phường Bến Nghé", "Quận 1", "TP. Hồ Chí Minh"),
-            new("KH-2026-002", "Trần Thị Mai", "tran.mai@demo.stockflow.vn", "0912345678", "45 Lê Lợi", "Phường Bến Nghé", "Quận 1", "TP. Hồ Chí Minh"),
-            new("KH-2026-003", "Lê Minh Tuấn", "le.tuan@demo.stockflow.vn", "0988112233", "218 Võ Văn Tần", "Phường 5", "Quận 3", "TP. Hồ Chí Minh"),
-            new("KH-2026-004", "Phạm Thu Thảo", "pham.thao@demo.stockflow.vn", "0945112244", "72 Phan Xích Long", "Phường 2", "Quận Phú Nhuận", "TP. Hồ Chí Minh"),
-            new("KH-2026-005", "Hoàng Quốc Dũng", "hoang.dung@demo.stockflow.vn", "0972456789", "19 Nguyễn Hữu Cảnh", "Phường 22", "Quận Bình Thạnh", "TP. Hồ Chí Minh"),
-            new("KH-2026-006", "Vũ Ngọc Hằng", "vu.hang@demo.stockflow.vn", "0903889911", "88 Đường số 7", "Phường Tân Quy", "Quận 7", "TP. Hồ Chí Minh")
+            new("KH-RETAIL", "Khách lẻ tại quầy", "khachle@stockflow.vn", "0900000000", "Tại quầy thu ngân Siêu thị mini StockFlow", "Phường Dịch Vọng Hậu", "", "TP. Hà Nội"),
+            new("KH-2026-002", "Trần Thị Mai", "tran.mai@demo.stockflow.vn", "0912345678", "45 Phố Huế", "Phường Hàng Bài", "", "TP. Hà Nội"),
+            new("KH-2026-003", "Lê Minh Tuấn", "le.tuan@demo.stockflow.vn", "0988112233", "218 Xuân Thủy", "Phường Dịch Vọng Hậu", "", "TP. Hà Nội"),
+            new("KH-2026-004", "Phạm Thu Thảo", "pham.thao@demo.stockflow.vn", "0945112244", "72 Thái Hà", "Phường Trung Liệt", "", "TP. Hà Nội"),
+            new("KH-2026-005", "Hoàng Quốc Dũng", "hoang.dung@demo.stockflow.vn", "0972456789", "19 Kim Mã", "Phường Ngọc Khánh", "", "TP. Hà Nội"),
+            new("KH-2026-006", "Vũ Ngọc Hằng", "vu.hang@demo.stockflow.vn", "0903889911", "88 Láng Hạ", "Phường Láng Hạ", "", "TP. Hà Nội")
         };
 
         foreach (var spec in posCustomerSpecs)
@@ -255,10 +255,10 @@ public static class ProductSeeder
         var suppliersData = new List<Supplier>
         {
             new("NCC-DALAT-01", "HTX Nông sản Sạch Đà Lạt Gap", "Nguyễn Văn Hùng", "02633845112", "kinhdoanh@dalatgap.vn", "Thị trấn Thạnh Mỹ, Huyện Đơn Dương, Lâm Đồng"),
-            new("NCC-VNMILK-02", "NPP Sữa & Thực phẩm Lạnh Minh Phát", "Trần Quốc Khánh", "02838294560", "minhphat.dairy@nppviet.vn", "158 Kinh Dương Vương, Quận Bình Tân, TP.HCM"),
-            new("NCC-BEV-03", "Tổng kho Đồ uống & Giải khát Sài Gòn", "Lê Hoàng Nam", "02837519822", "order@saigonbeverage.vn", "KCN Tân Bình, Quận Tân Phú, TP.HCM"),
-            new("NCC-FMCG-04", "Công ty TNHH Phân phối Hàng Tiêu dùng Á Châu", "Phạm Thị Kim Liên", "02839104477", "sales@achaufmcg.vn", "42 Trường Sơn, Quận Tân Bình, TP.HCM"),
-            new("NCC-SNACK-05", "NPP Bánh kẹo & Đồ ăn vặt Hoàng Gia", "Đỗ Minh Quân", "02836207788", "hoanggia.snack@nppviet.vn", "96 Lũy Bán Bích, Quận Tân Phú, TP.HCM")
+            new("NCC-VNMILK-02", "NPP Sữa & Thực phẩm Lạnh Minh Phát", "Trần Quốc Khánh", "02438294560", "minhphat.dairy@nppviet.vn", "158 Giải Phóng, TP. Hà Nội"),
+            new("NCC-BEV-03", "Tổng kho Đồ uống & Giải khát Thủ Đô", "Lê Hoàng Nam", "02437519822", "order@thudobeverage.vn", "KCN Quang Minh, Mê Linh, TP. Hà Nội"),
+            new("NCC-FMCG-04", "Công ty TNHH Phân phối Hàng Tiêu dùng Á Châu", "Phạm Thị Kim Liên", "02439104477", "sales@achaufmcg.vn", "42 Phạm Hùng, TP. Hà Nội"),
+            new("NCC-SNACK-05", "NPP Bánh kẹo & Đồ ăn vặt Hoàng Gia", "Đỗ Minh Quân", "02436207788", "hoanggia.snack@nppviet.vn", "96 Nguyễn Trãi, TP. Hà Nội")
         };
 
         var supplierMap = new Dictionary<string, Supplier>();
@@ -699,7 +699,7 @@ public static class ProductSeeder
                     ? "Mua trực tiếp tại quầy Siêu thị mini StockFlow"
                     : defaultAddress != null
                         ? $"{defaultAddress.AddressLine}, {defaultAddress.Ward}, {defaultAddress.District}, {defaultAddress.Province}"
-                        : "123 Nguyễn Thị Minh Khai, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh";
+                        : "123 Đường Cầu Giấy, Phường Dịch Vọng Hậu, TP. Hà Nội";
 
                 var order = new Order(
                     orderCode: spec.OrderCode,

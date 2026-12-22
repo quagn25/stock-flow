@@ -72,6 +72,7 @@ const AddressCard: React.FC<AddressCardProps> = ({
         <Text>{address.addressLine}</Text>
         <Text>
           {[address.ward, address.district, address.province]
+            .map((part) => part?.trim())
             .filter(Boolean)
             .join(', ')}
         </Text>

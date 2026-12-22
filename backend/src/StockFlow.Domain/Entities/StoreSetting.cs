@@ -37,7 +37,7 @@ public class StoreSetting : BaseEntity<int>
         slogan: "Nông sản sạch chuẩn VietGAP & GlobalGAP",
         hotline: "1900 6868",
         email: "contact@vegist.vn",
-        address: "123 Nguyễn Thị Minh Khai, P. Bến Thành, Q.1, TP.HCM",
+        address: "123 Đường Cầu Giấy, P. Dịch Vọng Hậu, TP. Hà Nội",
         receiptFooter: "CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!",
         returnPolicy: "Đổi trả trong vòng 24h đối với hàng tươi sống có hóa đơn",
         bankCode: "VCB",
