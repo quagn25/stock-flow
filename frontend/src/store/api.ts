@@ -62,9 +62,10 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
       const release = await authRefreshMutex.acquire();
       try {
         const state = apiCtx.getState() as RootState;
-        const accessToken = state.auth.accessToken;
+        const accessToken = state.auth.accessToken ?? '';
+        const shouldAttemptRefresh = Boolean(accessToken || state.auth.isAuthenticated);
 
-        if (accessToken) {
+        if (shouldAttemptRefresh) {
           const refreshResult = await baseQuery(
             {
               url: '/auth/refresh-token',

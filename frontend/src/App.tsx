@@ -1,6 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAppSelector } from './store/hooks';
+import { useAppDispatch, useAppSelector } from './store/hooks';
+import { API_BASE_URL, authRefreshMutex, clearSessionState } from './store/api';
+import { setCredentials, markSessionInitialized } from './features/auth/authSlice';
+import type { AuthResponse } from './features/auth/types';
 
 // Error Boundary & Skeleton Loaders
 import {
@@ -92,6 +95,47 @@ const CustomerAuthGuard = () => {
 };
 
 function App() {
+  const dispatch = useAppDispatch();
+  const { sessionInitialized } = useAppSelector((state) => state.auth);
+
+  useEffect(() => {
+    if (sessionInitialized) return;
+    let cancelled = false;
+
+    const hydrateSession = async () => {
+      const release = await authRefreshMutex.acquire();
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accessToken: '', refreshToken: '' }),
+        });
+        if (cancelled) return;
+        if (res.ok) {
+          const data = (await res.json()) as AuthResponse;
+          dispatch(setCredentials(data));
+        } else {
+          clearSessionState(dispatch);
+        }
+      } catch {
+        if (!cancelled) {
+          clearSessionState(dispatch);
+        }
+      } finally {
+        if (!cancelled) {
+          dispatch(markSessionInitialized());
+        }
+        release();
+      }
+    };
+
+    void hydrateSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch, sessionInitialized]);
+
   return (
     <ChunkErrorBoundary>
       <Routes>
