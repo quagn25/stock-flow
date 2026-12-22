@@ -52,10 +52,25 @@ const getInitials = (name: string): string => {
 
 const getApiErrorMessage = (error: unknown): string => {
   if (error && typeof error === 'object' && 'data' in error) {
-    const data = (error as { data?: { description?: string; detail?: string; message?: string } }).data;
+    const data = (
+      error as {
+        data?: {
+          description?: string;
+          detail?: string;
+          message?: string;
+          title?: string;
+          errors?: Record<string, string[]>;
+        };
+      }
+    ).data;
+    if (data?.errors && typeof data.errors === 'object') {
+      const firstError = Object.values(data.errors).flat().find(Boolean);
+      if (firstError) return firstError;
+    }
     if (data?.description) return data.description;
     if (data?.detail) return data.detail;
     if (data?.message) return data.message;
+    if (data?.title) return data.title;
   }
   return 'Không thể tạo tài khoản nhân viên. Vui lòng thử lại.';
 };
