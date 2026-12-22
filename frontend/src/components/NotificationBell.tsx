@@ -7,7 +7,12 @@ import { useAppSelector } from '../store/hooks';
 import { useTheme } from '../context/ThemeContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 
-export const NotificationBell: React.FC = () => {
+export interface NotificationBellProps {
+  iconColor?: string;
+  compact?: boolean;
+}
+
+export const NotificationBell: React.FC<NotificationBellProps> = ({ iconColor, compact = false }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { isAuthenticated } = useAppSelector((state) => state.auth);
   const { isDark } = useTheme();
@@ -42,13 +47,13 @@ export const NotificationBell: React.FC = () => {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            marginRight: 16,
+            marginRight: compact ? 0 : 16,
             background: 'transparent',
             border: 'none',
           }}
         >
           <Badge count={unreadCount} size="small" overflowCount={99}>
-            <BellOutlined style={{ fontSize: 20, color: isDark ? '#cbd5e1' : '#595959' }} />
+            <BellOutlined style={{ fontSize: 19, color: iconColor ?? (isDark ? '#cbd5e1' : '#595959') }} />
           </Badge>
         </button>
       </Tooltip>

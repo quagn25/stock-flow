@@ -78,7 +78,7 @@ export const BlogCard: React.FC<BlogCardProps> = ({
             position: 'absolute',
             bottom: 12,
             left: 12,
-            backgroundColor: STOREFRONT_COLORS.primary,
+            backgroundColor: STOREFRONT_COLORS.primaryDark,
             color: '#ffffff',
             fontSize: 10,
             fontWeight: 800,
@@ -151,37 +151,33 @@ export const BlogCard: React.FC<BlogCardProps> = ({
               background: 'none',
               border: 'none',
               padding: 0,
-              color: STOREFRONT_COLORS.primary,
-              fontSize: 12,
-              fontWeight: 800,
+              color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark,
+              fontSize: 12.5,
+              fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
               alignSelf: 'flex-start',
             }}
           >
-            READ MORE <ArrowRightOutlined style={{ fontSize: 11 }} />
+            Đọc tiếp <ArrowRightOutlined style={{ fontSize: 11 }} />
           </button>
         ) : (
           <Link
             to={destination}
             style={{
-              color: STOREFRONT_COLORS.primary,
-              fontSize: 12,
-              fontWeight: 800,
+              color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark,
+              fontSize: 12.5,
+              fontWeight: 700,
               textDecoration: 'none',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
               alignSelf: 'flex-start',
             }}
           >
-            READ MORE <ArrowRightOutlined style={{ fontSize: 11 }} />
+            Đọc tiếp <ArrowRightOutlined style={{ fontSize: 11 }} />
           </Link>
         )}
       </div>

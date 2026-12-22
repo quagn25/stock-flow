@@ -74,18 +74,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <div
+      className="storefront-product-card"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{
-        backgroundColor: isDark ? STOREFRONT_COLORS.darkCardBg : '#ffffff',
-        border: `1px solid ${isHovered ? STOREFRONT_COLORS.primary : isDark ? STOREFRONT_COLORS.darkBorder : STOREFRONT_COLORS.borderLight}`,
-        borderRadius: 8,
         padding: isDeal ? '16px 14px 18px' : '12px 12px 16px',
         display: 'flex',
         flexDirection: 'column',
         position: 'relative',
-        transition: 'border-color 0.2s ease, transform 0.2s ease',
-        transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
         ...style,
       }}
     >
@@ -97,7 +93,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             top: 12,
             right: isDeal ? 'auto' : 12,
             left: isDeal ? 12 : 'auto',
-            backgroundColor: STOREFRONT_COLORS.primary,
+            backgroundColor: STOREFRONT_COLORS.primaryDark,
             color: '#ffffff',
             fontSize: 11,
             fontWeight: 700,
@@ -115,14 +111,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         style={{
           position: 'relative',
           width: '100%',
-          paddingTop: '90%',
+          aspectRatio: '1 / 1',
           marginBottom: 14,
           overflow: 'hidden',
           borderRadius: 8,
           backgroundColor: isDark ? '#0f172a' : '#f8f9fa',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
         }}
       >
         <Link
@@ -148,9 +141,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             style={{
               width: '100%',
               height: '100%',
+              display: 'block',
               objectFit: 'cover',
-              transition: 'transform 0.3s ease',
-              transform: isHovered ? 'scale(1.04)' : 'scale(1)',
+              padding: 0,
+              transition: 'transform 380ms cubic-bezier(0.16, 1, 0.3, 1)',
+              transform: isHovered ? 'scale(1.06)' : 'scale(1)',
             }}
           />
         </Link>
@@ -210,20 +205,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </button>
           </div>
         ) : (
-          /* Action Buttons: Standard Variant (Hover Centered Row) */
+          /* Action Buttons: Standard Variant (Wishlist + QuickView; bottom button handles Add to Cart) */
           <div
             style={{
               position: 'absolute',
-              bottom: 12,
-              left: '50%',
-              transform: isHovered
-                ? 'translateX(-50%) translateY(0)'
-                : 'translateX(-50%) translateY(12px)',
-              opacity: isHovered ? 1 : 0,
+              top: 8,
+              right: 8,
               display: 'flex',
-              gap: 8,
-              transition: 'all 0.25s ease',
+              flexDirection: 'column',
+              gap: 6,
               zIndex: 3,
+              opacity: isHovered || isWishlisted ? 1 : 0.85,
+              transition: 'opacity 180ms ease',
             }}
           >
             <button
@@ -243,18 +236,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onAddToCart?.(product, e);
-              }}
-              style={actionBtnStyle(false, true)}
-              title="Thêm vào giỏ"
-              aria-label="Thêm vào giỏ"
-            >
-              <ShoppingOutlined />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
                 onQuickView?.(product);
               }}
               style={actionBtnStyle(false)}
@@ -267,12 +248,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
       </div>
 
-      {/* Meta: Category & Title */}
-      <div style={{ textAlign: isDeal ? 'left' : 'center', flex: 1 }}>
+      {/* Meta: Category, Title, Price & Always-Visible Add-to-Cart */}
+      <div style={{ textAlign: 'left', flex: 1, display: 'flex', flexDirection: 'column' }}>
         <div
           style={{
-            fontSize: 12,
-            color: STOREFRONT_COLORS.secondary,
+            fontSize: 11.5,
+            color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark,
             fontWeight: 600,
             marginBottom: 4,
           }}
@@ -282,11 +263,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         <h4
           style={{
-            fontSize: 14,
-            fontWeight: 700,
-            color: isDark ? '#ffffff' : STOREFRONT_COLORS.textDark,
+            fontSize: 13.5,
+            fontWeight: 600,
+            color: isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark,
             margin: '0 0 8px 0',
-            lineHeight: 1.35,
+            lineHeight: 1.4,
             minHeight: 38,
             overflow: 'hidden',
             display: '-webkit-box',
@@ -299,11 +280,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             style={{
               color: 'inherit',
               textDecoration: 'none',
-              transition: 'color 0.2s ease',
+              transition: 'color 0.18s ease',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = STOREFRONT_COLORS.primary)}
+            onMouseEnter={(e) => (e.currentTarget.style.color = isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark)}
             onMouseLeave={(e) =>
-              (e.currentTarget.style.color = isDark ? '#ffffff' : STOREFRONT_COLORS.textDark)
+              (e.currentTarget.style.color = isDark ? '#f8fafc' : STOREFRONT_COLORS.textDark)
             }
           >
             {product.name}
@@ -312,27 +293,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Rating (only when a real rating is provided) */}
         {rating !== undefined && rating > 0 && (
-          <div style={{ marginBottom: 8, display: 'flex', justifyContent: isDeal ? 'flex-start' : 'center' }}>
+          <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'flex-start' }}>
             <StarRating count={Math.round(rating)} size={12} />
           </div>
         )}
 
-        {/* Pricing */}
+        {/* Pricing (Vibrant Leaf Green) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'baseline',
-            justifyContent: isDeal ? 'flex-start' : 'center',
+            justifyContent: 'flex-start',
             gap: 8,
-            marginBottom: isDeal ? 12 : 0,
+            marginTop: 'auto',
+            marginBottom: 10,
           }}
         >
           <span
             style={{
-              fontSize: 15,
-              fontWeight: 700,
+              fontSize: 16,
+              fontWeight: 800,
               fontVariantNumeric: 'tabular-nums',
-              color: isDeal ? STOREFRONT_COLORS.primary : isDark ? '#f1f5f9' : STOREFRONT_COLORS.textDark,
+              color: isDark ? '#4ade80' : STOREFRONT_COLORS.primaryDark,
             }}
           >
             {formatMoney(product.sellingPrice)}
@@ -353,7 +335,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Deal Progress Bar (only when real stock counts are provided) */}
         {isDeal && soldCount !== undefined && totalStock !== undefined && totalStock > 0 && (
-          <div style={{ marginTop: 8 }}>
+          <div style={{ marginBottom: 10 }}>
             <div
               style={{
                 display: 'flex',
@@ -372,7 +354,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 width: '100%',
                 height: 6,
                 borderRadius: 4,
-                backgroundColor: isDark ? '#334155' : '#eee8e0',
+                backgroundColor: isDark ? '#334155' : '#dcfce7',
                 overflow: 'hidden',
               }}
             >
@@ -380,13 +362,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 style={{
                   width: `${Math.min(100, (soldCount / totalStock) * 100)}%`,
                   height: '100%',
-                  backgroundColor: STOREFRONT_COLORS.primary,
+                  backgroundColor: STOREFRONT_COLORS.primaryDark,
                   borderRadius: 4,
                 }}
               />
             </div>
           </div>
         )}
+
+        {/* Always-Visible Add-to-Cart Button (WinMart Style) */}
+        <button
+          type="button"
+          className="sf-add-cart-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAddToCart?.(product, e);
+          }}
+        >
+          <ShoppingOutlined style={{ fontSize: 14 }} />
+          <span>Thêm vào giỏ</span>
+        </button>
       </div>
     </div>
   );

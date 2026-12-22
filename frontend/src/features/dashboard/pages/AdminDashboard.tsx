@@ -100,7 +100,7 @@ export const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 32 }}>
+    <div className="sf-page-enter" style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 32 }}>
       {/* 1. Header Action Bar (no redundant hero banner) */}
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
         <div>
@@ -169,8 +169,8 @@ export const AdminDashboard: React.FC = () => {
             style={{
               height: 38,
               borderRadius: 8,
-              backgroundColor: '#059669',
-              borderColor: '#059669',
+              backgroundColor: '#15803d',
+              borderColor: '#15803d',
               fontWeight: 600,
             }}
           >
@@ -218,14 +218,14 @@ export const AdminDashboard: React.FC = () => {
 
           {/* Top Selling Products (clean tabular ranks, single brand hue bar) */}
           <Card
-            bordered={false}
+            variant="borderless"
             style={{
               borderRadius: 10,
               boxShadow: 'none',
               border: colors.cardBorder,
               backgroundColor: colors.cardBg,
             }}
-            bodyStyle={{ padding: '20px 22px' }}
+            styles={{ body: { padding: '20px 22px' } }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div>
@@ -329,7 +329,7 @@ export const AdminDashboard: React.FC = () => {
         <Col xs={24} xl={10} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Cảnh báo lô hàng sắp hết hạn (FEFO) */}
           <Card
-            bordered={false}
+            variant="borderless"
             style={{
               borderRadius: 10,
               boxShadow: 'none',
@@ -338,7 +338,7 @@ export const AdminDashboard: React.FC = () => {
                 : colors.cardBorder,
               backgroundColor: colors.cardBg,
             }}
-            bodyStyle={{ padding: '20px 22px' }}
+            styles={{ body: { padding: '20px 22px' } }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <div>
@@ -413,7 +413,7 @@ export const AdminDashboard: React.FC = () => {
 
           {/* Cảnh Báo Tồn Kho Dưới Định Mức với nút gom đơn */}
           <Card
-            bordered={false}
+            variant="borderless"
             style={{
               borderRadius: 10,
               boxShadow: 'none',
@@ -422,7 +422,7 @@ export const AdminDashboard: React.FC = () => {
                 : colors.cardBorder,
               backgroundColor: colors.cardBg,
             }}
-            bodyStyle={{ padding: '20px 22px' }}
+            styles={{ body: { padding: '20px 22px' } }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div>
@@ -449,7 +449,7 @@ export const AdminDashboard: React.FC = () => {
                   padding: '4px 8px',
                   fontSize: 13,
                   fontWeight: 600,
-                  color: '#059669',
+                  color: '#15803d',
                 }}
               >
                 Xem kho →
@@ -459,9 +459,9 @@ export const AdminDashboard: React.FC = () => {
             {isLowStockLoading ? (
               <div style={{ padding: '30px 0', textAlign: 'center' }}><Spin /></div>
             ) : (lowStockData?.items?.length || 0) === 0 ? (
-              <div style={{ padding: '24px 0', textAlign: 'center', color: '#059669', fontSize: 13, fontWeight: 500 }}>
+              <div style={{ padding: '24px 0', textAlign: 'center', color: '#15803d', fontSize: 13, fontWeight: 500 }}>
                 <CheckCircleOutlined style={{ fontSize: 24, marginBottom: 8, display: 'block' }} />
-                Tất cả mặt hàng đều đạt mức tồn an toàn 👍
+                Tất cả mặt hàng đều đạt mức tồn an toàn
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -514,8 +514,8 @@ export const AdminDashboard: React.FC = () => {
                         style={{
                           borderRadius: 6,
                           fontSize: 12,
-                          backgroundColor: '#059669',
-                          borderColor: '#059669',
+                          backgroundColor: '#15803d',
+                          borderColor: '#15803d',
                           fontWeight: 600,
                           flexShrink: 0,
                         }}
@@ -549,14 +549,14 @@ export const AdminDashboard: React.FC = () => {
 
           {/* Order Fulfillment Progress */}
           <Card
-            bordered={false}
+            variant="borderless"
             style={{
               borderRadius: 14,
               boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
               border: colors.cardBorder,
               backgroundColor: colors.cardBg,
             }}
-            bodyStyle={{ padding: '22px 24px' }}
+            styles={{ body: { padding: '22px 24px' } }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div>
@@ -571,7 +571,7 @@ export const AdminDashboard: React.FC = () => {
                   padding: '4px 8px',
                   fontSize: 13,
                   fontWeight: 600,
-                  color: '#059669',
+                  color: '#15803d',
                 }}
               >
                 Chi tiết →
@@ -589,7 +589,7 @@ export const AdminDashboard: React.FC = () => {
                 margin: '14px 0 16px 0',
               }}
             >
-              <div style={{ width: `${completedPct}%`, backgroundColor: '#059669', transition: 'width 0.4s' }} />
+              <div style={{ width: `${completedPct}%`, backgroundColor: '#15803d', transition: 'width 0.4s' }} />
               <div style={{ width: `${processingPct}%`, backgroundColor: '#2563eb', transition: 'width 0.4s' }} />
               <div style={{ width: `${pendingPct}%`, backgroundColor: '#d97706', transition: 'width 0.4s' }} />
             </div>
@@ -597,7 +597,7 @@ export const AdminDashboard: React.FC = () => {
             {/* Progress Legends */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#059669' }} />
+                <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#15803d' }} />
                 <span style={{ color: colors.textMuted }}>Hoàn thành ({completed})</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
