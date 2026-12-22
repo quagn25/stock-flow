@@ -19,6 +19,7 @@ import {
   removeFromCart,
   applyCoupon,
   removeCoupon,
+  calculateCouponDiscount,
 } from '../cartSlice';
 import { useTheme } from '../../../context/ThemeContext';
 import { useValidateCouponMutation, useGetAvailableCouponsQuery } from '../../coupons/couponApi';
@@ -55,23 +56,7 @@ export const CartDrawer: React.FC = () => {
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const subTotal = items.reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0);
 
-  let currentDiscount = 0;
-  let couponBelowMin = false;
-  if (appliedCoupon && subTotal > 0) {
-    if (appliedCoupon.minOrderAmount && subTotal < appliedCoupon.minOrderAmount) {
-      couponBelowMin = true;
-      currentDiscount = 0;
-    } else if (appliedCoupon.discountType === 1) {
-      currentDiscount = Math.round(subTotal * (appliedCoupon.discountValue / 100));
-      if (appliedCoupon.maxDiscountAmount && appliedCoupon.maxDiscountAmount > 0 && currentDiscount > appliedCoupon.maxDiscountAmount) {
-        currentDiscount = appliedCoupon.maxDiscountAmount;
-      }
-    } else {
-      currentDiscount = Math.min(appliedCoupon.discountValue || appliedCoupon.discountAmount, subTotal);
-    }
-  }
-
-  const finalTotal = Math.max(0, subTotal - currentDiscount);
+  const { currentDiscount, couponBelowMin, finalTotal } = calculateCouponDiscount(appliedCoupon, subTotal);
 
   const handleClose = () => {
     dispatch(setCartDrawerOpen(false));

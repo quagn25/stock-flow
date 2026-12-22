@@ -51,6 +51,43 @@ const initialState: CartState = {
   appliedCoupon: loadCouponFromStorage(),
 };
 
+export interface CouponCalculation {
+  currentDiscount: number;
+  couponBelowMin: boolean;
+  finalTotal: number;
+}
+
+export function calculateCouponDiscount(
+  appliedCoupon: AppliedCouponInfo | null,
+  subTotal: number
+): CouponCalculation {
+  let currentDiscount = 0;
+  let couponBelowMin = false;
+
+  if (appliedCoupon && subTotal > 0) {
+    if (appliedCoupon.minOrderAmount && subTotal < appliedCoupon.minOrderAmount) {
+      couponBelowMin = true;
+    } else if (appliedCoupon.discountType === 1) {
+      currentDiscount = Math.round(subTotal * (appliedCoupon.discountValue / 100));
+      if (
+        appliedCoupon.maxDiscountAmount &&
+        appliedCoupon.maxDiscountAmount > 0 &&
+        currentDiscount > appliedCoupon.maxDiscountAmount
+      ) {
+        currentDiscount = appliedCoupon.maxDiscountAmount;
+      }
+    } else {
+      currentDiscount = Math.min(appliedCoupon.discountValue || appliedCoupon.discountAmount, subTotal);
+    }
+  }
+
+  return {
+    currentDiscount,
+    couponBelowMin,
+    finalTotal: Math.max(0, subTotal - currentDiscount),
+  };
+}
+
 export const cartSlice = createSlice({
   name: 'cart',
   initialState,
