@@ -214,16 +214,20 @@ public class AuthServiceTests
         // Arrange
         var request = new RefreshTokenRequest("valid-access", "valid-refresh");
         var userId = Guid.NewGuid();
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
+            new("security_stamp", "stamp-1")
+        };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
 
         _jwtTokenServiceMock.Setup(x => x.ValidateToken(request.AccessToken)).Returns(principal);
 
-        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, []);
+        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, [], SecurityStamp: "stamp-1");
         _identityServiceMock.Setup(x => x.GetUserByIdAsync(userId)).ReturnsAsync(userDto);
 
         _jwtTokenServiceMock.Setup(x => x.GenerateRefreshToken()).Returns("new-refresh");
-        _jwtTokenServiceMock.Setup(x => x.GenerateAccessToken(userId, userDto.Email, userDto.FullName, userDto.Roles))
+        _jwtTokenServiceMock.Setup(x => x.GenerateAccessToken(userId, userDto.Email, userDto.FullName, userDto.Roles, "stamp-1"))
             .Returns("new-access");
 
         _refreshTokenServiceMock.Setup(x => x.ValidateAndRotateRefreshTokenAsync(userId, request.RefreshToken, "new-refresh", It.IsAny<DateTime>(), default))
@@ -243,12 +247,16 @@ public class AuthServiceTests
         // Arrange
         var request = new RefreshTokenRequest("valid-access", "invalid-refresh");
         var userId = Guid.NewGuid();
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
+            new("security_stamp", "stamp-1")
+        };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
 
         _jwtTokenServiceMock.Setup(x => x.ValidateToken(request.AccessToken)).Returns(principal);
 
-        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, []);
+        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, [], SecurityStamp: "stamp-1");
         _identityServiceMock.Setup(x => x.GetUserByIdAsync(userId)).ReturnsAsync(userDto);
 
         _jwtTokenServiceMock.Setup(x => x.GenerateRefreshToken()).Returns("new-refresh");
@@ -270,12 +278,16 @@ public class AuthServiceTests
         // Arrange
         var request = new RefreshTokenRequest("valid-access", "expired-refresh");
         var userId = Guid.NewGuid();
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
+            new("security_stamp", "stamp-1")
+        };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
 
         _jwtTokenServiceMock.Setup(x => x.ValidateToken(request.AccessToken)).Returns(principal);
 
-        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, []);
+        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, [], SecurityStamp: "stamp-1");
         _identityServiceMock.Setup(x => x.GetUserByIdAsync(userId)).ReturnsAsync(userDto);
 
         _jwtTokenServiceMock.Setup(x => x.GenerateRefreshToken()).Returns("new-refresh");
@@ -312,12 +324,16 @@ public class AuthServiceTests
         // Arrange
         var request = new RefreshTokenRequest("valid-access", "reused-refresh");
         var userId = Guid.NewGuid();
-        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId.ToString()) };
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
+            new("security_stamp", "stamp-1")
+        };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
 
         _jwtTokenServiceMock.Setup(x => x.ValidateToken(request.AccessToken)).Returns(principal);
 
-        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, []);
+        var userDto = new IdentityUserDto(userId, "test@test.com", "Test", true, false, [], SecurityStamp: "stamp-1");
         _identityServiceMock.Setup(x => x.GetUserByIdAsync(userId)).ReturnsAsync(userDto);
 
         _jwtTokenServiceMock.Setup(x => x.GenerateRefreshToken()).Returns("new-refresh");
@@ -383,7 +399,7 @@ public class AuthServiceTests
 
         _identityServiceMock.Setup(x => x.ResetPasswordAsync(request.Email, request.Token, request.NewPassword))
             .ReturnsAsync(Result.Success());
-        _identityServiceMock.Setup(x => x.GetUserByEmailAsync(request.Email))
+        _identityServiceMock.Setup(x => x.GetUserByEmailIncludingInactiveAsync(request.Email))
             .ReturnsAsync(Result.Success(userDto));
 
         // Act

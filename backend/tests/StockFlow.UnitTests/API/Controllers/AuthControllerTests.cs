@@ -102,21 +102,22 @@ public class AuthControllerTests
         var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, userIdFromToken.ToString()) };
         var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
 
+        var httpContext = new DefaultHttpContext { User = claimsPrincipal };
+        httpContext.Request.Headers.Cookie = "refreshToken=some-refresh-token";
         _controller.ControllerContext = new ControllerContext
         {
-            HttpContext = new DefaultHttpContext { User = claimsPrincipal }
+            HttpContext = httpContext
         };
 
-        var request = new LogoutRequest("some-refresh-token");
-        _authServiceMock.Setup(s => s.LogoutAsync(userIdFromToken, request.RefreshToken))
+        _authServiceMock.Setup(s => s.LogoutAsync(userIdFromToken, "some-refresh-token"))
             .ReturnsAsync(Result.Success());
 
         // Act
-        var result = await _controller.Logout(request);
+        var result = await _controller.Logout();
 
         // Assert
         Assert.IsType<OkObjectResult>(result);
-        _authServiceMock.Verify(s => s.LogoutAsync(userIdFromToken, request.RefreshToken), Times.Once);
+        _authServiceMock.Verify(s => s.LogoutAsync(userIdFromToken, "some-refresh-token"), Times.Once);
     }
 
     [Fact]
@@ -129,7 +130,7 @@ public class AuthControllerTests
         };
 
         // Act
-        var result = await _controller.Logout(new LogoutRequest());
+        var result = await _controller.Logout();
 
         // Assert — Wave B: allow expired/anonymous logout to clear HttpOnly refresh cookie
         Assert.IsType<OkObjectResult>(result);

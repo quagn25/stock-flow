@@ -10,7 +10,7 @@ namespace StockFlow.API.Controllers;
 [Route("api/payments/webhooks")]
 [ApiController]
 [AllowAnonymous]
-[EnableRateLimiting("AuthRateLimit")]
+[EnableRateLimiting("PaymentWebhookRateLimit")]
 [RequestSizeLimit(65536)]
 public class PaymentWebhooksController : ControllerBase
 {

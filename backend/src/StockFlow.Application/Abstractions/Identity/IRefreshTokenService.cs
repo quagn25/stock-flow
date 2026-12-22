@@ -17,4 +17,5 @@ public interface IRefreshTokenService
     Task SaveRefreshTokenAsync(Guid userId, string token, DateTime expiryTime, CancellationToken cancellationToken = default);
     Task<RefreshTokenValidationResult> ValidateAndRotateRefreshTokenAsync(Guid userId, string oldToken, string newToken, DateTime newExpiryTime, CancellationToken cancellationToken = default);
     Task RevokeRefreshTokenAsync(Guid userId, string? token = null, CancellationToken cancellationToken = default);
+    Task<Guid?> FindUserIdByRefreshTokenAsync(string token, CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
 }

@@ -262,13 +262,34 @@ public class PaymentsEndpointsTests : IClassFixture<CustomWebApplicationFactory>
     {
         var payment = await CreateTestPaymentAsync(PaymentMethod.MoMo, 200000m);
 
-        var rawData = $"amount=200000&orderId={payment.OrderId}&resultCode=0&transId=MM999";
+        var rawData =
+            $"accessKey=TEST_MOMO_ACCESS_KEY" +
+            $"&amount=200000" +
+            $"&extraData=" +
+            $"&message=Success" +
+            $"&orderId={payment.OrderId}" +
+            $"&orderInfo=Thanh toan don hang" +
+            $"&orderType=momo_wallet" +
+            $"&partnerCode=MOMO" +
+            $"&payType=qr" +
+            $"&requestId=REQ999" +
+            $"&responseTime=1700000000000" +
+            $"&resultCode=0" +
+            $"&transId=MM999";
         var hash = ComputeMoMoHmac("TEST_MOMO_SECRET_KEY", rawData);
 
         var payload = new
         {
             amount = 200000m,
+            extraData = "",
+            message = "Success",
             orderId = payment.OrderId.ToString(),
+            orderInfo = "Thanh toan don hang",
+            orderType = "momo_wallet",
+            partnerCode = "MOMO",
+            payType = "qr",
+            requestId = "REQ999",
+            responseTime = 1700000000000L,
             resultCode = 0,
             transId = "MM999",
             signature = hash

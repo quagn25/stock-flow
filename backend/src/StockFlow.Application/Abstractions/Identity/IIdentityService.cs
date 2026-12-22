@@ -18,6 +18,7 @@ public interface IIdentityService
     Task<Result<IdentityUserDto>> ValidateCredentialsAsync(string identifier, string password);
     Task<Result<IdentityUserDto>> GetUserByIdAsync(Guid userId);
     Task<Result<IdentityUserDto>> GetUserByEmailAsync(string email);
+    Task<Result<IdentityUserDto>> GetUserByEmailIncludingInactiveAsync(string email) => GetUserByEmailAsync(email);
     Task<Result<string>> GeneratePasswordResetTokenAsync(string email);
     Task<Result> ResetPasswordAsync(string email, string token, string newPassword);
     Task<Result> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword);

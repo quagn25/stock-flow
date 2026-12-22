@@ -14,6 +14,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:SecretKey", "integration-test-jwt-secret-key-at-least-32-chars!!");
         builder.UseSetting("Jwt:Issuer", "StockFlowTest");
         builder.UseSetting("Jwt:Audience", "StockFlowTestUsers");
+        builder.UseSetting("PaymentGateways:MoMoAccessKey", "TEST_MOMO_ACCESS_KEY");
+        builder.UseSetting("RateLimiting:AuthPermitLimit", "500");
 
         builder.ConfigureServices(services =>
         {

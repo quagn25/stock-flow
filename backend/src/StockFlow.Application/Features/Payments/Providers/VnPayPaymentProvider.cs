@@ -36,7 +36,9 @@ public class VnPayPaymentProvider : IPaymentGatewayProvider
             .OrderBy(k => k.Key, StringComparer.Ordinal)
             .ToDictionary(k => k.Key, k => k.Value);
 
-        var rawData = string.Join("&", sortedParams.Select(kv => $"{kv.Key}={kv.Value}"));
+        var rawData = string.Join(
+            "&",
+            sortedParams.Select(kv => $"{System.Net.WebUtility.UrlEncode(kv.Key)}={System.Net.WebUtility.UrlEncode(kv.Value)}"));
 
         bool isValidSignature = false;
 
