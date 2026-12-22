@@ -1,5 +1,5 @@
 import React from 'react';
-import { Typography, Breadcrumb, Table, Button, Space, Tag, Popconfirm, Empty, message, Card } from 'antd';
+import { Typography, Breadcrumb, Table, Button, Space, Tag, Popconfirm, Empty, message, Card, Modal } from 'antd';
 import {
   HeartFilled,
   DeleteOutlined,
@@ -8,7 +8,7 @@ import {
   ClearOutlined,
   ArrowRightOutlined,
 } from '@ant-design/icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import {
   selectWishlistItems,
@@ -26,10 +26,23 @@ export const WishlistPage: React.FC = () => {
   useDocumentTitle('Danh Sách Yêu Thích');
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isDark } = useTheme();
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const items = useAppSelector(selectWishlistItems);
 
   const handleAddToCart = (product: ProductDto) => {
+    if (!isAuthenticated) {
+      Modal.confirm({
+        title: 'Yêu cầu đăng nhập',
+        content: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng',
+        okText: 'Đăng nhập',
+        cancelText: 'Hủy',
+        centered: true,
+        onOk: () => navigate('/login', { state: { from: location } }),
+      });
+      return;
+    }
     if (!product.isActive) {
       message.warning(`Sản phẩm "${product.name}" hiện đang tạm ngừng kinh doanh`);
       return;
