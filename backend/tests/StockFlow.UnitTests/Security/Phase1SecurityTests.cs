@@ -118,6 +118,77 @@ public class Phase1SecurityTests
     }
 
     [Fact]
+    public async Task SendPasswordResetEmailAsync_UsesGoogleAppsScript_WhenConfigured_AndDoesNotLogSecrets()
+    {
+        HttpRequestMessage? capturedRequest = null;
+        string? capturedBody = null;
+        var handler = new StubHttpMessageHandler(async (req, ct) =>
+        {
+            capturedRequest = req;
+            capturedBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"ok\":true}")
+            };
+        });
+
+        var loggedMessages = new List<string>();
+        var loggerMock = new Mock<ILogger<EmailService>>();
+        loggerMock.Setup(x => x.Log(
+                It.IsAny<LogLevel>(),
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()))
+            .Callback(new InvocationAction(invocation =>
+            {
+                var state = invocation.Arguments[2];
+                var formatter = invocation.Arguments[4];
+                var method = formatter.GetType().GetMethod("Invoke");
+                var msg = method?.Invoke(formatter, [state, invocation.Arguments[3]]) as string;
+                if (msg != null) loggedMessages.Add(msg);
+            }));
+
+        const string webhookUrl = "https://script.google.com/macros/s/test-deploy-id/exec";
+        const string webhookSecret = "super-secret-gas-token";
+        const string secretToken = "SUPER-SECRET-GAS-RESET-TOKEN+123=";
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Cors:AllowedOrigins:0"] = "https://stock-flow-murex.vercel.app",
+                ["GoogleAppsScript:WebhookUrl"] = webhookUrl,
+                ["GoogleAppsScript:Secret"] = webhookSecret,
+                ["GoogleAppsScript:FromName"] = "StockFlow"
+            })
+            .Build();
+
+        using var httpClient = new HttpClient(handler);
+        var service = new EmailService(loggerMock.Object, config, httpClient);
+
+        await service.SendPasswordResetEmailAsync("user@stockflow.vn", secretToken);
+
+        Assert.NotNull(capturedRequest);
+        Assert.Equal(webhookUrl, capturedRequest!.RequestUri!.ToString());
+        Assert.NotNull(capturedBody);
+        Assert.Contains(webhookSecret, capturedBody);
+        Assert.Contains("user@stockflow.vn", capturedBody);
+        Assert.Contains("https://stock-flow-murex.vercel.app/reset-password", capturedBody);
+
+        var combinedLogs = string.Join("\n", loggedMessages);
+        Assert.DoesNotContain(webhookSecret, combinedLogs);
+        Assert.DoesNotContain(secretToken, combinedLogs);
+        Assert.DoesNotContain(Uri.EscapeDataString(secretToken), combinedLogs);
+        Assert.Contains("[EMAIL SENT]", combinedLogs);
+    }
+
+    private sealed class StubHttpMessageHandler(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => handler(request, cancellationToken);
+    }
+
+    [Fact]
     public void ApiServiceExtensions_DoesNotClearKnownProxiesOrNetworks_ByDefault()
     {
         var services = new ServiceCollection();
