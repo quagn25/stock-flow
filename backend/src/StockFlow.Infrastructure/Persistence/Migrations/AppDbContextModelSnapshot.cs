@@ -234,6 +234,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("start_date");
 
                     b.Property<int>("TimesUsed")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0)
@@ -740,6 +741,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("shipping_notes");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)")
@@ -895,6 +897,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("refunded_at");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)")
@@ -1194,6 +1197,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("received_date");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)")
@@ -1560,7 +1564,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("password_hash");
 
                     b.Property<string>("PhoneNumber")
-                        .HasColumnType("longtext")
+                        .HasColumnType("varchar(255)")
                         .HasColumnName("phone_number");
 
                     b.Property<bool>("PhoneNumberConfirmed")
@@ -1602,6 +1606,10 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
+                    b.HasIndex("PhoneNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_phone_number");
+
                     b.ToTable("Users", (string)null);
                 });
 
@@ -1621,6 +1629,7 @@ namespace StockFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("expiry_time");
 
                     b.Property<bool>("IsRevoked")
+                        .IsConcurrencyToken()
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("is_revoked");
 

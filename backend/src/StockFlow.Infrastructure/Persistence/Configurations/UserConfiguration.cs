@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
 using StockFlow.Infrastructure.Identity;
 
 namespace StockFlow.Infrastructure.Persistence.Configurations;
@@ -26,5 +27,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .WithOne(x => x.User)
             .HasForeignKey(x => x.UserId)
             .IsRequired();
+
+        builder.HasIndex(x => x.PhoneNumber)
+            .IsUnique()
+            .HasDatabaseName("ix_users_phone_number");
     }
 }

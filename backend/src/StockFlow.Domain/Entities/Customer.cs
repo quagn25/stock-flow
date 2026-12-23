@@ -29,4 +29,9 @@ public class Customer : BaseEntity<int>
         FullName = fullName;
         PhoneNumber = phoneNumber;
     }
+
+    public void UpdateEmail(string email)
+    {
+        Email = email;
+    }
 }

@@ -68,6 +68,7 @@ public static class DependencyInjection
         // Scoped: mỗi request HTTP có một instance riêng
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<Application.Features.Admin.Services.IAdminUserService, AdminUserService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
         services.AddScoped<Application.Abstractions.Common.IEmailService, Services.EmailService>();
