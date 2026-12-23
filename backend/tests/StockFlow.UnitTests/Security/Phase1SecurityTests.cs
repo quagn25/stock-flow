@@ -142,6 +142,7 @@ public class Phase1SecurityTests
     [InlineData(typeof(AuthController), nameof(AuthController.ResetPassword), "AuthRateLimit")]
     [InlineData(typeof(CouponsController), nameof(CouponsController.ValidateCoupon), "CouponValidateRateLimit")]
     [InlineData(typeof(PaymentWebhooksController), nameof(PaymentWebhooksController.HandleVnPayWebhook), "PaymentWebhookRateLimit")]
+    [InlineData(typeof(AdminUsersController), nameof(AdminUsersController.UpdateUserProfile), "AdminSensitiveRateLimit")]
     public void SensitiveEndpoints_HaveExpectedRateLimitAttribute(Type controllerType, string methodName, string expectedPolicy)
     {
         var method = controllerType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance);
