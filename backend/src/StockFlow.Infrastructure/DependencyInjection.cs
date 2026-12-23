@@ -71,7 +71,10 @@ public static class DependencyInjection
         services.AddScoped<Application.Features.Admin.Services.IAdminUserService, AdminUserService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
-        services.AddScoped<Application.Abstractions.Common.IEmailService, Services.EmailService>();
+        services.AddHttpClient<Application.Abstractions.Common.IEmailService, Services.EmailService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
         services.AddScoped(typeof(IRepository<,>), typeof(StockFlow.Infrastructure.Persistence.Repositories.Repository<,>));
         services.AddScoped<Application.Features.Products.Repositories.IProductRepository, Persistence.Repositories.ProductRepository>();
         services.AddScoped<Application.Features.Categories.Repositories.ICategoryRepository, Persistence.Repositories.CategoryRepository>();
