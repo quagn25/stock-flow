@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import './WarehouseDocumentPrintModal.css';
 import { Modal, Button, Table } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -223,46 +224,7 @@ export const WarehouseDocumentPrintModal: React.FC<WarehouseDocumentPrintProps> 
           lineHeight: 1.5,
         }}
       >
-        {/* Style tag for print media */}
-        <style dangerouslySetInnerHTML={{
-          __html: `
-            @media print {
-              body * {
-                visibility: hidden !important;
-              }
-              #warehouse-print-content, #warehouse-print-content * {
-                visibility: visible !important;
-              }
-              #warehouse-print-content {
-                position: fixed !important;
-                left: 0 !important;
-                top: 0 !important;
-                width: 100% !important;
-                margin: 0 !important;
-                padding: 15mm 15mm !important;
-                box-shadow: none !important;
-                background: #ffffff !important;
-                color: #0f172a !important;
-              }
-              #warehouse-print-content .ant-table,
-              #warehouse-print-content .ant-table-container,
-              #warehouse-print-content .ant-table-thead > tr > th,
-              #warehouse-print-content .ant-table-tbody > tr > td,
-              #warehouse-print-content .ant-table-summary > tr > td {
-                background: #ffffff !important;
-                color: #0f172a !important;
-                border-color: #cbd5e1 !important;
-              }
-              .ant-modal-close, .ant-modal-footer, .ant-modal-header, .ant-modal-mask {
-                display: none !important;
-              }
-              @page {
-                size: A4 portrait;
-                margin: 10mm;
-              }
-            }
-          `
-        }} />
+        {/* Print styles imported from WarehouseDocumentPrintModal.css */}
 
         {/* Company Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #059669', paddingBottom: 14 }}>

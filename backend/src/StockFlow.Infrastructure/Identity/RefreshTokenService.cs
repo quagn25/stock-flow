@@ -126,6 +126,19 @@ public class RefreshTokenService : IRefreshTokenService
         return new RefreshTokenValidationResult(RefreshTokenStatus.Valid);
     }
 
+    public async Task<Guid?> FindUserIdByRefreshTokenAsync(string token, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return null;
+
+        var hashedToken = HashToken(token);
+        var tokenEntity = await _dbContext.UserRefreshTokens
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Token == hashedToken, cancellationToken);
+
+        return tokenEntity?.UserId;
+    }
+
     public async Task RevokeRefreshTokenAsync(Guid userId, string? token = null, CancellationToken cancellationToken = default)
     {
         var user = await _userManager.FindByIdAsync(userId.ToString());

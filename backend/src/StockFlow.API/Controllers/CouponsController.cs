@@ -21,10 +21,12 @@ public class CouponsController : ControllerBase
     /// Cho phép gọi công khai không cần đăng nhập.
     /// </summary>
     [HttpPost("api/coupons/validate")]
-    [EnableRateLimiting("AuthRateLimit")]
+    [EnableRateLimiting("CouponValidateRateLimit")]
     public async Task<IActionResult> ValidateCoupon([FromBody] ValidateCouponRequest request)
     {
         var result = await _couponService.ValidateCouponAsync(request);
+        if (result.IsFailure)
+            return BadRequest(result.Error);
         return Ok(result.Value);
     }
 

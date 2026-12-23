@@ -111,6 +111,18 @@ public class IdentityService : IIdentityService
         return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, isLocked, roles, user.PhoneNumber, user.SecurityStamp);
     }
 
+    public async Task<Result<IdentityUserDto>> GetUserByEmailIncludingInactiveAsync(string email)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null)
+            return Error.NotFound("Auth.UserNotFound", "Không tìm thấy tài khoản.");
+
+        var isLocked = await _userManager.IsLockedOutAsync(user);
+        var roles = await _userManager.GetRolesAsync(user);
+
+        return new IdentityUserDto(user.Id, user.Email!, user.FullName, user.IsActive, isLocked, roles, user.PhoneNumber, user.SecurityStamp);
+    }
+
     public async Task<Result<string>> GeneratePasswordResetTokenAsync(string email)
     {
         var user = await _userManager.FindByEmailAsync(email);

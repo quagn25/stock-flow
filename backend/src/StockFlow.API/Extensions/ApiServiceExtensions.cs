@@ -41,7 +41,7 @@ public static class ApiServiceExtensions
         AddAuthorization(services);
         AddCors(services, configuration);
         AddSwagger(services);
-        AddRateLimiting(services);
+        AddRateLimiting(services, configuration);
 
         return services;
     }
@@ -97,9 +97,9 @@ public static class ApiServiceExtensions
                         }
 
                         var stampClaim = context.Principal?.FindFirst("security_stamp")?.Value;
-                        if (!string.IsNullOrEmpty(stampClaim) && !string.Equals(stampClaim, user.SecurityStamp, StringComparison.Ordinal))
+                        if (string.IsNullOrEmpty(stampClaim) || !string.Equals(stampClaim, user.SecurityStamp, StringComparison.Ordinal))
                         {
-                            context.Fail("Security stamp mismatch.");
+                            context.Fail("Security stamp missing or mismatch.");
                         }
                     }
                 };
@@ -131,22 +131,66 @@ public static class ApiServiceExtensions
         });
     }
 
-    private static void AddRateLimiting(IServiceCollection services)
+    private static IReadOnlyDictionary<string, RateLimitPolicyRule> BuildRateLimitPolicies(IConfiguration configuration)
+        => new Dictionary<string, RateLimitPolicyRule>(StringComparer.Ordinal)
+        {
+            ["AuthRateLimit"] = new(
+                PermitLimit: configuration.GetValue("RateLimiting:AuthPermitLimit", 10),
+                Window: TimeSpan.FromMinutes(configuration.GetValue("RateLimiting:AuthWindowMinutes", 15))),
+            ["CouponValidateRateLimit"] = new(
+                PermitLimit: configuration.GetValue("RateLimiting:CouponValidatePermitLimit", 15),
+                Window: TimeSpan.FromMinutes(configuration.GetValue("RateLimiting:CouponValidateWindowMinutes", 5))),
+            ["PaymentWebhookRateLimit"] = new(
+                PermitLimit: configuration.GetValue("RateLimiting:PaymentWebhookPermitLimit", 120),
+                Window: TimeSpan.FromMinutes(configuration.GetValue("RateLimiting:PaymentWebhookWindowMinutes", 1))),
+            ["AdminSensitiveRateLimit"] = new(
+                PermitLimit: configuration.GetValue("RateLimiting:AdminSensitivePermitLimit", 20),
+                Window: TimeSpan.FromMinutes(configuration.GetValue("RateLimiting:AdminSensitiveWindowMinutes", 5))),
+        };
+
+    private static void AddRateLimiting(IServiceCollection services, IConfiguration configuration)
     {
+        var policies = BuildRateLimitPolicies(configuration);
+        services.AddSingleton(policies);
+
+        var redisConnectionString = configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnectionString))
+        {
+            services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_ =>
+            {
+                var options = StackExchange.Redis.ConfigurationOptions.Parse(redisConnectionString);
+                options.AbortOnConnectFail = false;
+                return StackExchange.Redis.ConnectionMultiplexer.Connect(options);
+            });
+        }
+
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            
-            options.AddPolicy("AuthRateLimit", httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    factory: _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 50,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        QueueLimit = 0
-                    }));
+
+            foreach (var (policyName, rule) in policies)
+            {
+                var localPolicyName = policyName;
+                var localRule = rule;
+                options.AddPolicy(localPolicyName, httpContext =>
+                {
+                    var partitionKey = localPolicyName == "AdminSensitiveRateLimit"
+                        ? httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                          ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                          ?? "unknown"
+                        : httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: partitionKey,
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = localRule.PermitLimit,
+                            Window = localRule.Window,
+                            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                            QueueLimit = 0
+                        });
+                });
+            }
         });
     }
 
@@ -203,14 +247,23 @@ public static class ApiServiceExtensions
             context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
             context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
             context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
+            context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            if (!app.Environment.IsDevelopment())
+            {
+                context.Response.Headers.TryAdd("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+            }
             await next();
         });
         app.UseMiddleware<ExceptionHandlingMiddleware>();  // 1. Bắt lỗi trước
         app.UseSerilogRequestLogging();                   // 2. Log request
         app.UseCors("DefaultCorsPolicy");                 // 3. CORS headers
-        app.UseRateLimiter();                             // 3.5. Rate Limiting
         app.UseHttpsRedirection();                        // 4. Redirect HTTP→HTTPS
         app.UseAuthentication();                          // 5. Xác thực (ai đang gọi?)
+        if (app.Services.GetService<StackExchange.Redis.IConnectionMultiplexer>() is not null)
+        {
+            app.UseMiddleware<RedisRateLimitMiddleware>(); // 5.5. Distributed Redis Rate Limit (multi-instance)
+        }
+        app.UseRateLimiter();                             // 5.6. In-memory Rate Limit fallback
         app.UseAuthorization();                           // 6. Phân quyền (được làm gì?)
         return app;
     }

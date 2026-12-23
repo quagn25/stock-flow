@@ -43,9 +43,13 @@ public sealed class ExceptionHandlingMiddleware
             _                           => (StatusCodes.Status500InternalServerError, "Server Error")
         };
 
-        var detail = statusCode == StatusCodes.Status500InternalServerError
-            ? "Đã xảy ra lỗi hệ thống nội bộ. Vui lòng thử lại sau."
-            : exception.Message;
+        var detail = exception switch
+        {
+            NotFoundException or BusinessRuleException or ConflictException => exception.Message,
+            DbUpdateConcurrencyException => "Dữ liệu đã được cập nhật bởi thao tác khác. Vui lòng tải lại và thử lại.",
+            UnauthorizedAccessException => "Bạn không có quyền thực hiện thao tác này.",
+            _ => "Đã xảy ra lỗi hệ thống nội bộ. Vui lòng thử lại sau."
+        };
 
         var problemDetails = new ProblemDetails
         {

@@ -11,4 +11,5 @@ public class PaymentGatewayOptions
 {
     public string VnPayHashSecret { get; set; } = string.Empty;
     public string MoMoSecretKey { get; set; } = string.Empty;
+    public string MoMoAccessKey { get; set; } = string.Empty;
 }

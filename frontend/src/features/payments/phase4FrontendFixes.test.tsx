@@ -185,12 +185,14 @@ describe('Phase 4 Frontend bug fixes (F-NEW-12,13,15,17,18,19)', () => {
       </Provider>
     );
 
-    await waitFor(() => {
-      const styleTag = document.querySelector('style');
-      const allCss = Array.from(document.querySelectorAll('style')).map((s) => s.textContent || '').join('\n');
-      expect(styleTag).not.toBeNull();
-      expect(allCss).toContain('.print-header-block');
-      expect(allCss).toContain('display: block !important');
-    });
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const printCss = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/features/reports/pages/XntReportPage.print.css'),
+      'utf8'
+    );
+    expect(printCss).toContain('.print-header-block');
+    expect(printCss).toContain('display: block !important');
+    expect(document.querySelector('style[dangerouslysetinnerhtml]')).toBeNull();
   }, 15000);
 });

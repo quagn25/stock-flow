@@ -36,6 +36,12 @@ public class AuthController : ControllerBase
         auth.Roles
     };
 
+    private void SetNoStoreHeaders()
+    {
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+    }
+
     [HttpPost("register")]
     [EnableRateLimiting("AuthRateLimit")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
@@ -43,6 +49,7 @@ public class AuthController : ControllerBase
         var result = await _authService.RegisterAsync(request);
         if (result.IsFailure) return BadRequest(result.Error);
 
+        SetNoStoreHeaders();
         SetRefreshTokenCookie(result.Value.RefreshToken);
         return Ok(ToPublicAuthResponse(result.Value));
     }
@@ -54,6 +61,7 @@ public class AuthController : ControllerBase
         var result = await _authService.LoginAsync(request);
         if (result.IsFailure) return Unauthorized(result.Error);
 
+        SetNoStoreHeaders();
         SetRefreshTokenCookie(result.Value.RefreshToken, request.RememberMe);
         return Ok(ToPublicAuthResponse(result.Value));
     }
@@ -65,13 +73,14 @@ public class AuthController : ControllerBase
         var result = await _authService.GoogleLoginAsync(request);
         if (result.IsFailure) return Unauthorized(result.Error);
 
+        SetNoStoreHeaders();
         SetRefreshTokenCookie(result.Value.RefreshToken, request.RememberMe);
         return Ok(ToPublicAuthResponse(result.Value));
     }
 
     [HttpPost("refresh-token")]
     [EnableRateLimiting("AuthRateLimit")]
-    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest? request = null)
     {
         var refreshToken = Request.Cookies["refreshToken"];
         if (string.IsNullOrWhiteSpace(refreshToken))
@@ -79,9 +88,10 @@ public class AuthController : ControllerBase
             return Unauthorized(Error.Unauthorized("Auth.InvalidRefreshToken", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."));
         }
 
-        var result = await _authService.RefreshTokenAsync(new RefreshTokenRequest(request.AccessToken, refreshToken));
+        var result = await _authService.RefreshTokenAsync(new RefreshTokenRequest(request?.AccessToken ?? string.Empty, refreshToken));
         if (result.IsFailure) return Unauthorized(result.Error);
 
+        SetNoStoreHeaders();
         SetRefreshTokenCookie(result.Value.RefreshToken);
         return Ok(ToPublicAuthResponse(result.Value));
     }
@@ -142,10 +152,10 @@ public class AuthController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromBody] LogoutRequest? request = null)
+    public async Task<IActionResult> Logout()
     {
         var userIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var refreshToken = Request.Cookies["refreshToken"] ?? request?.RefreshToken;
+        var refreshToken = Request.Cookies["refreshToken"];
 
         if (Guid.TryParse(userIdString, out var userId))
         {

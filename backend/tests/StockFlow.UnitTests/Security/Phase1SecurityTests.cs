@@ -138,15 +138,17 @@ public class Phase1SecurityTests
     }
 
     [Theory]
-    [InlineData(typeof(AuthController), nameof(AuthController.RefreshToken))]
-    [InlineData(typeof(AuthController), nameof(AuthController.ResetPassword))]
-    [InlineData(typeof(CouponsController), nameof(CouponsController.ValidateCoupon))]
-    public void SensitiveEndpoints_HaveAuthRateLimitAttribute(Type controllerType, string methodName)
+    [InlineData(typeof(AuthController), nameof(AuthController.RefreshToken), "AuthRateLimit")]
+    [InlineData(typeof(AuthController), nameof(AuthController.ResetPassword), "AuthRateLimit")]
+    [InlineData(typeof(CouponsController), nameof(CouponsController.ValidateCoupon), "CouponValidateRateLimit")]
+    [InlineData(typeof(PaymentWebhooksController), nameof(PaymentWebhooksController.HandleVnPayWebhook), "PaymentWebhookRateLimit")]
+    public void SensitiveEndpoints_HaveExpectedRateLimitAttribute(Type controllerType, string methodName, string expectedPolicy)
     {
         var method = controllerType.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance);
         Assert.NotNull(method);
-        var attr = method.GetCustomAttribute<EnableRateLimitingAttribute>();
+        var attr = method.GetCustomAttribute<EnableRateLimitingAttribute>()
+                   ?? controllerType.GetCustomAttribute<EnableRateLimitingAttribute>();
         Assert.NotNull(attr);
-        Assert.Equal("AuthRateLimit", attr.PolicyName);
+        Assert.Equal(expectedPolicy, attr.PolicyName);
     }
 }

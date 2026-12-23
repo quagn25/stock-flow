@@ -37,12 +37,38 @@ try
 
     if (builder.Environment.IsProduction())
     {
+        static bool IsPlaceholderOrEmpty(string? value) =>
+            string.IsNullOrWhiteSpace(value) ||
+            value.StartsWith("TEST_", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase) ||
+            value.StartsWith("replace_with_", StringComparison.OrdinalIgnoreCase) ||
+            value.Contains("change_me", StringComparison.OrdinalIgnoreCase);
+
+        var jwtSecret = builder.Configuration["Jwt:SecretKey"];
         var vnpSecret = builder.Configuration["PaymentGateways:VnPayHashSecret"];
         var momoSecret = builder.Configuration["PaymentGateways:MoMoSecretKey"];
-        if (string.IsNullOrWhiteSpace(vnpSecret) || vnpSecret == "TEST_VNPAY_SECRET_KEY" ||
-            string.IsNullOrWhiteSpace(momoSecret) || momoSecret == "TEST_MOMO_SECRET_KEY")
+        var momoAccessKey = builder.Configuration["PaymentGateways:MoMoAccessKey"];
+        var dbConn = builder.Configuration.GetConnectionString("DefaultConnection");
+
+        if (IsPlaceholderOrEmpty(jwtSecret) || jwtSecret!.Length < 32)
         {
-            throw new InvalidOperationException("PaymentGateways secrets must be securely configured in Production.");
+            throw new InvalidOperationException("Jwt:SecretKey must be securely configured (>= 32 chars, no placeholder) in Production.");
+        }
+        if (IsPlaceholderOrEmpty(vnpSecret) || IsPlaceholderOrEmpty(momoSecret) || IsPlaceholderOrEmpty(momoAccessKey))
+        {
+            throw new InvalidOperationException("PaymentGateways secrets must be securely configured (no placeholder) in Production.");
+        }
+        if (IsPlaceholderOrEmpty(dbConn))
+        {
+            throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be securely configured in Production.");
+        }
+        if (string.Equals(builder.Configuration["AllowedHosts"]?.Trim(), "*", StringComparison.Ordinal))
+        {
+            Log.Warning("AllowedHosts đang là '*' trong Production — khuyến nghị giới hạn danh sách domain cụ thể qua biến môi trường ALLOWED_HOSTS.");
+        }
+        if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Redis")))
+        {
+            Log.Warning("Chưa cấu hình ConnectionStrings:Redis — rate limiting đang chạy in-memory (chỉ phù hợp khi chạy 1 instance).");
         }
     }
 

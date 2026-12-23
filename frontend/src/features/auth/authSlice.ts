@@ -14,6 +14,7 @@ interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
+  sessionInitialized: boolean;
 }
 
 const getStoredUser = (): AuthUser | null => {
@@ -31,20 +32,19 @@ const getStoredUser = (): AuthUser | null => {
   }
 };
 
+// Bảo mật: không bao giờ lưu accessToken hoặc refreshToken trong localStorage.
+// Dọn sạch token cũ nếu từng tồn tại từ phiên bản trước.
+localStorage.removeItem('accessToken');
+localStorage.removeItem('refreshToken');
+
 const storedUser = getStoredUser();
-const storedToken = localStorage.getItem('accessToken');
-// Ngăn ngừa zombie state: Nếu có token nhưng mất user (hoặc ngược lại) -> dọn sạch để không bị kẹt
-const isValidSession = Boolean(storedToken && storedUser);
-if (!isValidSession && (storedToken || storedUser)) {
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('user');
-}
 
 const initialState: AuthState = {
-  user: isValidSession ? storedUser : null,
-  accessToken: isValidSession ? storedToken : null,
-  refreshToken: null, // Bảo mật: Refresh token được lưu an toàn trong HttpOnly Cookie
-  isAuthenticated: isValidSession,
+  user: storedUser,
+  accessToken: null, // Chỉ lưu trong memory (Redux state) để giảm rủi ro XSS
+  refreshToken: null, // Refresh token nằm độc quyền trong HttpOnly Cookie
+  isAuthenticated: Boolean(storedUser),
+  sessionInitialized: !storedUser, // Nếu có user hint, bootstrap sẽ gọi refresh-token để khôi phục accessToken
 };
 
 const authSlice = createSlice({
@@ -65,20 +65,25 @@ const authSlice = createSlice({
       state.accessToken = payload.accessToken;
       state.refreshToken = null; // Refresh token được lưu độc quyền trong HttpOnly cookie
       state.isAuthenticated = true;
-      localStorage.setItem('accessToken', payload.accessToken);
+      state.sessionInitialized = true;
       localStorage.setItem('user', JSON.stringify(user));
-      // Xóa hoàn toàn khỏi localStorage nếu từng tồn tại
+      // Đảm bảo không còn token nào trong localStorage
+      localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
     },
     setUserProfile: (state, { payload }: PayloadAction<AuthUser>) => {
       state.user = payload;
       localStorage.setItem('user', JSON.stringify(payload));
     },
+    markSessionInitialized: (state) => {
+      state.sessionInitialized = true;
+    },
     logout: (state) => {
       state.user = null;
       state.accessToken = null;
       state.refreshToken = null;
       state.isAuthenticated = false;
+      state.sessionInitialized = true;
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
@@ -86,6 +91,6 @@ const authSlice = createSlice({
   },
 });
 
-export const { setCredentials, setUserProfile, logout } = authSlice.actions;
+export const { setCredentials, setUserProfile, markSessionInitialized, logout } = authSlice.actions;
 
 export default authSlice.reducer;

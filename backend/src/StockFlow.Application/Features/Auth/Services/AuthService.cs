@@ -104,13 +104,31 @@ public sealed class AuthService : IAuthService
 
     public async Task<Result<AuthResponse>> RefreshTokenAsync(RefreshTokenRequest request)
     {
-        var principal = _jwtTokenService.ValidateToken(request.AccessToken);
-        if (principal == null)
-            return Error.Unauthorized("Auth.InvalidToken", "Phiên đăng nhập không hợp lệ.");
+        Guid userId;
+        string? stampClaim = null;
 
-        var userIdString = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (!Guid.TryParse(userIdString, out var userId))
-            return Error.Unauthorized("Auth.InvalidToken", "Lỗi xác thực người dùng.");
+        if (!string.IsNullOrWhiteSpace(request.AccessToken))
+        {
+            var principal = _jwtTokenService.ValidateToken(request.AccessToken);
+            if (principal == null)
+                return Error.Unauthorized("Auth.InvalidToken", "Phiên đăng nhập không hợp lệ.");
+
+            var userIdString = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!Guid.TryParse(userIdString, out userId))
+                return Error.Unauthorized("Auth.InvalidToken", "Lỗi xác thực người dùng.");
+
+            stampClaim = principal.FindFirst("security_stamp")?.Value;
+            if (string.IsNullOrEmpty(stampClaim))
+                return Error.Unauthorized("Auth.InvalidToken", "Phiên đăng nhập thiếu security stamp.");
+        }
+        else
+        {
+            var lookedUpUserId = await _refreshTokenService.FindUserIdByRefreshTokenAsync(request.RefreshToken);
+            if (lookedUpUserId == null)
+                return Error.Unauthorized("Auth.InvalidRefreshToken", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
+
+            userId = lookedUpUserId.Value;
+        }
 
         var userResult = await _identityService.GetUserByIdAsync(userId);
         if (userResult.IsFailure)
@@ -119,6 +137,9 @@ public sealed class AuthService : IAuthService
         var user = userResult.Value;
         if (user.IsLockedOut)
             return Error.Unauthorized("Auth.LockedOut", "Tài khoản đã bị tạm khóa.");
+
+        if (!string.IsNullOrEmpty(stampClaim) && !string.Equals(stampClaim, user.SecurityStamp, StringComparison.Ordinal))
+            return Error.Unauthorized("Auth.InvalidToken", "Phiên đăng nhập đã bị thu hồi.");
 
         var newRefreshToken = _jwtTokenService.GenerateRefreshToken();
         var newExpiry = DateTime.UtcNow.AddDays(7);
@@ -168,8 +189,8 @@ public sealed class AuthService : IAuthService
         var result = await _identityService.ResetPasswordAsync(request.Email, request.Token, request.NewPassword);
         if (result.IsSuccess)
         {
-            // Thu hồi toàn bộ Refresh Token của user để vô hiệu hóa phiên cũ
-            var userResult = await _identityService.GetUserByEmailAsync(request.Email);
+            // Thu hồi toàn bộ Refresh Token của user (kể cả tài khoản đang inactive) để vô hiệu hóa phiên cũ
+            var userResult = await _identityService.GetUserByEmailIncludingInactiveAsync(request.Email);
             if (userResult.IsSuccess)
             {
                 await _refreshTokenService.RevokeRefreshTokenAsync(userResult.Value.Id, null);

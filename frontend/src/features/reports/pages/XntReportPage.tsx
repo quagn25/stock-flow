@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import './XntReportPage.print.css';
 import {
   Card,
   Row,
@@ -331,40 +332,7 @@ export const XntReportPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, paddingBottom: 36 }}>
-      {/* Print-specific style */}
-      <style dangerouslySetInnerHTML={{
-        __html: `
-          @media print {
-            body * {
-              visibility: hidden !important;
-            }
-            #xnt-report-printable, #xnt-report-printable * {
-              visibility: visible !important;
-            }
-            #xnt-report-printable {
-              position: absolute !important;
-              left: 0 !important;
-              top: 0 !important;
-              width: 100% !important;
-              margin: 0 !important;
-              padding: 10mm !important;
-              box-shadow: none !important;
-              background: white !important;
-            }
-            .no-print {
-              display: none !important;
-            }
-            .print-header-block,
-            .print-footer-block {
-              display: block !important;
-            }
-            @page {
-              size: A4 landscape;
-              margin: 8mm;
-            }
-          }
-        `
-      }} />
+      {/* Print styles imported from XntReportPage.print.css */}
 
       {/* 1. Header Navigation Banner */}
       {isError && (
