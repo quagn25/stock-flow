@@ -61,11 +61,12 @@ public sealed class AdminUsersController : ControllerBase
 
         var actorUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
         _logger.LogInformation(
-            "Admin audit: action=UpdateUserProfile actorUserId={ActorUserId} targetUserId={TargetUserId} hasCustomerProfile={HasCustomerProfile} phoneProvided={PhoneProvided}",
+            "Admin audit: action=UpdateUserProfile actorUserId={ActorUserId} targetUserId={TargetUserId} hasCustomerProfile={HasCustomerProfile} phoneProvided={PhoneProvided} emailProvided={EmailProvided}",
             actorUserId,
             id,
             result.Value.CustomerId.HasValue,
-            !string.IsNullOrWhiteSpace(request.PhoneNumber));
+            !string.IsNullOrWhiteSpace(request.PhoneNumber),
+            !string.IsNullOrWhiteSpace(request.Email));
 
         return Ok(result.Value);
     }

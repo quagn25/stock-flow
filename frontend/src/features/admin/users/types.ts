@@ -40,6 +40,7 @@ export interface AdminUserListQuery {
 export interface UpdateAdminUserProfileRequest {
   fullName: string;
   phoneNumber: string | null;
+  email?: string | null;
 }
 
 export interface PagedList<T> {

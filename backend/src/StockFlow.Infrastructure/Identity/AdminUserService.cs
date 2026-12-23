@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
+using StockFlow.Application.Abstractions.Identity;
 using StockFlow.Application.Abstractions.Persistence;
 using StockFlow.Application.Common.Models;
 using StockFlow.Application.Features.Admin.DTOs;
@@ -12,11 +13,16 @@ public sealed class AdminUserService : IAdminUserService
 {
     private readonly AppDbContext _dbContext;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IRefreshTokenService? _refreshTokenService;
 
-    public AdminUserService(AppDbContext dbContext, IUnitOfWork unitOfWork)
+    public AdminUserService(
+        AppDbContext dbContext,
+        IUnitOfWork unitOfWork,
+        IRefreshTokenService? refreshTokenService = null)
     {
         _dbContext = dbContext;
         _unitOfWork = unitOfWork;
+        _refreshTokenService = refreshTokenService;
     }
 
     public async Task<Result<PagedList<AdminUserListItemDto>>> GetUsersAsync(
@@ -149,8 +155,13 @@ public sealed class AdminUserService : IAdminUserService
         var normalizedPhone = string.IsNullOrWhiteSpace(request.PhoneNumber)
             ? null
             : request.PhoneNumber.Trim();
+        var requestedEmail = string.IsNullOrWhiteSpace(request.Email)
+            ? null
+            : request.Email.Trim();
 
-        return await _unitOfWork.ExecuteInTransactionAsync<Result<AdminUserDetailDto>>(async ct =>
+        var emailChanged = false;
+
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<AdminUserDetailDto>>(async ct =>
         {
             var user = await _dbContext.Users
                 .Include(u => u.UserRoles)
@@ -174,6 +185,29 @@ public sealed class AdminUserService : IAdminUserService
                 }
             }
 
+            if (requestedEmail is not null &&
+                !string.Equals(requestedEmail, user.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                var normalizedNewEmail = requestedEmail.ToUpperInvariant();
+                var emailExists = await _dbContext.Users
+                    .AnyAsync(u => u.Id != id &&
+                        (u.NormalizedEmail == normalizedNewEmail || u.NormalizedUserName == normalizedNewEmail), ct);
+                if (emailExists)
+                {
+                    return Error.Conflict(
+                        "AdminUser.EmailExists",
+                        "Email đã được sử dụng bởi người dùng khác.");
+                }
+
+                user.Email = requestedEmail;
+                user.NormalizedEmail = normalizedNewEmail;
+                user.UserName = requestedEmail;
+                user.NormalizedUserName = normalizedNewEmail;
+                user.EmailConfirmed = false;
+                user.SecurityStamp = Guid.NewGuid().ToString();
+                emailChanged = true;
+            }
+
             user.FullName = trimmedFullName;
             user.PhoneNumber = normalizedPhone;
             user.UpdatedAt = DateTime.UtcNow;
@@ -183,6 +217,10 @@ public sealed class AdminUserService : IAdminUserService
             if (customer is not null)
             {
                 customer.UpdateProfile(trimmedFullName, normalizedPhone ?? string.Empty);
+                if (emailChanged && requestedEmail is not null)
+                {
+                    customer.UpdateEmail(requestedEmail);
+                }
             }
 
             try
@@ -194,6 +232,12 @@ public sealed class AdminUserService : IAdminUserService
                 return Error.Conflict(
                     "AdminUser.PhoneExists",
                     "Số điện thoại đã được sử dụng bởi người dùng khác.");
+            }
+            catch (DbUpdateException ex) when (IsDuplicateEmailException(ex))
+            {
+                return Error.Conflict(
+                    "AdminUser.EmailExists",
+                    "Email đã được sử dụng bởi người dùng khác.");
             }
 
             var roles = user.UserRoles
@@ -216,11 +260,23 @@ public sealed class AdminUserService : IAdminUserService
                 customer?.Id,
                 customer?.CustomerCode);
         }, cancellationToken);
+
+        if (txResult.IsSuccess && emailChanged && _refreshTokenService is not null)
+        {
+            await _refreshTokenService.RevokeRefreshTokenAsync(id, null, cancellationToken);
+        }
+
+        return txResult;
     }
 
     public static bool IsDuplicatePhoneException(DbUpdateException ex)
         => ex.InnerException is MySqlException { Number: 1062 } mysqlEx &&
            mysqlEx.Message.Contains("phone_number", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsDuplicateEmailException(DbUpdateException ex)
+        => ex.InnerException is MySqlException { Number: 1062 } mysqlEx &&
+           (mysqlEx.Message.Contains("email", StringComparison.OrdinalIgnoreCase) ||
+            mysqlEx.Message.Contains("user_name", StringComparison.OrdinalIgnoreCase));
 
     private static string ResolvePrimaryRole(IReadOnlyCollection<string> roles)
     {

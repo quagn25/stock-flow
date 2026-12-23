@@ -37,4 +37,5 @@ public sealed record AdminUserDetailDto(
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateAdminUserProfileRequest(
     string FullName,
-    string? PhoneNumber);
+    string? PhoneNumber,
+    string? Email = null);

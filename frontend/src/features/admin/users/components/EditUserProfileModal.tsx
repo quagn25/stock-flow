@@ -23,6 +23,7 @@ const VN_PHONE_REGEX = /^(0[35789])\d{8}$/;
 
 interface EditUserProfileFormValues {
   fullName: string;
+  email: string;
   phoneNumber?: string;
 }
 
@@ -60,7 +61,7 @@ const getApiErrorMessage = (error: unknown): string => {
   if (error && typeof error === 'object' && 'status' in error) {
     const status = (error as { status?: number | string }).status;
     if (status === 409) {
-      return 'Số điện thoại đã được sử dụng bởi tài khoản khác.';
+      return 'Email hoặc số điện thoại đã được sử dụng bởi tài khoản khác.';
     }
     if (status === 404) {
       return 'Không tìm thấy người dùng.';
@@ -108,6 +109,7 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
     if (open && user) {
       form.setFieldsValue({
         fullName: user.fullName,
+        email: user.email,
         phoneNumber: user.phoneNumber ?? '',
       });
     }
@@ -125,6 +127,9 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
 
     const trimmedName = values.fullName.trim();
     const trimmedPhone = values.phoneNumber?.trim() || null;
+    const trimmedEmail = values.email.trim();
+    const emailChanged =
+      trimmedEmail.toLowerCase() !== user.email.toLowerCase();
 
     try {
       const updated = await updateProfile({
@@ -132,6 +137,7 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
         body: {
           fullName: trimmedName,
           phoneNumber: trimmedPhone,
+          ...(emailChanged ? { email: trimmedEmail } : {}),
         },
       }).unwrap();
 
@@ -241,6 +247,19 @@ export const EditUserProfileModal: React.FC<EditUserProfileModalProps> = ({
               ]}
             >
               <Input placeholder="Nhập họ tên người dùng" />
+            </Form.Item>
+
+            <Form.Item
+              name="email"
+              label="Email"
+              extra="Đổi email sẽ thu hồi phiên đăng nhập hiện tại của người dùng."
+              rules={[
+                { required: true, message: 'Email không được để trống.' },
+                { type: 'email', message: 'Email không hợp lệ.' },
+                { max: 256, message: 'Email tối đa 256 ký tự.' },
+              ]}
+            >
+              <Input placeholder="Nhập email người dùng" />
             </Form.Item>
 
             <Form.Item

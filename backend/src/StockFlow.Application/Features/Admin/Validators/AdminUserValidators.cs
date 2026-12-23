@@ -62,5 +62,14 @@ public sealed partial class UpdateAdminUserProfileRequestValidator : AbstractVal
         RuleFor(x => x.PhoneNumber)
             .Must(phone => string.IsNullOrWhiteSpace(phone) || VnPhoneRegex().IsMatch(phone.Trim()))
             .WithMessage("Số điện thoại không hợp lệ (định dạng Việt Nam).");
+
+        When(x => !string.IsNullOrWhiteSpace(x.Email), () =>
+        {
+            RuleFor(x => x.Email!)
+                .Must(e => e.Trim().Length <= 256)
+                .WithMessage("Email tối đa 256 ký tự.")
+                .Must(e => new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(e.Trim()))
+                .WithMessage("Email không hợp lệ.");
+        });
     }
 }
