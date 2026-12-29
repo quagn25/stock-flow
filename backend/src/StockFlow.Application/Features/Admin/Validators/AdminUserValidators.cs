@@ -73,3 +73,45 @@ public sealed partial class UpdateAdminUserProfileRequestValidator : AbstractVal
         });
     }
 }
+
+public sealed class UpdateAdminUserLockoutRequestValidator : AbstractValidator<UpdateAdminUserLockoutRequest>
+{
+    private static readonly string[] AllowedActions = ["lock", "unlock"];
+    private static readonly string[] AllowedDurations = ["15m", "1h", "24h", "permanent"];
+
+    public UpdateAdminUserLockoutRequestValidator()
+    {
+        RuleFor(x => x.Action)
+            .Must(action => !string.IsNullOrWhiteSpace(action) &&
+                            AllowedActions.Contains(action.Trim(), StringComparer.OrdinalIgnoreCase))
+            .WithMessage("Hành động khóa không hợp lệ (chỉ chấp nhận 'lock' hoặc 'unlock').");
+
+        When(x => string.Equals(x.Action?.Trim(), "lock", StringComparison.OrdinalIgnoreCase), () =>
+        {
+            RuleFor(x => x.Duration)
+                .Must(duration => !string.IsNullOrWhiteSpace(duration) &&
+                                  AllowedDurations.Contains(duration.Trim(), StringComparer.OrdinalIgnoreCase))
+                .WithMessage("Thời lượng khóa không hợp lệ (chỉ chấp nhận '15m', '1h', '24h', hoặc 'permanent').");
+        });
+
+        When(x => string.Equals(x.Action?.Trim(), "unlock", StringComparison.OrdinalIgnoreCase), () =>
+        {
+            RuleFor(x => x.Duration)
+                .Must(string.IsNullOrWhiteSpace)
+                .WithMessage("Không truyền thời lượng khi mở khóa tài khoản.");
+        });
+    }
+}
+
+public sealed class UpdateAdminUserRoleRequestValidator : AbstractValidator<UpdateAdminUserRoleRequest>
+{
+    private static readonly string[] AllowedRoles = ["Admin", "Staff", "Customer"];
+
+    public UpdateAdminUserRoleRequestValidator()
+    {
+        RuleFor(x => x.Role)
+            .Must(role => !string.IsNullOrWhiteSpace(role) &&
+                          AllowedRoles.Contains(role.Trim(), StringComparer.OrdinalIgnoreCase))
+            .WithMessage("Vai trò không hợp lệ (chỉ chấp nhận 'Admin', 'Staff', hoặc 'Customer').");
+    }
+}

@@ -436,4 +436,240 @@ public class AdminUsersEndpointsTests : IClassFixture<CustomWebApplicationFactor
             new { fullName = "Ghost User", phoneNumber = (string?)null });
         Assert.Equal(HttpStatusCode.NotFound, notFoundResponse.StatusCode);
     }
+
+    private static HttpClient CreateRoleClientWithUserId(
+        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory,
+        string role,
+        Guid userId)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-Role", role);
+        client.DefaultRequestHeaders.Add("X-Test-UserId", userId.ToString());
+        return client;
+    }
+
+    [Fact]
+    public async Task PatchStatus_DeactivateAndReactivate_EnforcesGuardsAndRevokesTokens()
+    {
+        using var factory = CreateIsolatedFactory(out _);
+        var seed = await SeedAsync(factory.Services);
+
+        // Seed an active refresh token and capture original SecurityStamp for staff user
+        string originalStamp;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var staff = await db.Users.FirstAsync(u => u.Id == seed.StaffUser.Id);
+            originalStamp = staff.SecurityStamp!;
+            db.UserRefreshTokens.Add(new UserRefreshToken
+            {
+                UserId = staff.Id,
+                Token = "active-refresh-token-hash",
+                ExpiryTime = DateTime.UtcNow.AddDays(7),
+                IsRevoked = false
+            });
+            await db.SaveChangesAsync();
+        }
+
+        // Self-deactivate rejected -> 409
+        var selfClient = CreateRoleClientWithUserId(factory, "Admin", seed.AdminUser.Id);
+        var selfDeactivate = await selfClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.AdminUser.Id}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.Conflict, selfDeactivate.StatusCode);
+
+        // Deactivate last active admin from another actor ID -> 409
+        var otherAdminClient = CreateRoleClientWithUserId(factory, "Admin", Guid.NewGuid());
+        var lastAdminDeactivate = await otherAdminClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.AdminUser.Id}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.Conflict, lastAdminDeactivate.StatusCode);
+
+        // Deactivate staff -> 200, stamp rotated, refresh tokens revoked
+        var deactivateStaff = await selfClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.StaffUser.Id}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactivateStaff.StatusCode);
+
+        var deactivatedDto = await deactivateStaff.Content.ReadFromJsonAsync<AdminUserDetailDto>(JsonOptions);
+        Assert.NotNull(deactivatedDto);
+        Assert.False(deactivatedDto!.IsActive);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var staff = await db.Users.FirstAsync(u => u.Id == seed.StaffUser.Id);
+            Assert.False(staff.IsActive);
+            Assert.NotEqual(originalStamp, staff.SecurityStamp);
+
+            var token = await db.UserRefreshTokens.FirstAsync(t => t.UserId == seed.StaffUser.Id);
+            Assert.True(token.IsRevoked);
+        }
+
+        // Reactivate staff -> 200
+        var reactivateStaff = await selfClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.StaffUser.Id}/status",
+            new { isActive = true });
+        Assert.Equal(HttpStatusCode.OK, reactivateStaff.StatusCode);
+        var reactivatedDto = await reactivateStaff.Content.ReadFromJsonAsync<AdminUserDetailDto>(JsonOptions);
+        Assert.True(reactivatedDto!.IsActive);
+    }
+
+    [Fact]
+    public async Task PatchLockout_LockWithDurationAndUnlock_EnforcesGuards()
+    {
+        using var factory = CreateIsolatedFactory(out _);
+        var seed = await SeedAsync(factory.Services);
+        var adminClient = CreateRoleClientWithUserId(factory, "Admin", seed.AdminUser.Id);
+
+        // Self-lock -> 409
+        var selfLock = await adminClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.AdminUser.Id}/lockout",
+            new { action = "lock", duration = "15m" });
+        Assert.Equal(HttpStatusCode.Conflict, selfLock.StatusCode);
+
+        // Invalid duration -> 400
+        var invalidDuration = await adminClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.StaffUser.Id}/lockout",
+            new { action = "lock", duration = "3h" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidDuration.StatusCode);
+
+        // Lock staff for 1h -> 200
+        var lockResp = await adminClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.StaffUser.Id}/lockout",
+            new { action = "lock", duration = "1h" });
+        Assert.Equal(HttpStatusCode.OK, lockResp.StatusCode);
+
+        var locked = await lockResp.Content.ReadFromJsonAsync<AdminUserDetailDto>(JsonOptions);
+        Assert.NotNull(locked);
+        Assert.True(locked!.IsLockedOut);
+        Assert.NotNull(locked.LockoutEnd);
+        Assert.True(locked.LockoutEnd!.Value > DateTimeOffset.UtcNow.AddMinutes(50));
+
+        // Unlock staff -> 200
+        var unlockResp = await adminClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.StaffUser.Id}/lockout",
+            new { action = "unlock" });
+        Assert.Equal(HttpStatusCode.OK, unlockResp.StatusCode);
+
+        var unlocked = await unlockResp.Content.ReadFromJsonAsync<AdminUserDetailDto>(JsonOptions);
+        Assert.NotNull(unlocked);
+        Assert.False(unlocked!.IsLockedOut);
+        Assert.Null(unlocked.LockoutEnd);
+        Assert.Equal(0, unlocked.AccessFailedCount);
+    }
+
+    [Fact]
+    public async Task PutRole_ReplacesWithSingleRole_AndEnforcesGuards()
+    {
+        using var factory = CreateIsolatedFactory(out _);
+        var seed = await SeedAsync(factory.Services);
+        var adminClient = CreateRoleClientWithUserId(factory, "Admin", seed.AdminUser.Id);
+
+        // Self demotion -> 409
+        var selfDemote = await adminClient.PutAsJsonAsync(
+            $"/api/admin/users/{seed.AdminUser.Id}/role",
+            new { role = "Staff" });
+        Assert.Equal(HttpStatusCode.Conflict, selfDemote.StatusCode);
+
+        // Last active admin demotion from another actor -> 409
+        var otherAdminClient = CreateRoleClientWithUserId(factory, "Admin", Guid.NewGuid());
+        var lastAdminDemote = await otherAdminClient.PutAsJsonAsync(
+            $"/api/admin/users/{seed.AdminUser.Id}/role",
+            new { role = "Customer" });
+        Assert.Equal(HttpStatusCode.Conflict, lastAdminDemote.StatusCode);
+
+        // Replace multi-role user (Staff + Customer) with single role "Customer"
+        var replaceResp = await adminClient.PutAsJsonAsync(
+            $"/api/admin/users/{seed.MultiRoleUser.Id}/role",
+            new { role = "Customer" });
+        Assert.Equal(HttpStatusCode.OK, replaceResp.StatusCode);
+
+        var updated = await replaceResp.Content.ReadFromJsonAsync<AdminUserDetailDto>(JsonOptions);
+        Assert.NotNull(updated);
+        Assert.Equal("Customer", updated!.Role);
+        Assert.Equal(new[] { "Customer" }, updated.Roles);
+    }
+
+    [Fact]
+    public async Task PostResetPassword_GeneratesStrongPassword_UnlocksAndAllowsLogin()
+    {
+        using var factory = CreateIsolatedFactory(out _);
+        var seed = await SeedAsync(factory.Services);
+        var adminClient = CreateRoleClientWithUserId(factory, "Admin", seed.AdminUser.Id);
+
+        // Pre-lock staff user and add active refresh token
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var staff = await db.Users.FirstAsync(u => u.Id == seed.StaffUser.Id);
+            staff.LockoutEnabled = true;
+            staff.LockoutEnd = DateTimeOffset.UtcNow.AddHours(1);
+            staff.AccessFailedCount = 5;
+            db.UserRefreshTokens.Add(new UserRefreshToken
+            {
+                UserId = staff.Id,
+                Token = "staff-refresh-before-reset",
+                ExpiryTime = DateTime.UtcNow.AddDays(7),
+                IsRevoked = false
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var resetResp = await adminClient.PostAsync(
+            $"/api/admin/users/{seed.StaffUser.Id}/reset-password",
+            null);
+        Assert.Equal(HttpStatusCode.OK, resetResp.StatusCode);
+        Assert.True(resetResp.Headers.CacheControl?.NoStore ?? false);
+
+        // Self-reset rejected -> 409
+        var selfResetResp = await adminClient.PostAsync(
+            $"/api/admin/users/{seed.AdminUser.Id}/reset-password",
+            null);
+        Assert.Equal(HttpStatusCode.Conflict, selfResetResp.StatusCode);
+
+        // Invalid actor claim (Guid.Empty) -> 401 fail-closed
+        var badActorClient = CreateRoleClientWithUserId(factory, "Admin", Guid.Empty);
+        var badActorResp = await badActorClient.PatchAsJsonAsync(
+            $"/api/admin/users/{seed.StaffUser.Id}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.Unauthorized, badActorResp.StatusCode);
+
+        var payload = await resetResp.Content.ReadFromJsonAsync<AdminResetPasswordResponse>(JsonOptions);
+        Assert.NotNull(payload);
+        Assert.True(payload!.Unlocked);
+        Assert.True(payload.TemporaryPassword.Length >= 12);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var staff = await userManager.FindByIdAsync(seed.StaffUser.Id.ToString());
+            Assert.NotNull(staff);
+            Assert.True(await userManager.CheckPasswordAsync(staff!, payload.TemporaryPassword));
+            Assert.Null(staff!.LockoutEnd);
+            Assert.Equal(0, staff.AccessFailedCount);
+
+            var token = await db.UserRefreshTokens.FirstAsync(t => t.UserId == seed.StaffUser.Id);
+            Assert.True(token.IsRevoked);
+        }
+    }
+
+    [Fact]
+    public async Task NewMutationEndpoints_NonAdmin_ShouldReturn403()
+    {
+        using var factory = CreateIsolatedFactory(out _);
+        var seed = await SeedAsync(factory.Services);
+        var staffClient = CreateRoleClientWithUserId(factory, "Staff", seed.StaffUser.Id);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await staffClient.PatchAsJsonAsync($"/api/admin/users/{seed.CustomerUser.Id}/status", new { isActive = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await staffClient.PatchAsJsonAsync($"/api/admin/users/{seed.CustomerUser.Id}/lockout", new { action = "lock", duration = "15m" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await staffClient.PutAsJsonAsync($"/api/admin/users/{seed.CustomerUser.Id}/role", new { role = "Admin" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await staffClient.PostAsync($"/api/admin/users/{seed.CustomerUser.Id}/reset-password", null)).StatusCode);
+    }
 }

@@ -7,6 +7,8 @@ public class AdminUserValidatorsTests
 {
     private readonly AdminUserListQueryValidator _queryValidator = new();
     private readonly UpdateAdminUserProfileRequestValidator _profileValidator = new();
+    private readonly UpdateAdminUserLockoutRequestValidator _lockoutValidator = new();
+    private readonly UpdateAdminUserRoleRequestValidator _roleValidator = new();
 
     [Fact]
     public void QueryValidator_DefaultValues_ShouldBeValid()
@@ -165,5 +167,54 @@ public class AdminUserValidatorsTests
         var result = _profileValidator.Validate(new UpdateAdminUserProfileRequest("Nguyễn Văn A", phoneNumber));
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, e => e.PropertyName == nameof(UpdateAdminUserProfileRequest.PhoneNumber));
+    }
+
+    [Theory]
+    [InlineData("lock", "15m")]
+    [InlineData("lock", "1h")]
+    [InlineData("lock", "24h")]
+    [InlineData("lock", "permanent")]
+    [InlineData("LOCK", "1H")]
+    [InlineData("unlock", null)]
+    [InlineData("unlock", "")]
+    public void LockoutValidator_ValidRequest_ShouldPass(string action, string? duration)
+    {
+        var result = _lockoutValidator.Validate(new UpdateAdminUserLockoutRequest(action, duration));
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("invalid", "1h")]
+    [InlineData("", "1h")]
+    [InlineData("lock", null)]
+    [InlineData("lock", "")]
+    [InlineData("lock", "2h")]
+    [InlineData("unlock", "15m")]
+    public void LockoutValidator_InvalidRequest_ShouldFail(string action, string? duration)
+    {
+        var result = _lockoutValidator.Validate(new UpdateAdminUserLockoutRequest(action, duration));
+        Assert.False(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Staff")]
+    [InlineData("Customer")]
+    [InlineData("staff")]
+    public void RoleValidator_ValidRole_ShouldPass(string role)
+    {
+        var result = _roleValidator.Validate(new UpdateAdminUserRoleRequest(role));
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("SuperAdmin")]
+    public void RoleValidator_InvalidRole_ShouldFail(string role)
+    {
+        var result = _roleValidator.Validate(new UpdateAdminUserRoleRequest(role));
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(UpdateAdminUserRoleRequest.Role));
     }
 }

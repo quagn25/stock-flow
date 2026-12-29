@@ -19,7 +19,9 @@ public sealed record AdminUserListItemDto(
     string Email,
     string Role,
     bool IsActive,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    bool IsLockedOut = false,
+    DateTimeOffset? LockoutEnd = null);
 
 public sealed record AdminUserDetailDto(
     Guid Id,
@@ -32,10 +34,30 @@ public sealed record AdminUserDetailDto(
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     int? CustomerId,
-    string? CustomerCode);
+    string? CustomerCode,
+    bool IsLockedOut = false,
+    DateTimeOffset? LockoutEnd = null,
+    int AccessFailedCount = 0);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record UpdateAdminUserProfileRequest(
     string FullName,
     string? PhoneNumber,
     string? Email = null);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record UpdateAdminUserStatusRequest(
+    bool IsActive);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record UpdateAdminUserLockoutRequest(
+    string Action,
+    string? Duration = null);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record UpdateAdminUserRoleRequest(
+    string Role);
+
+public sealed record AdminResetPasswordResponse(
+    string TemporaryPassword,
+    bool Unlocked);

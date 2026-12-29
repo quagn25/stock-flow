@@ -71,6 +71,107 @@ public sealed class AdminUsersController : ControllerBase
         return Ok(result.Value);
     }
 
+    [HttpPatch("{id:guid}/status")]
+    [EnableRateLimiting("AdminSensitiveRateLimit")]
+    public async Task<IActionResult> UpdateUserStatus(
+        Guid id,
+        [FromBody] UpdateAdminUserStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActorUserId(out var actorUserId))
+            return Unauthorized(Error.Unauthorized("Auth.InvalidActor", "Không thể xác thực người thực hiện thao tác."));
+
+        var result = await _adminUserService.UpdateUserStatusAsync(id, actorUserId, request, cancellationToken);
+        if (result.IsFailure)
+            return MapError(result.Error);
+
+        _logger.LogInformation(
+            "Admin audit: action=UpdateUserStatus actorUserId={ActorUserId} targetUserId={TargetUserId} isActive={IsActive}",
+            actorUserId,
+            id,
+            request.IsActive);
+
+        return Ok(result.Value);
+    }
+
+    [HttpPatch("{id:guid}/lockout")]
+    [EnableRateLimiting("AdminSensitiveRateLimit")]
+    public async Task<IActionResult> UpdateUserLockout(
+        Guid id,
+        [FromBody] UpdateAdminUserLockoutRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActorUserId(out var actorUserId))
+            return Unauthorized(Error.Unauthorized("Auth.InvalidActor", "Không thể xác thực người thực hiện thao tác."));
+
+        var result = await _adminUserService.UpdateUserLockoutAsync(id, actorUserId, request, cancellationToken);
+        if (result.IsFailure)
+            return MapError(result.Error);
+
+        _logger.LogInformation(
+            "Admin audit: action=UpdateUserLockout actorUserId={ActorUserId} targetUserId={TargetUserId} lockoutAction={LockoutAction} duration={Duration}",
+            actorUserId,
+            id,
+            request.Action,
+            request.Duration ?? "none");
+
+        return Ok(result.Value);
+    }
+
+    [HttpPut("{id:guid}/role")]
+    [EnableRateLimiting("AdminSensitiveRateLimit")]
+    public async Task<IActionResult> UpdateUserRole(
+        Guid id,
+        [FromBody] UpdateAdminUserRoleRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActorUserId(out var actorUserId))
+            return Unauthorized(Error.Unauthorized("Auth.InvalidActor", "Không thể xác thực người thực hiện thao tác."));
+
+        var result = await _adminUserService.UpdateUserRoleAsync(id, actorUserId, request, cancellationToken);
+        if (result.IsFailure)
+            return MapError(result.Error);
+
+        _logger.LogInformation(
+            "Admin audit: action=UpdateUserRole actorUserId={ActorUserId} targetUserId={TargetUserId} newRole={NewRole}",
+            actorUserId,
+            id,
+            result.Value.Role);
+
+        return Ok(result.Value);
+    }
+
+    [HttpPost("{id:guid}/reset-password")]
+    [EnableRateLimiting("AdminSensitiveRateLimit")]
+    public async Task<IActionResult> ResetUserPassword(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActorUserId(out var actorUserId))
+            return Unauthorized(Error.Unauthorized("Auth.InvalidActor", "Không thể xác thực người thực hiện thao tác."));
+
+        var result = await _adminUserService.ResetUserPasswordAsync(id, actorUserId, cancellationToken);
+        if (result.IsFailure)
+            return MapError(result.Error);
+
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+
+        _logger.LogInformation(
+            "Admin audit: action=ResetUserPassword actorUserId={ActorUserId} targetUserId={TargetUserId} unlocked={Unlocked}",
+            actorUserId,
+            id,
+            result.Value.Unlocked);
+
+        return Ok(result.Value);
+    }
+
+    private bool TryGetActorUserId(out Guid actorUserId)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(raw, out actorUserId) && actorUserId != Guid.Empty;
+    }
+
     private IActionResult MapError(Error error)
     {
         if (error.Code.StartsWith("NotFound.", StringComparison.Ordinal))

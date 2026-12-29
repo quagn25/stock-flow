@@ -17,4 +17,27 @@ public interface IAdminUserService
         Guid id,
         UpdateAdminUserProfileRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<Result<AdminUserDetailDto>> UpdateUserStatusAsync(
+        Guid id,
+        Guid actorUserId,
+        UpdateAdminUserStatusRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<AdminUserDetailDto>> UpdateUserLockoutAsync(
+        Guid id,
+        Guid actorUserId,
+        UpdateAdminUserLockoutRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<AdminUserDetailDto>> UpdateUserRoleAsync(
+        Guid id,
+        Guid actorUserId,
+        UpdateAdminUserRoleRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<AdminResetPasswordResponse>> ResetUserPasswordAsync(
+        Guid id,
+        Guid actorUserId,
+        CancellationToken cancellationToken = default);
 }
