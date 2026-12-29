@@ -316,4 +316,81 @@ describe('UserManagementPage', () => {
       ).not.toBeInTheDocument();
     });
   }, 15000);
+
+  it('supports role change, lockout with duration, and random password reset from detail drawer', async () => {
+    let detailState: AdminUserDetail = { ...mockCustomerDetail };
+
+    server.use(
+      http.get(`${API_URL}/${mockCustomerDetail.id}`, () =>
+        HttpResponse.json(detailState)
+      ),
+      http.put(`${API_URL}/${mockCustomerDetail.id}/role`, async ({ request }) => {
+        const body = (await request.json()) as { role: string };
+        detailState = { ...detailState, role: body.role, roles: [body.role] };
+        return HttpResponse.json(detailState);
+      }),
+      http.patch(`${API_URL}/${mockCustomerDetail.id}/lockout`, async ({ request }) => {
+        const body = (await request.json()) as { action: string; duration?: string };
+        if (body.action === 'lock') {
+          detailState = {
+            ...detailState,
+            isLockedOut: true,
+            lockoutEnd: '2026-12-30T10:00:00Z',
+          };
+        } else {
+          detailState = {
+            ...detailState,
+            isLockedOut: false,
+            lockoutEnd: null,
+            accessFailedCount: 0,
+          };
+        }
+        return HttpResponse.json(detailState);
+      }),
+      http.post(`${API_URL}/${mockCustomerDetail.id}/reset-password`, () =>
+        HttpResponse.json({
+          temporaryPassword: 'Temp#Password99',
+          unlocked: true,
+        })
+      )
+    );
+
+    renderPage();
+
+    const row = (await screen.findByText('Khách hàng C')).closest('tr');
+    expect(row).not.toBeNull();
+    fireEvent.click(within(row!).getByRole('button', { name: /Chi tiết/i }));
+
+    // 1. Change role -> Staff
+    const changeRoleBtn = await screen.findByRole('button', { name: /Đổi vai trò/i });
+    fireEvent.click(changeRoleBtn);
+    const roleTitle = await screen.findByText('Đổi vai trò người dùng');
+    const roleDialog = roleTitle.closest('.ant-modal') as HTMLElement;
+    expect(roleDialog).not.toBeNull();
+    fireEvent.click(within(roleDialog).getByRole('radio', { name: /Staff/i }));
+    fireEvent.click(within(roleDialog).getByRole('button', { name: /Lưu vai trò/i }));
+    expect(await screen.findByText('Đã đổi vai trò thành Staff.')).toBeInTheDocument();
+
+    // 2. Lock with duration 1h -> Unlock button appears
+    fireEvent.click(screen.getByRole('button', { name: /Khóa tạm thời/i }));
+    const lockTitle = await screen.findByText('Khóa tạm thời tài khoản');
+    const lockDialog = lockTitle.closest('.ant-modal') as HTMLElement;
+    expect(lockDialog).not.toBeNull();
+    fireEvent.click(within(lockDialog).getByRole('button', { name: /Xác nhận khóa/i }));
+    expect(
+      await screen.findByRole('button', { name: /Mở khóa lockout/i })
+    ).toBeInTheDocument();
+
+    // 3. Reset password -> generates random password shown once
+    fireEvent.click(screen.getByRole('button', { name: /Tạo mật khẩu ngẫu nhiên/i }));
+    const resetTitle = await screen.findByText('Đặt lại mật khẩu ngẫu nhiên');
+    const resetDialog = resetTitle.closest('.ant-modal') as HTMLElement;
+    expect(resetDialog).not.toBeNull();
+    fireEvent.click(
+      within(resetDialog).getByRole('button', { name: /Tạo mật khẩu ngẫu nhiên/i })
+    );
+    expect(
+      await within(resetDialog).findByDisplayValue('Temp#Password99')
+    ).toBeInTheDocument();
+  }, 15000);
 });

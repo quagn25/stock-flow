@@ -223,11 +223,14 @@ export const UserManagementPage: React.FC = () => {
       title: 'Trạng thái',
       dataIndex: 'isActive',
       key: 'isActive',
-      width: 155,
-      render: (isActive: boolean) => (
-        <Tag color={isActive ? 'success' : 'default'}>
-          {isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}
-        </Tag>
+      width: 195,
+      render: (isActive: boolean, record: AdminUserListItem) => (
+        <Space size={[4, 4]} wrap>
+          <Tag color={isActive ? 'success' : 'default'}>
+            {isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}
+          </Tag>
+          {record.isLockedOut ? <Tag color="error">Đang khóa tạm thời</Tag> : null}
+        </Space>
       ),
     },
     {
